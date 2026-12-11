@@ -1,0 +1,23 @@
+2026-12-12 Asia/Shanghai · Fedora 44 · 两端 DSH 0.2.2-rc.5
+TUI 运行实现提交 59d8812889688e5ed976d517642d02851dddd683。
+Linux computer-use 观察 Fedora 的 Desktop 与 Ptyxis 窗口。
+Desktop 输入通过回环 CDP 操作，TUI 输入通过真实 PTY 提交。
+
+两端打开 Parity Market Index。索引与 npm registry 均由隔离的回环服务提供。
+条目 Queue Fixture 612，包 dsh-market-parity-fixture，发布 1.0.0 与 2.0.0。
+Desktop 搜索 queue，条目详情推荐 2.0.0，从版本列表选择并安装 1.0.0。
+Desktop 安装回执显示 Installed、Version 1.0.0、Enable now。
+
+TUI 添加索引，按 queue、category=tools 查询，显示推荐版本 2.0.0。
+show 列出 2.0.0 与 1.0.0，两者均显示索引给出的回环 registry。
+选择 1.0.0 后，原安装确认面板显示 dsh-market-parity-fixture@1.0.0。
+按 Enter 后，转录显示 Installed dsh-market-parity-fixture: applied 和
+Installed disabled. Run /plugin enable dsh-market-parity-fixture to enable it.
+
+两份 package.json 均保存 dependencies.dsh-market-parity-fixture=1.0.0，
+两份 dsh.profile.bundles 均无夹具。回环服务共两次成功返回 1.0.0 的 tarball，
+未收到 2.0.0 tarball 请求。TUI 重启读回索引与所装版本。移除索引后 profile
+保存 indexes: []，再次查询该 URL 获得宿主未配置索引错误。
+
+npm run compile:src、verify-plugin-market.ts、verify:boundary 通过。
+verify-plugin-manager-chat.tsx 通过 560 项，覆盖既有插件管理行为。
