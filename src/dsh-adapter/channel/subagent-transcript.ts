@@ -20,10 +20,9 @@
  *     exact cut fails closed). `total` comes from `stat().eventCount` when
  *     the host states it, else from bounded single-event tail probes of the
  *     public range reader (never an unbounded whole-log read + slice);
- *  4. translation: a fresh translator instance per call; only the leaf
- *     kinds (`assistant.message` / `tool.call` / `tool.result`) survive,
- *     each stamped with the child lane's `parentCallId`, so the shared
- *     fold/page/merge pipeline consumes them exactly like Claude's;
+ *  4. translation: a fresh translator instance per call; retain the child's
+ *     own prompts and turn errors alongside assistant and tool activity.
+ *     Assistant and tool events carry the child lane's `parentCallId`;
  *  5. fences: the binding capture (session + generation) is re-checked after
  *     every await; a parent that moved on discards the page. The handle is
  *     closed exactly once on every path.
@@ -32,6 +31,7 @@ import { SESSION_FORMAT_VERSION, type SessionEvent } from '@deepseek-ai/dsh-sess
 import type { SubagentTranscriptPage, SubagentTranscriptWindow } from '../../agent/capabilities.js'
 import type { AgentEvent, AgentEventOf } from '../../agent/events.js'
 import { textOfBlocks } from '../../channel/projection.js'
+import { logForDebugging } from '../../utils/debug.js'
 import type { DshTranslator } from '../backend/translate.js'
 import { toolErrorText } from './transcript.js'
 import { listDirectChildren, type SubagentsServiceView } from './subagent-projection.js'
@@ -279,14 +279,13 @@ export async function readChildTranscriptPage(
     const events = length === 0 ? [] : (await handle.read(start, length, signal === undefined ? undefined : { signal })).events
     guard()
 
-    // 4. one throwaway translator per call; only leaf events survive, each
-    //    forced onto the child lane so the shared fold consumes them exactly
-    //    like Claude's replayClaudeSubagentLane output. Nothing here runs the
-    //    channel projector, so no todo/job/goal side effects can fire.
+    // One throwaway translator per page. The shared fold consumes the child's
+    // events directly, without running the parent channel projector.
     const translator = deps.createTranslator()
     const lane: AgentEvent[] = []
     const uuids: string[] = []
     const pageCalls = new Set<string>()
+    let turnErrors = 0
     for (const event of events) {
       const messageId = durableMessageId(event)
       if (messageId !== undefined) uuids.push(messageId)
@@ -299,9 +298,21 @@ export async function readChildTranscriptPage(
           lane.push({ ...orphanResult(translated, event as SessionEvent<'tool/result'>), parentCallId: agentId })
         } else if (translated.type === 'assistant.message' || translated.type === 'tool.call' || translated.type === 'tool.result') {
           lane.push({ ...translated, parentCallId: agentId })
+        } else if (translated.type === 'user.message' && translated.source === 'user') {
+          lane.push(translated)
+        } else if (translated.type === 'turn.end' && translated.reason.kind === 'error') {
+          lane.push(translated)
+          turnErrors += 1
         }
       }
     }
+    logForDebugging('child transcript page read', {
+      sourceEvents: events.length,
+      transcriptEvents: lane.length,
+      firstSeq: events[0]?.seq,
+      lastSeq: events.at(-1)?.seq,
+      turnErrors,
+    })
     const skippedFromStart = Math.max(0, start - cut)
     return {
       events: lane,

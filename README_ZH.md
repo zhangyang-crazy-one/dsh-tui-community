@@ -86,6 +86,7 @@ dsh-tui   # 或短别名 dst
 | `dsh-tui migrate [agent]` | 只读导入 Claude Code / Codex / OMP / zcode / Grok Build 对话 |
 | `/model` `/kernel` `/resume` `/team` `/settings` | 模型与推理强度 · 切内核 · 统一会话管理 · Agent Teams · 设置 |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
+| `Ctrl+A` → `Transcript` | 在 DSH 后端查看子代理已落盘的输入、回复、工具活动和回合错误 |
 
 完整命令、Mermaid / LaTeX / Kitty 图像渲染、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
 

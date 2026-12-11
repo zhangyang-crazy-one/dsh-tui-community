@@ -1,7 +1,7 @@
 import React from 'react'
 import { Box, Text, useInput, ScrollBox, type ScrollBoxHandle, useTerminalSize } from '../ui.js'
 import type { SubagentOutputLine, SubagentState } from '../dsh-adapter/subagents.js'
-import { AgentMessageLeafRow, AssistantTextLeafRow, ThinkingLeafRow, ToolLeafRow } from './messages/TranscriptLeaves.js'
+import { AgentMessageLeafRow, AssistantTextLeafRow, ChildTurnLeafRow, ThinkingLeafRow, ToolLeafRow } from './messages/TranscriptLeaves.js'
 import { AgentMessageFlowRow } from './messages/AgentMessageFlow.js'
 import { AgentMessageComposer, type ComposerKeyHandler } from './AgentMessageComposer.js'
 import type { AgentComposeTarget, AgentMessageControl, AgentMessageView } from './messages/agentTeam.js'
@@ -722,6 +722,9 @@ export function SubagentDetailScene({
                       }
                       if (row.kind === 'text') {
                         return <AssistantTextLeafRow key={`text-${row.key}`} text={row.text} marginTopOnTurn={margin} />
+                      }
+                      if (row.kind === 'user' || row.kind === 'turn-error') {
+                        return <ChildTurnLeafRow key={row.key} row={row} marginTopOnTurn={margin} />
                       }
                       if (row.kind === 'agent-message') {
                         return <AgentMessageLeafRow key={`am-${row.key}`} message={row.message} selfAgentId={subagent.agentId} marginTopOnTurn={margin} />
