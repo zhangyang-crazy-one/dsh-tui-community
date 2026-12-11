@@ -1358,7 +1358,7 @@ export function Chat({
     initialStep: { kind: 'done' },
     // 装了半截就关浮层会把 profile 留在半装状态：取消由服务自己结算（回滚）。
     cancelOnClose: flow => flow.cancel(),
-    failureLine: error => t('plugins-install-failed', { reason: cleanScalarText(error, COMMAND_RESULT_CELLS) }),
+    failureLine: error => t('plugins-install-failed', { reason: cleanCommandError(error) }),
     onDone: bumpPluginWriteRevision,
   })
   /** 开始一次安装；`false` 表示这段输入不是 install 形式（或本启动没有服务）。 */

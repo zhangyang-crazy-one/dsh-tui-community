@@ -35,6 +35,8 @@ import type {
   PluginInstallLogChunk,
   PluginInstallProgress,
   PluginInstallRequestId,
+  PluginUpdateResult,
+  UpdateBundleOptions,
   PluginRegistries,
   PluginSpecInspection,
 } from '@deepseek-ai/dsh-plugin-manager/types'
@@ -63,6 +65,8 @@ export interface PluginManagerView {
    * recovery path for a caller that lost it, not the way to collect it.
    */
   installBundle(spec: string, options?: InstallBundleOptions): Promise<ChangeResult>
+  /** Newer hosts can replace an installed bundle and restore the old version on failure. */
+  updateBundle?(name: string, version: string, options?: UpdateBundleOptions): Promise<PluginUpdateResult>
   /** Stop an installation this manager owns and wait until its files are back. */
   cancelInstall(requestId: PluginInstallRequestId): Promise<PluginInstallCancellation>
   /**

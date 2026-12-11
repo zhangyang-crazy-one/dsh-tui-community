@@ -3953,8 +3953,10 @@ function createLazyPluginInstallEntry(
   return (args, sink) => {
     const trimmed = args.trim()
     const [sub, ...rest] = trimmed.split(/\s+/)
-    if (sub !== 'install' || rest.join(' ') === '') return undefined
+    const market = sub === 'market' && (rest[0] === 'install' || rest[0] === 'update')
+    if (!market && (sub !== 'install' || rest.join(' ') === '')) return undefined
     if (pluginManagerOf(ctx) === undefined) return undefined
+    const binding = sink.binding()
     const fallbackRequestId = newInstallRequestId()
     let realFlow: PluginInstallFlow | undefined
     let flowPromise: Promise<PluginInstallFlow | undefined> | undefined
@@ -3962,8 +3964,20 @@ function createLazyPluginInstallEntry(
     const loadFlow = (): Promise<PluginInstallFlow | undefined> => {
       if (flowPromise === undefined) {
         flowPromise = import('./plugin-install.js')
-          .then(({ createPluginInstallEntry }) => {
-            const flow = createPluginInstallEntry(ctx, options)(args, sink)
+          .then(async ({ createPluginInstallEntry }) => {
+            const target = market
+              ? await (await import('./plugin-market.js')).pluginMarketTarget(ctx, args)
+              : undefined
+            if (disposed || sink.binding() !== binding) return undefined
+            const flow = createPluginInstallEntry(ctx, {
+              ...options,
+              registry: target?.registry,
+              marketSelection: target === undefined ? undefined : {
+                name: target.name, version: target.version, update: target.update,
+              },
+            })(
+              target === undefined ? args : `install ${target.spec}`, sink,
+            )
             if (flow !== undefined) {
               realFlow = flow
               if (disposed) flow.dispose()
@@ -3972,6 +3986,7 @@ function createLazyPluginInstallEntry(
           })
           .catch(error => {
             flowPromise = undefined
+            if (disposed || sink.binding() !== binding) return undefined
             throw error
           })
       }

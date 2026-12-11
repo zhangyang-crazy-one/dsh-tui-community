@@ -27,6 +27,9 @@ export const SESSION_SEARCH_BUNDLE = '@deepseek-ai/dsh-experimental-session-sear
  *  session then moves into; the TUI follows the move like any other cd). */
 export const WORKTREE_BUNDLE = '@deepseek-ai/dsh-experimental-tool-worktree'
 
+/** The bundle that mounts the optional plugin index service. */
+export const PLUGIN_MARKET_BUNDLE = '@deepseek-ai/dsh-experimental-plugin-market-bundle'
+
 /** One experimental feature the TUI knows how to switch on and use. */
 export interface TuiExperimentalBundle {
   readonly name: string
@@ -39,4 +42,5 @@ export const TUI_EXPERIMENTAL_BUNDLES: readonly TuiExperimentalBundle[] = [
   { name: AUTO_REVIEW_BUNDLE, hint: 'plugins-experimental-auto-review-hint' },
   { name: SESSION_SEARCH_BUNDLE, hint: 'plugins-experimental-session-search-hint' },
   { name: WORKTREE_BUNDLE, hint: 'plugins-experimental-worktree-hint' },
+  { name: PLUGIN_MARKET_BUNDLE, hint: 'plugins-experimental-market-hint' },
 ]

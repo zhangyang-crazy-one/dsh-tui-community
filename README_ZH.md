@@ -99,6 +99,19 @@ dsh-tui   # 或短别名 dst
 /plugin install @scope/package@1.2.3
 ```
 
+DSH 提供实验性插件索引 bundle 时，可以启用它并使用与 Desktop 相同的 profile 索引。
+
+```sh
+/plugin enable @deepseek-ai/dsh-experimental-plugin-market-bundle
+/plugin market add https://example.com/index.json
+/plugin market search https://example.com/index.json queue
+/plugin market show https://example.com/index.json @scope/package
+/plugin market install https://example.com/index.json @scope/package 1.2.3
+/plugin market update https://example.com/index.json @scope/package 1.3.0
+```
+
+`/plugin market` 列出当前索引和命令。搜索支持分类、标签、排序、分页和刷新。TUI 确认流程按选定版本安装，优先使用索引提供的安装源。安装后默认停用，使用 `/plugin enable <package>` 启用。宿主支持更新时，索引更新会沿用现有启用状态。Git 更新须使用已安装插件的同一仓库和包目录中的提交。
+
 ## 文档导航
 
 | 主题 | 文档 |
