@@ -172,6 +172,17 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 拒绝后释放，从菜单重试 | 在 Desktop 点击 Reject，V4 第 39、40 号事件为同一审批 ID 的请求和 `rejected` 结果。退出 Desktop 的测试 Host 进程并确认端口关闭，保留桌面外壳以供 TUI 使用其运行时挂载。在同一菜单条目按 Enter 打开原会话，读到 `SANDBOX_ESCALATION_REJECTED`。TUI 继续发送短请求，同一 V4 日志的第 58 号事件为 `RESUME_AFTER_REJECTION_462`，标记文件仍不存在。 |
 | 无写入者的损坏对照 | 在另一隔离 `DSH_HOME` 把副本首个帧的 magic 替换为无效值，原日志通过 `zstd -t`。同版 `--resume` 对副本以状态 1 退出，原始原因是 `corrupt Zstandard session log: invalid frame magic at byte 0`。损坏记录的菜单路径待验。 |
 
+### 同版技能与输入引用
+
+2026-12-12 在 Fedora 44 使用 Desktop 和 DSH 运行时 `0.2.2-rc.5`、社区 TUI `0.20.2`。隔离工作区包含 `.agents/skills/parity-rune/SKILL.md` 和 `parity-reference.txt`，模型为 Magpie 路由的 `workbuddy/deepseek-v4.1-flash`。Linux computer-use 操作 Desktop 并观察真实 Ptyxis 窗口。Desktop 文本由本机调试接口输入，终端由测试 PTY 输入。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| 界面发现与调用项目技能 | TUI `/skills` 显示 `/parity-rune` 和 `project` 来源，选择只把技能插入草稿。输入 `TUI_ARG_462` 并发送后，模型返回 `PARITY_SKILL_BODY_731 TUI_ARG_462`。Desktop 恢复源会话，输入 `/par` 能筛出同一技能，点击插入后带 `DESKTOP_ARG_584` 提交。V4 第 15、35 号事件均含同一技能正文，第 21、38 号回复分别保留两端参数。 |
+| Desktop 文件及会话补全 | 在新会话输入 `@Parity` 同时看到 `Files & folders` 中的 `parity-reference.txt` 和 `Sessions` 中的 `Parity Skill Source`。从菜单插入两项后提交，目标会话 V4 第 11 号事件将源 ID `077995c1-43b7-4f8a-8249-845733ace828` 保存为 `session-reference`，截取至源事件 40。模型读到文件标记 `PARITY_REFERENCE_FILE_593`，并从引用快照取出 `DESKTOP_ARG_584`。 |
+| TUI 回读与默认候选 | 同 ID 恢复 Desktop 的目标会话能回读模型结果与文件工具记录。输入同样的 `@Parity` 时，默认社区 profile 只显示三个文件或目录候选，没有 `Parity Skill Source` 会话项。[会话候选跟踪 #6](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/6) |
+| TUI 宿主服务对照 | 仅在测试用 TUI profile 挂载 Desktop 使用的 `dsh-session-reference`。在另一条新会话直接输入宿主生成的 `@[label](dsh-session:…)` 引用后，V4 第 9 号事件记录相同源 ID 与同一截取序号，模型第 18 号事件返回 `DESKTOP_ARG_584`。默认 TUI 的候选和插入入口仍待对齐。 |
+
 ### 同版流式中断与双向回读
 
 2026-12-12 在 Fedora 44 使用 Desktop 和 DSH 运行时 `0.2.2-rc.5`、社区 TUI `0.20.2`。隔离的回环 OpenAI 流式夹具发送一段文本后保持连接，直至客户端中断。两端顺序打开会话 `6fca2339-a33d-4756-9034-87bc1518a8a8`。使用 Linux computer-use 点击 Desktop 的发送和停止按钮，观察真实 Ptyxis 窗口，测试消息分别经本机调试接口和 PTY 输入。

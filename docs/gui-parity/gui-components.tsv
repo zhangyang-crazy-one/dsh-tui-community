@@ -27,11 +27,11 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 353	@deepseek-ai/dsh-client-ui-deliverables	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同次交付的 PDF、XLSX 可从两端打开
 362	@deepseek-ai/dsh-client-ui-workspace	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切换到 TUI 注册的工作区并新建问卷会话，按归档状态筛选会话；两端工作区改名双向读回
 367	@deepseek-ai/dsh-client-ui-workflow-run	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同版 AppImage 两阶段和失败成员；在 /tmp 挂载时工作区可写模式无法启动执行器，tmpfs 运行时目录复跑通过
-372	@deepseek-ai/dsh-client-ui-input-trigger	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+372	@deepseek-ai/dsh-client-ui-input-trigger	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop `/` 筛选技能，`@` 筛选文件和会话；TUI 支持技能选择和文件候选
 375	@deepseek-ai/dsh-client-ui-commands	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：TUI /schedules 被当成消息；命令目录整体待验
-378	@deepseek-ai/dsh-client-ui-skill	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+378	@deepseek-ai/dsh-client-ui-skill	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两端发现同一项目技能、插入草稿、携带各自参数并取得真实模型回复
 381	@deepseek-ai/dsh-client-ui-subagent	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同版父记录定位及独立恢复；TUI 详情保留成功成员回复，过滤失败成员的输入和错误
-384	@deepseek-ai/dsh-client-ui-reference	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+384	@deepseek-ai/dsh-client-ui-reference	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 选择会话并保存快照，TUI 回读；显式挂载宿主引用服务后 TUI 可发送规范引用，默认会话候选待实现
 389	@deepseek-ai/dsh-client-ui-secret-mask	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 394	@deepseek-ai/dsh-client-ui-jobs	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：TUI 启动作业，Web 读取实时输出并停止，TUI 收到 killed；TUI 实时输出及反向停止待验
 399	@deepseek-ai/dsh-client-ui-schedule	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop CRUD 与投递，同一混合 Host 中 `/schedules` 的目录、修改、冲突、历史、打开会话和删除；两个独立 Host 可覆盖任务
