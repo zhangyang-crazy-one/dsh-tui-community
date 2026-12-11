@@ -52,6 +52,7 @@ const env = { NODE_ENV: 'production', ...process.env }
 
 const GROUPS = {
   'render-scroll': [
+    ['verify-message-feedback', ['node', '--import', 'tsx/esm', 'scripts/verify-message-feedback.tsx']],
     ['verify-image-inspection', ['node', '--import', 'tsx/esm', 'scripts/verify-image-inspection.tsx']],
     ['verify-terminal-images-sixel', ['node', '--import', 'tsx/esm', 'scripts/verify-terminal-images-sixel.tsx']],
     ['verify-sixel-cursor-heal', ['node', '--import', 'tsx/esm', 'scripts/verify-sixel-cursor-heal.tsx']],

@@ -49,16 +49,17 @@ export type ExtensionDialogProps = {
   readonly dialog: TuiDialogSnapshot
   readonly onDecide: (value: TuiDialogAnswer) => void
   readonly onCancel: () => void
+  readonly inputCellLimit?: number
 }
 
-export function ExtensionDialog({ dialog, onDecide, onCancel }: ExtensionDialogProps): React.ReactNode {
+export function ExtensionDialog({ dialog, onDecide, onCancel, inputCellLimit }: ExtensionDialogProps): React.ReactNode {
   switch (dialog.kind) {
     case 'select':
       return <SelectDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} />
     case 'confirm':
       return <ConfirmDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} />
     case 'input':
-      return <InputDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} />
+      return <InputDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} cellLimit={inputCellLimit ?? INPUT_CELLS} />
   }
 }
 
@@ -218,10 +219,12 @@ function InputDialog({
   dialog,
   onDecide,
   onCancel,
+  cellLimit,
 }: {
   dialog: Extract<TuiDialogSnapshot, { kind: 'input' }>
   onDecide: (value: TuiDialogAnswer) => void
   onCancel: () => void
+  cellLimit: number
 }): React.ReactNode {
   const [value, setValue] = React.useState(dialog.initial)
   const [cursor, setCursor] = React.useState<number>(() => [...dialog.initial].length)
@@ -247,16 +250,16 @@ function InputDialog({
   /** Insert one chunk under the single-line + cell-cap contract: content
    *  that fits lands at the caret; oversized PASTE content is truncated
    *  (mayCap) while oversized typing stays ignored — the value never
-   *  exceeds INPUT_CELLS cells either way. */
+   *  exceeds the configured cell limit either way. */
   const insertChunk = (chunk: string, mayCap: boolean): void => {
     const points = [...valueRef.current]
     const at = cursorRef.current
     const chunkPoints = [...chunk].length
     const candidate = points.slice(0, at).join('') + chunk + points.slice(at).join('')
-    if (stringWidth(candidate) <= INPUT_CELLS) {
+    if (stringWidth(candidate) <= cellLimit) {
       applyEdit(candidate, at + chunkPoints)
     } else if (mayCap) {
-      const capped = capCells(candidate, INPUT_CELLS)
+      const capped = capCells(candidate, cellLimit)
       applyEdit(capped, Math.min(at + chunkPoints, [...capped].length))
     }
   }

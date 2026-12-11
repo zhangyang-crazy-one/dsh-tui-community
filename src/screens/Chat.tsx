@@ -285,6 +285,7 @@ const SdkInstallWizard = createLazyView(() => import('../components/SdkInstallWi
 const RecapPanel = createLazyView(() => import('../components/RecapPanel.js').then(m => m.RecapPanel))
 const TipsPanel = createLazyView(() => import('../components/TipsPanel.js').then(m => m.TipsPanel))
 const FileActionsPanel = createLazyView(() => import('../components/FileActionsPanel.js').then(m => m.FileActionsPanel))
+const MessageFeedbackPanel = createLazyView(() => import('../components/MessageFeedbackPanel.js').then(m => m.MessageFeedbackPanel))
 const BtwPanelFallback = createLazyView(() => import('../components/BtwPanel.js').then(m => m.BtwPanelFallback))
 const GoalTodoPanel = createLazyView(() => import('../components/GoalTodoPanel.js').then(m => m.GoalTodoPanel))
 const LoadedContextPanel = createLazyView(() => import('../components/LoadedContextPanel.js').then(m => m.LoadedContextPanel))
@@ -865,8 +866,13 @@ export function Chat({
     upId: null,
     downId: null,
   })
-  const [selectionActive, setSelectionActive] = React.useState(false)
-  const [selectedId, setSelectedId] = React.useState<number | null>(null)
+  const [selectedId, setSelectedIdState] = React.useState<number | null>(null)
+  const selectedIdRef = React.useRef<number | null>(null)
+  const setSelectedId = React.useCallback((id: number | null) => {
+    selectedIdRef.current = id
+    setSelectedIdState(id)
+  }, [])
+  const selectionActive = selectedId !== null
   const [expandedRows, setExpandedRows] = React.useState<ReadonlySet<number>>(
     () => new Set(),
   )
@@ -1988,7 +1994,6 @@ export function Chat({
     setExpanded(false)
     setExpandedRows(new Set())
     setSelectedId(null)
-    setSelectionActive(false)
     setShowAllMessages(false)
     setLoadedContextOpen(false)
     setSearchQuery('')
@@ -3680,7 +3685,6 @@ export function Chat({
           setExpandedRows(new Set())
           setStreamViewToggledRows(new Set())
           setSelectedId(null)
-          setSelectionActive(false)
           setShowAllMessages(false)
           setLoadedContextOpen(false)
           handle?.scrollTo(0)
@@ -3704,7 +3708,6 @@ export function Chat({
         setExpandedRows(new Set())
         setStreamViewToggledRows(new Set())
         setSelectedId(null)
-        setSelectionActive(false)
         return true
       case 'compact': {
         // The TUI's own transaction is the primary path: it owns the
@@ -4842,15 +4845,12 @@ export function Chat({
   }
 
   // === Message-selection mode (Shift+↑ message actions) ===
-  // NOTE: rows is a live in-place array on the channel (no new reference per
-  // update), so derived lists must be computed per render — a useMemo keyed
-  // on `channel.rows` would freeze at the first empty snapshot forever.
-  // Both lists only feed their respective modes; computing them
-  // unconditionally cost an O(rows) scan + array allocation per render
-  // (every streamed chunk), so they are gated on the consuming mode.
-  const selectableRows = selectionActive
-    ? channel.rows.filter(row => SELECTABLE_KINDS.has(row.kind))
-    : NO_ROWS
+  const selectedRow = selectedId === null ? undefined : channel.rows.find(row => row.id === selectedId)
+  const selectedMessageSeq = selectedRow?.messageSeq
+  const selectedFeedbackTarget = React.useMemo(() => selectedRow === undefined
+    ? undefined
+    : channel.messageFeedbackTarget?.(selectedRow),
+  [channel, channel.sessionId, selectedRow, selectedMessageSeq, selectedRow?.streaming])
 
   // ctrl+r history search: substring match on the query, newest first.
   // The draft lives in the overlay variant; the derived '' while closed
@@ -5193,14 +5193,11 @@ export function Chat({
   }, [searchCurrent])
 
   const enterSelection = () => {
-    setSelectionActive(true)
-    const last = selectableRows[selectableRows.length - 1]
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: empty selectable list
-    setSelectedId(last ? last.id : null)
+    setSelectedId(channel.rows.findLast(row => SELECTABLE_KINDS.has(row.kind))?.id ?? null)
   }
   const moveSelection = (delta: 1 | -1) => {
-    if (selectedId === null) return
-    const index = selectableRows.findIndex(row => row.id === selectedId)
+    const selectableRows = channel.rows.filter(row => SELECTABLE_KINDS.has(row.kind))
+    const index = selectableRows.findIndex(row => row.id === selectedIdRef.current)
     if (index < 0) return
     const next = selectableRows[index + delta]
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: out-of-range index
@@ -5456,6 +5453,7 @@ export function Chat({
       }
       return
     }
+    if (overlay.kind === 'message-feedback') return
     if (overlay.kind === 'model') {
       if (actionMatches('sidePanel', input, key) || actionMatches('sidePanelZoom', input, key)) {
         if (sidePanel.handleKey(input, key, event)) return
@@ -6213,19 +6211,29 @@ export function Chat({
       })
       return
     }
-    if (key.shift && key.upArrow && !selectionActive && !helpOpen) {
+    // Adjacent keys can share a render batch. Use the selection updated by
+    // the preceding key before opening an action on a particular message.
+    const activeSelection = selectedIdRef.current
+    if (key.shift && key.upArrow && activeSelection === null && !helpOpen) {
       enterSelection()
-    } else if (selectionActive) {
+      event.stopImmediatePropagation()
+    } else if (activeSelection !== null) {
       if (key.upArrow) {
         moveSelection(-1)
       } else if (key.downArrow) {
         moveSelection(1)
-      } else if (plainReturn && selectedId !== null) {
-        toggleRowExpanded(selectedId)
+      } else if (plainReturn) {
+        toggleRowExpanded(activeSelection)
+      } else if (input === 'f' && !key.ctrl && !key.meta && !key.super && !event.isPasted) {
+        const row = channel.rows.find(candidate => candidate.id === activeSelection)
+        const target = row === undefined ? undefined : channel.messageFeedbackTarget?.(row)
+        if (target !== undefined) {
+          dispatchOverlay({ type: 'open', overlay: { kind: 'message-feedback', target } })
+        }
       } else if (key.escape) {
-        setSelectionActive(false)
         setSelectedId(null)
       }
+      event.stopImmediatePropagation()
     } else if (key.escape && promptControllerRef.current?.consumeEscape()) {
       // Local menu/preview/selection/editor Esc stays with the composer even
       // though Chat's global listener runs first. Only an unconsumed Esc
@@ -6919,6 +6927,12 @@ export function Chat({
               />
             </Box>
           )}
+          {overlay.kind === 'message-feedback' && (
+            <MessageFeedbackPanel
+              target={overlay.target}
+              onClose={() => dispatchOverlay({ type: 'close-if', kind: 'message-feedback' })}
+            />
+          )}
           {overlay.kind === 'search' && <TranscriptSearch query={searchQuery} cursorOffset={searchCursor} count={searchCount} current={searchCurrent} />}
     </>
   )
@@ -7478,7 +7492,7 @@ export function Chat({
     effortOptionCount: effortOptions.length,
     presetOptionCount: presetOptions.length,
     panelCount: panelPickerRows.length,
-  }) && !(overlay.kind === 'permission'
+  }) && !((overlay.kind === 'permission' || overlay.kind === 'message-feedback')
     && (approvalSnapshot !== null || questionSnapshot !== null || dialogSnapshot !== null))
 
   // The sticky header pins the turn owning the viewport top row once its
@@ -7932,6 +7946,7 @@ export function Chat({
           channel={channel}
           activity={workingActivity}
           selectionActive={selectionActive}
+          messageFeedbackAvailable={selectedFeedbackTarget !== undefined}
           helpOpen={helpOpen}
           pluginFields={statusFields}
           // Backend-native permission modes: the footer mode segment always
