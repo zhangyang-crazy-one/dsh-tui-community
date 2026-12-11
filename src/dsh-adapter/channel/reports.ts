@@ -166,6 +166,10 @@ export function createReportActions(ctx: Context, deps: {
   }
 
   const pluginsInfo = async (args: string): Promise<string[]> => {
+    if (/^market(?:\s|$)/u.test(args.trim())) {
+      const { pluginMarketLines } = await import('../plugin-market.js')
+      return pluginMarketLines(ctx, args)
+    }
     const host = ctx.get('tuiPluginHost')
     // The profile plugin service is host-provided and optional (#183): the
     // report answers with the diagnostics plus a reason when it is absent.

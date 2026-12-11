@@ -98,6 +98,18 @@ Install and manage extensions directly inside the TUI (community directory at [d
 /plugin install @scope/package@1.2.3
 ```
 
+If DSH supplies the experimental plugin index bundle, enable it and use the same profile indexes as Desktop.
+
+```sh
+/plugin enable @deepseek-ai/dsh-experimental-plugin-market-bundle
+/plugin market add https://example.com/index.json
+/plugin market search https://example.com/index.json queue
+/plugin market show https://example.com/index.json @scope/package
+/plugin market install https://example.com/index.json @scope/package 1.2.3
+```
+
+`/plugin market` lists the configured indexes and available commands. Searches accept category, label, sorting, pagination and refresh options. The regular TUI confirmation flow installs the selected version disabled and asks the index's registry first. Run `/plugin enable <package>` to activate it.
+
 ## Documentation
 
 | Topic | Guides |

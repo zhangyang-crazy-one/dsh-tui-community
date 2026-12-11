@@ -190,6 +190,7 @@ export function createCommandCompletions(deps: {
         { name: 'disable', description: 'Switch a plugin bundle or row off', descriptionKey: 'sugg-plugin-disable-desc' },
         { name: 'enable', description: 'Switch a plugin bundle or row back on', descriptionKey: 'sugg-plugin-enable-desc' },
         { name: 'registries', description: 'Show where installations ask', descriptionKey: 'sugg-plugin-registries-desc' },
+        { name: 'market', description: 'Browse plugins from configured indexes', descriptionKey: 'sugg-plugin-market-desc' },
         { name: 'check', description: 'Validate a plugin manifest without installing it', descriptionKey: 'sugg-plugin-check-desc' },
         { name: 'diagnostics', description: 'Print the full plugin diagnostics report', descriptionKey: 'sugg-plugin-diagnostics-desc' },
       ]

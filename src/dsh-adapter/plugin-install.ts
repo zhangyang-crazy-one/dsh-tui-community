@@ -67,6 +67,11 @@ export interface PluginArtifact {
 /** What the profile's compatibility file currently exempts. */
 export type VersionExemptions = ReturnType<PluginManagerView['listVersionExemptions']>
 
+interface MarketSelection {
+  readonly name: string
+  readonly version: string
+}
+
 /** Stable display shape across the host's peers → requirements rename. */
 export type IncompatiblePackage = Pick<IncompatiblePlugin, 'name' | 'version' | 'runtimeVersion'> & {
   readonly peers: Readonly<Record<string, string>>
@@ -140,6 +145,8 @@ export interface PluginInstallFlowOptions {
   readonly profileName?: string | undefined
   /** The registry asked first. */
   readonly registry?: Registry | undefined
+  /** An indexed version installs disabled, with its manifest checked by the host. */
+  readonly marketSelection?: MarketSelection | undefined
   /** The live grant store: evaluates what is granted, and which names this host knows. */
   readonly grants?: GrantStore | undefined
   /** The declaration of a package that is still a directory on this machine, by directory. */
@@ -448,11 +455,13 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
     // the person WROTE — not the one the registry resolved: a bare name means
     // "latest" at install time, which is not the pinned artifact, and a range or
     // a tag is not one either (`tui-profile/feed/README.md`).
-    const trust = firstPartyVerdict(options.feed, {
-      name: read.name,
-      version: writtenVersionOf(options.spec, read.name),
-      kind: read.kind,
-    })
+    const trust: FirstPartyVerdict = options.marketSelection
+      ? { kind: 'third-party', reason: 'unverifiable-source' }
+      : firstPartyVerdict(options.feed, {
+        name: read.name,
+        version: writtenVersionOf(options.spec, read.name),
+        kind: read.kind,
+      })
     if (trust.kind === 'first-party') {
       emit([t('plugins-install-trusted', { name: cell(trust.entry.name), version: cell(trust.entry.version) })])
     }
@@ -511,6 +520,7 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
       const installOptions: InstallBundleOptions = {
         requestId,
         ...options.registry === undefined ? {} : { registry: options.registry },
+        ...options.marketSelection === undefined ? {} : { enabled: false, saveExact: true, expected: options.marketSelection },
         ...approvedBuilds === undefined ? {} : { approvedBuilds: [...approvedBuilds] },
       }
       activeInstall = options.manager.installBundle(installSpec, installOptions)
@@ -581,6 +591,10 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
       ...result.application === 'restart-required' ? [t('plugins-install-restart-hint')] : [],
     ])
     await reportDrift()
+    if (options.marketSelection !== undefined) {
+      emit([t('plugins-market-enable-installed', { bundle: cell(bundle) })])
+      return { kind: 'done' }
+    }
     // The declaration of a registry package was not readable before it landed.
     // It is now: offer the list once, or finish when everything it asks for is
     // already granted (a default-allow permission needs no rule).
@@ -761,7 +775,7 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
  */
 export function createPluginInstallEntry(
   ctx: Context,
-  options: { readonly profileName?: string | undefined; readonly ownVersion?: string | undefined } = {},
+  options: Pick<PluginInstallFlowOptions, 'profileName' | 'ownVersion' | 'registry' | 'marketSelection'> = {},
 ): (args: string, sink: PluginInstallSink) => PluginInstallFlow | undefined {
   return (args, sink) => {
     const parsed = parsePluginArgs(args)
@@ -776,6 +790,8 @@ export function createPluginInstallEntry(
       manager,
       events: pluginInstallEvents(ctx),
       spec: parsed.spec,
+      registry: options.registry,
+      marketSelection: options.marketSelection,
       // Read once per install: the feed is a packaged file, and a request that is
       // never made should never touch the disk.
       feed: loadFirstPartyFeed(),
