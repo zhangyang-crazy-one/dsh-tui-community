@@ -8,7 +8,7 @@
 | --- | --- |
 | 社区源码 | `ccch1mneyyy/dsh-TUI` 的 `main`，提交 `1d543e01ff062bc9fee9d041a385bd8d2f99a914`，包版本 `0.20.2`。本报告的相对源码链接指向这份 clone。 |
 | 终端实测 | 早期使用社区 `0.20.2` 发布包和 DSH `0.2.1-rc.2`。后续从本 clone 编译社区 TUI，在真实 PTY 上测试了首要适配线 DSH `0.2.2-rc.5`。[真实模型复测](#真实模型复测) · [版本契约](../../ADAPTER.md)。 |
-| 图形端实测 | Web 使用 `dsh-web-app@0.2.1-rc.3` 和隔离的 Web profile。Desktop 使用本地组装的 `0.2.1-rc.2` Linux AppImage，在 Fedora 44 x86_64 上实测。[Desktop 验收](#fedora-appimage-验收)。 |
+| 图形端实测 | Web 使用 `dsh-web-app@0.2.1-rc.3` 和 `0.2.2-rc.5` 的隔离 profile。Desktop 使用本地组装的 `0.2.1-rc.2` 和 `0.2.2-rc.5` Linux AppImage，在 Fedora 44 x86_64 上实测。[Desktop 验收](#fedora-appimage-验收)。 |
 | 自研参照 | `@crazyhappyone/dsh-tui@0.1.0-alpha.55`。此前使用隔离工作目录、共享会话存储及确定性模型验证了调度和多端续聊。模型回显只证明进入请求的上下文；它不能检验远端模型质量或账号认证。 |
 
 本次重新取得了 GUI 任务页、窄屏 TUI 和 130 列 PTY 面板选择器的证据。下表标为「前轮实测」的结果来自同一任务之前的运行记录，临时会话已清理。组件清单逐行取自本机 GUI 发布包，标记了组合条件，见[清单](gui-components.tsv)。组件声明和源码入口只证明设计与接线。
@@ -62,6 +62,16 @@
 | 会话侧栏 | Browser 打开两个标题不同的本地 HTTP 页面，后退返回第一页；重启后可见保存的标题、地址和恢复入口。终端执行算术命令得到 `FEDORA_PTY_437`，切换标签后输出仍在，最后 `exit` 返回 0。[浏览器截图](evidence/fedora-appimage-browser.png) |
 
 本地构建产物为 `DeepSeek-Harness-0.2.1-rc.2-linux-x86_64-local.AppImage`，SHA-256 为 `bbf42823e46a0cd2451fa93613c83611ed20c82a86591ae4bdb5703ef3016f52`。发布签名、自动更新及官方账号登录待验。
+
+### 同版 AppImage 复测
+
+2026-12-11，使用上游 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）的 Desktop、私有 Host 和同版 npm 运行时，复用前一次打包的 Electron 壳和锁定的 Linux 运行时。通过 AppDir 与 `appimagetool` 生成 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。直接执行后，Electron 来自只读 FUSE 挂载，挂载内的 `verifyDesktopRuntime` 核对了全部 31,383 个 Host 文件。协议版本为 4，SHA-256 为 `9a7d634721e060f4ebbbed5801b56553c8aef1f6c2cc45a59206db9f227453a6`。
+
+| 操作 | 已验证的结果 |
+| --- | --- |
+| Desktop 实际聊天 | 通过 Magpie 调用 `workbuddy/deepseek-v4.1-flash`，收到 `FEDORA_RC5_MAGPIE_731`。Linux computer-use 取证与 V4 日志第 18 号 `assistant/message` 一致。[桌面截图](evidence/fedora-rc5-appimage-reply.png) |
+| Desktop 手动建任务 | 在 Automation tasks 手动创建一次性任务 `FEDORA_RC5_TASK_462`，规则页显示北京时间 2026-12-11 23:38，隔离任务库保存同一计划。[桌面任务截图](evidence/fedora-rc5-appimage-schedule.png) |
+| Desktop → TUI | 桌面退出并释放 Host 端口后，TUI 用 `session-c1e90e1c-57fb-4da0-ae6e-b30ab6d33155` 恢复对话并显示桌面回复。临时挂载官方调度插件的 TUI 使用 `schedule_view` 读取 `schedule-b2c17578-70d4-43f5-8d5b-02c39bbdaaae`，同一 V4 日志第 33、34 号事件保存工具调用和任务标题。输入 portal 超时后用测试 PTY 提交指令。验证截至工具结果，任务投递和桌面回读本轮结果待验。[TUI 恢复截图](evidence/fedora-rc5-tui-resume.png) |
 
 ## 真实模型复测
 
