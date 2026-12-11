@@ -40,6 +40,14 @@ function nameOf(file: FileCandidate): string {
 
 /** The row's name column, icon, description and hover text. */
 function rowParts(candidate: MentionCandidate): { name: string; icon: string; description: string; full: string } {
+  if (candidate.kind === 'session') {
+    return {
+      name: candidate.label,
+      icon: '@ ',
+      description: `${t('sugg-session')} · ${candidate.detail}`,
+      full: candidate.label,
+    }
+  }
   if (candidate.kind === 'provided') {
     return {
       name: candidate.label,
@@ -150,7 +158,7 @@ export function FileSuggestions({
   // 行预算：内容宽 − 前导空格 1 − 指针列 2 − 图标列 2。
   const descriptionWidth = Math.max(0, usable - 25)
 
-  const heading = files.some(file => file.kind === 'provided') ? t('sugg-mentions-title') : t('sugg-files-title')
+  const heading = files.some(file => 'insertText' in file) ? t('sugg-mentions-title') : t('sugg-files-title')
   const title = `${heading} · ${t('sugg-count', { n: files.length })}`
   const footer =
     above > 0 || below > 0

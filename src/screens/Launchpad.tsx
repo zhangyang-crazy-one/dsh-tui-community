@@ -23,6 +23,7 @@ import { stringWidth } from '../ink/stringWidth.js'
 import { isMod, isPlainReturn } from '../utils/modifiers.js'
 import { wordBoundaryLeft, wordBoundaryRight } from '../utils/inputWordBoundary.js'
 import { actionMatches } from '../utils/keymap.js'
+import { mentionAtCaret } from '../utils/mentions.js'
 import { formatClipboardInsert, readClipboard, type ClipboardRead } from '../utils/clipboard.js'
 import { imagePathMediaType, parsePastedImagePath, readBoundedRegularFile, stageClipboardFilePaths } from '../utils/pastedImagePath.js'
 import type { ChannelUi } from '../adapter/channel/ui-policy.js'
@@ -454,6 +455,7 @@ export function Launchpad({
   onQueryChange,
   onSubmit,
   onNewline,
+  onMention,
   onHandoffInput,
   onEscape,
   onBlankClick,
@@ -575,6 +577,8 @@ export function Launchpad({
   onSubmit: (text: string, clearDraft: () => void, pauseInput: () => void) => string | void
   /** Shift/Option+Enter：交给 Chat 在当前光标处换行并继续编辑，保持未发送。 */
   onNewline?: (text: string, cursor: number) => void
+  /** Open the main composer with its `@` menu and the same unsent draft. */
+  onMention?: (text: string, cursor: number) => void
   /** Remaining keys before the composer mounts belong to the handed-off draft. */
   onHandoffInput?: (event: InputEvent) => void
   /** 空输入时按 Esc / `Ctrl+C`：`sessions` 去看会话，`exit` 走双击退出漏斗。 */
@@ -669,9 +673,16 @@ export function Launchpad({
     transitionPending.current = true
     queueMicrotask(() => { transitionPending.current = false })
   }
+  const handingOffRef = React.useRef(false)
   const changeQuery = (text: string, offset: number): void => {
     const nextCaret = snapOffImageToken(boundImageSpans(text), offset,
       offset < caretRef.current ? 'start' : offset > caretRef.current ? 'end' : 'nearest')
+    if (onMention !== undefined && text !== queryRef.current && mentionAtCaret(text, nextCaret) !== undefined) {
+      pasteRevisionRef.current += 1
+      handingOffRef.current = true
+      onMention(text, nextCaret)
+      return
+    }
     if (text !== queryRef.current && palette.dismissedFor !== '') dismissPaletteFor('')
     queryRef.current = text
     caretRef.current = nextCaret
@@ -926,7 +937,6 @@ export function Launchpad({
    * `↑/↓` 与 `Tab` 在键帽行上移动焦点；焦点在 `-1` 时这两组键无操作
    * （首屏没有可滚的东西）。
    */
-  const handingOffRef = React.useRef(false)
   useInput((input, key, event) => {
     // 选择器盖在这一屏之上时键盘整块让位（Chat 的 overlay 分支处理；Esc 关
     // 选择器回到这里）。没有这道闸，选择器分支没消费的键会漏进草稿。

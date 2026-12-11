@@ -37,6 +37,7 @@ import type {
 } from '../dsh-adapter/channel.js'
 import type { TranscriptImage } from '../dsh-adapter/transcript-images.js'
 import type { TuiMentionHost } from '../dsh-adapter/mention-providers.js'
+import type { CompleteSessionMentions, TextMentionCandidate } from '../adapter/ports/channel-catalog.js'
 import type { AttachedContext } from '../adapter/ports/channel-view.js'
 import { isBootSafeCommand, isHiddenCommandName, isLocalCommandName, isUnavailableLocalCommand, parseCommandName, workingHoldOf } from '../commands.js'
 import { appendHistory, HISTORY_LIMIT, historyProjectKey, loadHistoryOldestFirst } from '../history.js'
@@ -46,7 +47,6 @@ import {
   preserveSelection,
   type FileCandidate,
   type MentionCandidate,
-  type ProvidedMentionCandidate,
 } from '../utils/fileSuggestions.js'
 import { isMod } from '../utils/modifiers.js'
 import { actionMatches } from '../utils/keymap.js'
@@ -453,13 +453,14 @@ export interface PromptController {
    *  Chat's working-turn Esc interrupt must yield in BOTH submodes. */
   vimActive(): boolean}
 
-/** Provider rows plus the `@` query they answered (tuiMentions). */
+/** Text rows plus the query and session that requested them. */
 interface ProvidedMatches {
   readonly query: string
-  readonly items: readonly ProvidedMentionCandidate[]
+  readonly scope: string
+  readonly items: readonly TextMentionCandidate[]
 }
 
-const NO_PROVIDED_MATCHES: ProvidedMatches = Object.freeze({ query: '', items: [] })
+const NO_PROVIDED_MATCHES: ProvidedMatches = Object.freeze({ query: '', scope: '', items: [] })
 
 /**
  * Owner-held slot for the composer draft, so a screen that unmounts the
@@ -471,10 +472,10 @@ const NO_PROVIDED_MATCHES: ProvidedMatches = Object.freeze({ query: '', items: [
 export interface PromptInputProps {
   channel: Channel
   /**
-   * Plugin `@` completion providers (the tuiMentions host facade). Absent or
-   * empty, the `@` popup is the workspace file list, byte for byte.
+   * Plugin `@` completion providers (the tuiMentions host facade).
    */
   mentionProviders?: Pick<TuiMentionHost, 'size' | 'complete'>
+  completeSessionMentions?: CompleteSessionMentions
   /** Keep the draft mounted while another prompt-slot panel owns the UI. */
   suspended?: boolean
   /**
@@ -630,6 +631,7 @@ export interface PromptInputProps {
 export function PromptInput({
   channel,
   mentionProviders,
+  completeSessionMentions,
   toastSuppressed,
   suspended = false,
   cursorParking = true,
@@ -1326,12 +1328,13 @@ export function PromptInput({
   const providedMatchesRef = React.useRef(providedMatches)
   const mention = mentionAtCaret(value, cursor)
   const atTrigger = mention !== undefined
+  const mentionScope = `${channel.agentId}\0${resolveBindingGeneration(channel)}\0${channel.cwd}`
   const fileRequestId = React.useRef(0)
   const providedRequestId = React.useRef(0)
   /** The popup rows: files, with provider rows merged in by fuzzy score. */
   const mentionMatches: readonly MentionCandidate[] = React.useMemo(
-    () => mergeMentionCandidates(fileMatches, providedMatches.query === mention?.query ? providedMatches.items : [], mention?.query ?? ''),
-    [fileMatches, providedMatches, mention?.query],
+    () => mergeMentionCandidates(fileMatches, providedMatches.scope === mentionScope && providedMatches.query === mention?.query ? providedMatches.items : [], mention?.query ?? ''),
+    [fileMatches, providedMatches, mentionScope, mention?.query],
   )
   // Provider rows can disappear during render, before either request settles.
   // Match the popup's highlight and both keyboard acceptance paths immediately.
@@ -1350,20 +1353,20 @@ export function PromptInput({
     void channel.listFileCandidates(query, { topK: 50 }).then(next => {
       if (requestId !== fileRequestId.current) return
       const provided = providedMatchesRef.current
-      const items = provided.query === query ? provided.items : []
+      const items = provided.scope === mentionScope && provided.query === query ? provided.items : []
       const shown = mergeMentionCandidates(fileMatchesRef.current, items, query)
       const after = mergeMentionCandidates(next, items, query)
       fileMatchesRef.current = next
       setFileMatches(next)
       setFileSelected(index => preserveSelection(shown[index], after, index))
     })
-  }, [channel, mention?.query, atTrigger])
-  // Provider rows: one aborted-on-change call per query. With no provider
-  // registered this effect never touches state, so a host without plugins
-  // renders exactly the file-only popup.
+  }, [channel, mentionScope, mention?.query, atTrigger])
+  // Both text sources publish independently so a slow session lookup cannot
+  // hold up plugin rows. An old response is discarded after a query or scope change.
   React.useEffect(() => {
     const requestId = ++providedRequestId.current
-    if (!mention || mentionProviders === undefined || mentionProviders.size() === 0) {
+    const plugins = mentionProviders !== undefined && mentionProviders.size() > 0 ? mentionProviders : undefined
+    if (!mention || (plugins === undefined && completeSessionMentions === undefined)) {
       if (providedMatchesRef.current.items.length > 0) {
         providedMatchesRef.current = NO_PROVIDED_MATCHES
         setProvidedMatches(NO_PROVIDED_MATCHES)
@@ -1372,21 +1375,26 @@ export function PromptInput({
     }
     const query = mention.query
     const controller = new AbortController()
-    void mentionProviders.complete(query, controller.signal).then(items => {
+    const sourceItems: [readonly TextMentionCandidate[], readonly TextMentionCandidate[]] = [[], []]
+    const publish = (source: 0 | 1, rows: readonly TextMentionCandidate[]) => {
       if (requestId !== providedRequestId.current || controller.signal.aborted) return
+      sourceItems[source] = rows
+      const items = sourceItems.flat()
       const before = providedMatchesRef.current
-      const next: ProvidedMatches = { query, items }
+      const next: ProvidedMatches = { query, scope: mentionScope, items }
       providedMatchesRef.current = next
       setProvidedMatches(next)
       // Keep the row the user is on, wherever the merge moves it.
       const files = fileMatchesRef.current
-      const shown = mergeMentionCandidates(files, before.query === query ? before.items : [], query)
+      const shown = mergeMentionCandidates(files, before.scope === mentionScope && before.query === query ? before.items : [], query)
       const after = mergeMentionCandidates(files, items, query)
       setFileSelected(index => preserveSelection(shown[index], after, index))
-    }, () => undefined)
+    }
+    void plugins?.complete(query, controller.signal).then(rows => publish(0, rows), () => undefined)
+    void completeSessionMentions?.(query, controller.signal).then(rows => publish(1, rows), () => undefined)
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mentionProviders, mention?.query, atTrigger])
+  }, [mentionProviders, completeSessionMentions, mentionScope, mention?.query, atTrigger])
   // Esc dismisses the overlay for the token being edited (it reopens once the
   // text changes); it must NOT clear a mid-message input.
   const fileEscRef = React.useRef<{ edit: number; start: number } | null>(null)
@@ -1627,9 +1635,8 @@ export function PromptInput({
    */
   const acceptFile = (candidate: MentionCandidate): boolean => {
     if (!mention) return false
-    if (candidate.kind === 'provided') {
-      // A provider row is plain text: it replaces the whole `@query` token
-      // and is never resolved as a path at submit time.
+    if ('insertText' in candidate) {
+      // Plugin text and canonical session links replace the whole token.
       const text = valueRef.current
       const liveMention = mentionAtCaret(text, cursorRef.current)
       if (liveMention === undefined || liveMention.query !== mention.query) return false

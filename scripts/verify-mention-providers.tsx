@@ -65,6 +65,7 @@ const { TuiMentionRuntime, getHostMentions, MENTION_PROVIDER_LIMITS } = mentionM
 type Provider = import('../src/dsh-adapter/mention-providers.js').TuiMentionProvider
 type FileCandidate = import('../src/utils/fileSuggestions.js').FileCandidate
 type ProvidedMentionCandidate = import('../src/utils/fileSuggestions.js').ProvidedMentionCandidate
+type SessionMentionCandidate = import('../src/adapter/ports/channel-catalog.js').SessionMentionCandidate
 
 let failures = 0
 let checks = 0
@@ -184,6 +185,8 @@ const rows = await (async () => {
         { label: longLabel, detail: 'd'.repeat(60), insertText: 'Long' },
         { label: 'too long', insertText: 'x'.repeat(201) },
         { label: 'mention', insertText: 'see @src/a.ts' },
+        { label: 'session mention', insertText: '@[Old chat](dsh-session:YWJj)' },
+        { label: 'session URI', insertText: 'dsh-session:YWJj' },
         { label: 'email ok', insertText: 'a@b.c' },
         { label: '', insertText: 'no label' },
         { label: 'no insert', insertText: '' },
@@ -208,6 +211,7 @@ check('label is capped at 80 cells with an ellipsis', long?.label.endsWith('…'
 check('detail is capped at 40 cells', long?.detail !== undefined && long.detail.length <= 40, long?.detail)
 check('insertText over 200 chars is dropped', !rows.some(row => row.label === 'too long'))
 check('insertText carrying an @ mention token is dropped', !rows.some(row => row.label === 'mention'))
+check('plugin rows cannot insert session mentions or bare session URIs', !rows.some(row => row.label.startsWith('session ')))
 check('a mid-token @ (email) is plain text and kept', rows.some(row => row.insertText === 'a@b.c'))
 check('empty label / empty insertText rows are dropped', !rows.some(row => row.insertText === 'no label' || row.label === 'no insert'))
 check('malformed and duplicate rows are skipped; a throwing row costs only itself', rows.length === 3, JSON.stringify(rows.map(row => row.label)))
@@ -288,6 +292,8 @@ const FILES: readonly FileCandidate[] = [fileRow('src/main.ts', 30), fileRow('sr
 function makeChannel() {
   const submitted: string[] = []
   return {
+    agentId: 'first',
+    cwd: '/workspace',
     working: false,
     mode: { id: 'default', plan: false },
     modeIndex: 0,
@@ -309,7 +315,11 @@ function makeChannel() {
   }
 }
 
-async function boot(mentionProviders?: Parameters<typeof PromptInput>[0]['mentionProviders'], listFileCandidates?: (query: string) => Promise<readonly FileCandidate[]>) {
+async function boot(
+  mentionProviders?: Parameters<typeof PromptInput>[0]['mentionProviders'],
+  listFileCandidates?: (query: string) => Promise<readonly FileCandidate[]>,
+  completeSessionMentions?: Parameters<typeof PromptInput>[0]['completeSessionMentions'],
+) {
   const term = new XTerm({ cols: COLS, rows: ROWS, scrollback: 0, allowProposedApi: true })
   const frames: string[] = []
   const stdout = Object.assign(new Writable({
@@ -324,7 +334,7 @@ async function boot(mentionProviders?: Parameters<typeof PromptInput>[0]['mentio
   const controllerRef = React.createRef<import('../src/components/PromptInput.js').PromptController>()
   const channel = makeChannel()
   if (listFileCandidates !== undefined) channel.listFileCandidates = listFileCandidates
-  const tree = React.createElement(
+  const tree = () => React.createElement(
     AlternateScreen,
     null,
     React.createElement(
@@ -335,6 +345,7 @@ async function boot(mentionProviders?: Parameters<typeof PromptInput>[0]['mentio
         channel: channel as never,
         controllerRef,
         ...(mentionProviders === undefined ? {} : { mentionProviders }),
+        completeSessionMentions,
         helpOpen: false,
         onToggleHelp() {},
         onRunCommand: () => true,
@@ -342,12 +353,12 @@ async function boot(mentionProviders?: Parameters<typeof PromptInput>[0]['mentio
       }),
     ),
   )
-  const instance = await render(tree, { stdout: stdout as never, stderr: stderr as never, stdin: stdin as never, exitOnCtrlC: false, patchConsole: false })
+  const instance = await render(tree(), { stdout: stdout as never, stderr: stderr as never, stdin: stdin as never, exitOnCtrlC: false, patchConsole: false })
   const ink = instances.get(stdout as never)
   instances.set(process.stdout, ink)
-  instance.rerender(tree)
+  instance.rerender(tree())
   ink?.setAltScreenActive(true, true)
-  return { stdin, channel, instance, controllerRef, lines: () => viewportLines(term, ROWS), frames: () => frames.join('') }
+  return { stdin, channel, instance, controllerRef, rerender: () => instance.rerender(tree()), lines: () => viewportLines(term, ROWS), frames: () => frames.join('') }
 }
 
 const cardRows = (lines: readonly string[]): string[] => lines.filter(line => /^[╭│╰]/.test(line))
@@ -557,6 +568,48 @@ for (const [keyName, key] of [['Enter', '\r'], ['Tab', '\t']] as const) {
     JSON.stringify({ draft: app.controllerRef.current?.text(), submitted: app.channel.submitted }))
   pendingFiles.resolve([])
   pendingProvided.resolve([])
+  app.instance.unmount()
+}
+
+{
+  const { extractMentions } = await import('../src/utils/mentions.js')
+  const reference = '@[Old chat \\] @within](dsh-session:YWJj)'
+  const input = `before @src/main.ts ${reference} @"second file.txt" after`
+  const paths = extractMentions(input).map(row => [row.path, input.slice(row.start, row.end)])
+  check('session markup preserves neighbouring file mentions and offsets',
+    JSON.stringify(paths) === JSON.stringify([['src/main.ts', '@src/main.ts'], ['second file.txt', '@"second file.txt"']]))
+}
+
+{
+  const row = (id: string): SessionMentionCandidate => ({
+    id: `session:${id}`, kind: 'session', label: 'Old chat', detail: id,
+    insertText: `@[Old chat](dsh-session:${Buffer.from(id).toString('base64url')})`,
+  })
+  const first = deferred<readonly SessionMentionCandidate[]>()
+  const calls: AbortSignal[] = []
+  const app = await boot(undefined, async () => [fileRow('src/main.ts', 100)], async (_query, signal) => {
+    calls.push(signal)
+    return calls.length === 1 ? first.promise : [row('next-a'), row('next-b')]
+  })
+  app.stdin.write('@Old')
+  await settle(() => calls.length === 1)
+  app.channel.agentId = 'second'
+  app.rerender()
+  await settle(() => cardRows(app.lines()).some(line => line.includes('next-b')))
+  first.resolve([row('obsolete')])
+  // 固定窗:探针 Give an incorrectly admitted late row time to paint.
+  await sleep(30)
+  const menu = cardRows(app.lines())
+  console.log(menu.join('\n'))
+  check('a session switch aborts the previous query and discards its late candidates',
+    calls[0]?.aborted === true && !menu.some(line => line.includes('obsolete')), menu.join('\n'))
+  check('the popup keeps both same-title sessions and workspace files',
+    ['next-a', 'next-b', 'src/main.ts'].every(label => menu.some(line => line.includes(label))), menu.join('\n'))
+  app.stdin.write('\x1b[B\x1b[B')
+  await settle(() => cardRows(app.lines()).some(line => line.includes('❯ @ Old chat') && line.includes('next-b')))
+  app.stdin.write('\t')
+  check('Tab inserts the selected session link verbatim',
+    await settled(() => app.controllerRef.current?.text() === `${row('next-b').insertText} `))
   app.instance.unmount()
 }
 

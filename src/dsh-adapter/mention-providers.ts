@@ -237,7 +237,7 @@ function normalizeItems(entry: ProviderEntry, result: unknown): readonly Provide
       const insertText = cleanStatusFieldText(item.insertText, Number.POSITIVE_INFINITY)
       if (label === '' || insertText === '') continue
       if (insertText.length > MENTION_PROVIDER_LIMITS.insertTextChars) continue
-      if (extractMentions(insertText).length > 0) continue
+      if (extractMentions(insertText).length > 0 || /dsh-session:[A-Za-z0-9_-]+/u.test(insertText)) continue
       const detail = item.detail === undefined ? '' : cleanStatusFieldText(item.detail, MENTION_PROVIDER_LIMITS.detailCells)
       const id = `${entry.id}\u0000${label}\u0000${insertText}`
       if (seen.has(id)) continue

@@ -105,6 +105,9 @@ import { createTeamCommandEntry, filterTeamReplacedTools } from './team-mode.js'
 import { getHostToastStore, type TuiToastRuntime } from './toast.js'
 import { getHostShortcuts, type TuiShortcutRuntime } from './shortcuts.js'
 import { getHostMentions, type TuiMentionRuntime } from './mention-providers.js'
+import type { SessionReferenceResolver } from '@deepseek-ai/dsh-session-reference'
+import type { CompleteSessionMentions } from '../adapter/ports/channel-catalog.js'
+import { cleanStatusFieldText } from './sanitize.js'
 import { getHostThemes, type TuiThemeHost, type TuiThemeRuntime } from './themes.js'
 import type { DshAuthService } from './oauth/service.js'
 import { attachSessionToWorkspace } from './workspace.js'
@@ -1999,6 +2002,25 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
   const bootAttemptId = `${process.pid.toString(36)}-${Date.now().toString(36)}`
   /** None before DSH has composed (the in-process DSH kernel) or off DSH. */
   const liveDshAgent = (): Agent | undefined => dshAgentOn(ctx, channel.agentId)
+  const completeSessionMentions: CompleteSessionMentions = async (query, signal) => {
+    const resolver: SessionReferenceResolver | undefined = ctx.get('sessionReferenceResolver')
+    const agent = liveDshAgent()
+    if (agent === undefined || typeof resolver?.remoteExportCandidates !== 'function') return []
+    try {
+      const rows = await resolver.remoteExportCandidates(agent, query, signal)
+      if (signal.aborted || agent !== liveDshAgent()) return []
+      return rows.map(row => ({
+        id: `session:${row.sessionId}`,
+        kind: 'session',
+        label: cleanStatusFieldText(row.displayTitle ?? row.label, 80) || row.sessionId,
+        detail: cleanStatusFieldText(`${row.sessionId.slice(-8)}${row.cwd ? ` · ${row.cwd}` : ''}`, 80),
+        insertText: row.mention,
+      }))
+    } catch (error) {
+      if (!signal.aborted) logForDebugging(`session mention lookup failed: ${String(error)}`)
+      return []
+    }
+  }
   const refreshLastRunRecord = (): void => {
     // An observational composition (replay/embedding) is not "the instance the
     // user ran last" — it must not overwrite the interactive record.
@@ -3494,6 +3516,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     extensionShortcuts: getHostShortcuts(ctx.get('tuiShortcuts') as TuiShortcutRuntime | undefined),
     // Plugin `@` completion rows (same row); absent ⇒ files only.
     extensionMentions: getHostMentions(ctx.get('tuiMentions') as TuiMentionRuntime | undefined),
+    completeSessionMentions,
     themeHost: liveThemeHost(),
     // Full-screen surfaces inside Chat — the trajectory scene and the session
     // browser — enter the alt screen themselves in inline mode; in fullscreen

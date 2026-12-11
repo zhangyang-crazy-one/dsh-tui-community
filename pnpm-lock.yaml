@@ -48,6 +48,7 @@ overrides:
   '@deepseek-ai/dsh-session': 0.2.2-rc.5
   '@deepseek-ai/dsh-session-persistence': 0.2.2-rc.5
   '@deepseek-ai/dsh-session-persistence-jsonl': 0.2.2-rc.5
+  '@deepseek-ai/dsh-session-reference': 0.2.2-rc.5
   '@dsh-tui-dev/sqlite-island>@deepseek-ai/dsh-session-persistence-sqlite': 0.1.1-rc.2
   '@dsh-tui-dev/sqlite-island>@deepseek-ai/dsh-session-persistence': 0.1.1-rc.2
   '@dsh-tui-dev/sqlite-island>@deepseek-ai/dsh-session': 0.1.1-rc.2
@@ -340,6 +341,9 @@ importers:
       '@deepseek-ai/dsh-session-projection':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-session@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-scope@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))
+      '@deepseek-ai/dsh-session-reference':
+        specifier: 0.2.2-rc.5
+        version: 0.2.2-rc.5(99d9d86f4714bd129c0e36ae10a466ef)
       '@deepseek-ai/dsh-settings':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-app-boot@0.2.2-rc.5(@deepseek-ai/cordis-plugin-group@1.1.0(@deepseek-ai/cordis-plugin-loader@1.1.0)(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-home-paths@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-launch-environment@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-brand@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-scope@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/schemastery@3.19.0)(node-addon-require-builtin@0.1.9)

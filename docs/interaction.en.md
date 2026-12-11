@@ -11,7 +11,7 @@ Fullscreen text selection belongs to its starting pane (chat, sidebar or one dif
 | Key | Behavior |
 | --- | --- |
 | `Enter` | Send while idle; run a known `/` command (with or without arguments — while a turn runs its own gate decides); steer the remaining text into the running turn at its next step boundary; confirm an open menu |
-| `Tab` | Complete a `/` command or `@` file; while the model is working, queue non-empty input as a post-turn follow-up |
+| `Tab` | Complete a `/` command or `@` mention. While the model is working, queue non-empty input as a post-turn follow-up |
 | `Ctrl+Enter` | Interrupt the running turn and process the input immediately |
 | `Shift+Enter` / `Ctrl+J` | Insert a newline at the caret; `Ctrl+J` (LF) is the fallback when the terminal cannot report the Shift modifier; macOS Terminal.app uses `Option+Enter` |
 | `Shift+Tab` | Cycle the configured session modes (default: default → plan → full-access) |
@@ -247,7 +247,8 @@ prompt.
 
 ### File completion
 
-Type `@` at **any position** of the message to open file completion.
+Type `@` at the start of a word to complete workspace paths. When the DSH host provides session references, this menu also offers earlier sessions. Selecting a session inserts its reference into the draft. DSH attaches a snapshot when you send the message.
+Typing a mention on the launchpad opens the composer with your draft and the menu.
 
 - Keep typing to filter; `Tab`/`Enter` to pick; directories can be entered further.
 - Plain fragments match **fuzzily** — `@ment` matches `src/utils/mentions.ts` (prefix/boundary and short-path boosts).
