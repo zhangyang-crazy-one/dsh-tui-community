@@ -3953,7 +3953,7 @@ function createLazyPluginInstallEntry(
   return (args, sink) => {
     const trimmed = args.trim()
     const [sub, ...rest] = trimmed.split(/\s+/)
-    const market = sub === 'market' && rest[0] === 'install'
+    const market = sub === 'market' && (rest[0] === 'install' || rest[0] === 'update')
     if (!market && (sub !== 'install' || rest.join(' ') === '')) return undefined
     if (pluginManagerOf(ctx) === undefined) return undefined
     const binding = sink.binding()
@@ -3966,13 +3966,15 @@ function createLazyPluginInstallEntry(
         flowPromise = import('./plugin-install.js')
           .then(async ({ createPluginInstallEntry }) => {
             const target = market
-              ? await (await import('./plugin-market.js')).pluginMarketInstallTarget(ctx, args)
+              ? await (await import('./plugin-market.js')).pluginMarketTarget(ctx, args)
               : undefined
             if (disposed || sink.binding() !== binding) return undefined
             const flow = createPluginInstallEntry(ctx, {
               ...options,
               registry: target?.registry,
-              marketSelection: target === undefined ? undefined : { name: target.name, version: target.version },
+              marketSelection: target === undefined ? undefined : {
+                name: target.name, version: target.version, update: target.update,
+              },
             })(
               target === undefined ? args : `install ${target.spec}`, sink,
             )

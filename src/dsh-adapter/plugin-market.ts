@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import { getLang, t } from '../i18n.js'
 import { PLUGIN_MARKET_BUNDLE } from './experimental-bundles.js'
+import { pluginManagerOf } from './plugin-manager.js'
 import { cell } from './plugins-info.js'
 
 // The optional host service owns index validation, fetching, filtering,
@@ -21,6 +22,7 @@ interface MarketEntry {
     readonly version: string
     readonly install: MarketInstallTarget
     readonly compatibility: { readonly compatible: boolean; readonly exempted?: boolean }
+    readonly update?: boolean
   }[]
 }
 
@@ -73,6 +75,7 @@ function usage(): string[] {
     '/plugin market search <index-url> [query] [--category ID] [--label ID] [--sort index|relevance|published|ID] [--order asc|desc] [--offset N] [--fetched-at N] [--refresh]',
     '/plugin market show <index-url> <package> [version]',
     '/plugin market install <index-url> <package> [version]',
+    '/plugin market update <index-url> <package> [version]',
   ]
 }
 
@@ -103,14 +106,27 @@ function entryVersion(entry: MarketEntry, requested: string | undefined) {
   return selected
 }
 
-export async function pluginMarketInstallTarget(
+export async function pluginMarketTarget(
   ctx: Context, args: string,
-): Promise<MarketInstallTarget & { readonly name: string; readonly version: string }> {
-  const [, , url, name, version, ...extra] = args.trim().split(/\s+/u)
-  if (!url || !name || extra.length > 0) throw new Error(usage()[4])
+): Promise<MarketInstallTarget & {
+  readonly name: string
+  readonly version: string
+  readonly update?: { readonly from: string; readonly kind: 'git' | 'registry' }
+}> {
+  const [, action, url, name, version, ...extra] = args.trim().split(/\s+/u)
+  if (!url || !name || extra.length > 0) throw new Error(usage()[action === 'update' ? 5 : 4])
   const entry = await findEntry(marketOf(ctx), url, name)
   const selected = entryVersion(entry, version)
-  return { ...selected.install, name: entry.name, version: selected.version }
+  const target = { ...selected.install, name: entry.name, version: selected.version }
+  if (action !== 'update') return target
+  const manager = pluginManagerOf(ctx)
+  if (!manager?.updateBundle) throw new Error(t('plugins-market-update-unavailable'))
+  const installed = (await manager.listBundles()).find(bundle => bundle.name === entry.name)
+  const kind = selected.install.spec.startsWith('git+') ? 'git' : 'registry'
+  if (!installed?.version || installed.update !== kind || (kind === 'git' && !selected.update)) {
+    throw new Error(t('plugins-market-update-ineligible', { name: cell(name), version: cell(selected.version) }))
+  }
+  return { ...target, update: { from: installed.version, kind } }
 }
 
 function entrySummary(entry: MarketEntry): string {
@@ -151,7 +167,8 @@ async function describe(market: MarketService, url: string, name: string, versio
   const lines = [entrySummary(entry), marketText(entry.description)].filter(Boolean)
   for (const item of entry.versions) {
     const compatibility = item.compatibility.compatible || item.compatibility.exempted ? '✓' : '×'
-    lines.push(`${compatibility} ${cell(item.version)} · ${cell(item.install.spec)}${item.install.registry ? ` · ${cell(item.install.registry)}` : ''}`)
+    const update = item.update ? ` · ${t('plugins-market-version-update')}` : ''
+    lines.push(`${compatibility} ${cell(item.version)} · ${cell(item.install.spec)}${item.install.registry ? ` · ${cell(item.install.registry)}` : ''}${update}`)
   }
   const detailVersion = version ?? entry.defaultVersion
   if (!detailVersion) return lines
