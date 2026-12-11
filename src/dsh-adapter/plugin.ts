@@ -107,7 +107,7 @@ import { getHostShortcuts, type TuiShortcutRuntime } from './shortcuts.js'
 import { getHostMentions, type TuiMentionRuntime } from './mention-providers.js'
 import { getHostThemes, type TuiThemeHost, type TuiThemeRuntime } from './themes.js'
 import type { DshAuthService } from './oauth/service.js'
-import { attachSessionToWorkspace } from './workspace.js'
+import { archivedSessionRefusal, attachSessionToWorkspace } from './workspace.js'
 import { createLocalWorkspaceRuntime, getHostWorkspaceRuntime } from './workspaces.js'
 import { trackHostSettingsSection, type TuiSettingsField, type TuiSettingsFieldWrite, type TuiSettingsSection } from './settings-sections.js'
 import { compositionRoot, outsideActivation, withHostRootCapability } from './host-access.js'
@@ -4120,6 +4120,12 @@ async function resolveAgent(
   // spawns (dsh-subagent inherits `parent.options.model`).
   const resumeRoute = explicitModelRoute(configuredRoute) ?? deploymentRoute
   if (requestedSessionId !== undefined) {
+    const assertUnarchived = (): void => {
+      if (archivedSessionRefusal(ctx, requestedSessionId) !== undefined) {
+        throw new StartupOpenError(t('startup-session-archived'), t('resume-session-unarchive-hint'))
+      }
+    }
+    assertUnarchived()
     const resumeId = SessionId(requestedSessionId)
     const existing = ctx.agents.get(resumeId)
     if (existing !== undefined) {
@@ -4179,6 +4185,7 @@ async function resolveAgent(
         provider: recorded?.provider ?? resumeRoute?.provider,
         model: recorded?.model ?? resumeRoute?.model,
       }
+      assertUnarchived()
       const resumed = await ctx.agents.resume({
         resumeSessionId: resumeId,
         agentOptions: resumeOptions,
@@ -4198,6 +4205,7 @@ async function resolveAgent(
       // A claim says "this process is driving the log". A resume that never
       // mounted must not leave one behind for a peer to see and refuse.
       reservation.abandon()
+      if (error instanceof StartupOpenError) throw error
       // A launch-time --resume is an explicit request: silently substituting a
       // fresh session presents a cold conversation as the resumed one (the
       // "resume did nothing" failure mode — the warn below never reached a

@@ -86,6 +86,8 @@ Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update
 | `/model` `/kernel` `/resume` `/team` `/settings` | Model & effort · switch kernel · session manager · Agent Teams · settings |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | Side panel · toggle details · project history search · rewind · all shortcuts |
 
+In DSH's `/resume`, press `Ctrl+Y` or click the archive filter to cycle through active, all, and archived sessions. Use `Ctrl+U` or click **Unarchive** on an archived row, then press Enter to open it.
+
 Full commands, Mermaid / LaTeX / Kitty images, notifications, and mouse controls: [Interaction and commands](docs/interaction.en.md) · [User guide](docs/user-guide.en.md).
 
 ## Plugin Ecosystem

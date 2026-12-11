@@ -100,6 +100,10 @@ export function createChannelUi(channel: ChannelUi, mode: AdapterMode, lease: Ch
           if (history === undefined) return projected
           return Object.freeze({ ...projected, history: (id: string, window?: import('../../agent/capabilities.js').SubagentTranscriptWindow) => { check('read-only'); return history.call(control, id, window) } })
         }
+        if (key === 'sessionArchive') {
+          const archive = channel.sessionArchive
+          return archive === undefined ? undefined : methods(archive, { unarchive: 'mutate' })
+        }
         if (key === 'jobControl') {
           const control = channel.jobControl as ChannelUi['jobControl'] | undefined
           if (control === undefined) return undefined

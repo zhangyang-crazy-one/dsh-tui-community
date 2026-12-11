@@ -884,6 +884,7 @@ export function attachDshExtensions(
   let initialPersistedStarted = false
 
   core.extend({
+    sessionArchive: sessionMetadataActions.sessionArchive,
     completions: { workspaceCommands: () => workspaceService.commands(), model: modelActions, plugin: pluginCompletions },
     bind: {
       ...bindingEvents.hooks,

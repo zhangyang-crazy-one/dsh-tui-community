@@ -87,6 +87,8 @@ dsh-tui   # 或短别名 dst
 | `/model` `/kernel` `/resume` `/team` `/settings` | 模型与推理强度 · 切内核 · 统一会话管理 · Agent Teams · 设置 |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
 
+在 DSH 的 `/resume` 中，按 `Ctrl+Y` 或点击筛选，切换未归档、全部和仅归档会话。在归档行按 `Ctrl+U` 或点击**取消归档**，再按 Enter 打开。
+
 完整命令、Mermaid / LaTeX / Kitty 图像渲染、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
 
 ## 插件生态

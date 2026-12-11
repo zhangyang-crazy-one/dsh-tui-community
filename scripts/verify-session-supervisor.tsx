@@ -57,6 +57,7 @@
  * Run: node --import tsx/esm scripts/verify-session-supervisor.tsx
  * Set DSH_TUI_RESUME_CAPTURE to save the rendered Codex cache-plus-progress
  * frame while the complete listing is still pending (for PR screenshots).
+ * Set DSH_TUI_ARCHIVE_CAPTURE to save the archived-session refusal frame.
  */
 process.env.FORCE_COLOR = '3'
 process.env.DSH_TUI_THEME = 'dark'
@@ -68,6 +69,8 @@ import { join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 import React from 'react'
 import xterm from '@xterm/headless'
+import type { ResumeResult } from '../src/adapter/ports/channel-view.js'
+import type { SessionSummary } from '../src/dsh-adapter/sessions/index.js'
 import fakeHome from './lib/fake-home.mjs'
 import { findText, settled, sleep, viewportLines, writeParsed } from './lib/term-test.mjs'
 
@@ -329,6 +332,7 @@ interface StubChannelConfig {
   readonly openResult?: { ok: true } | { ok: false; reason: 'failed'; error: string } | { ok: false; reason: 'cancelled' }
   /** Terminal width for this screen; {@link COLS} by default. */
   readonly cols?: number
+  readonly archivedSession?: SessionSummary
   /** Exercise the normal screen buffer as well as fullscreen. */
   readonly inline?: boolean
   /** Native backends derive workspace groups without the DSH ledger. */
@@ -406,6 +410,7 @@ function makeChannel(config: StubChannelConfig): StubChannel {
    * superseded listing never publishes to the cache it writes either.
    */
   let listingGeneration = 0
+  let archived = config.archivedSession !== undefined
   stub.channel = {
     version: 0,
     cwd: config.cwd,
@@ -441,16 +446,29 @@ function makeChannel(config: StubChannelConfig): StubChannel {
       }
       if (plan.defer !== undefined) await plan.defer
       stub.landed++
-      const answered = plan.sessions ?? config.sessions ?? sessions
+      const rows = plan.sessions ?? config.sessions ?? sessions
+      const answered = config.archivedSession === undefined
+        ? rows : [...rows, { ...config.archivedSession, archived }]
       // Only a successful listing writes the persistent cache, and only while
       // it is still the newest one — a late answer is not the store's state.
       if (config.cache !== undefined && generation === listingGeneration) config.cache.rows = answered
       return answered
     },
-    resumeTo: async (id: string) => {
+    resumeTo: async (id: string): Promise<ResumeResult> => {
       calls.push(`resumeTo:${id}`)
-      return { ok: true }
+      if (archived && id === config.archivedSession?.id) {
+        return { ok: false, reason: 'failed', error: 'Archived sessions cannot be opened. Unarchive it to view.' }
+      }
+      return config.openResult ?? { ok: true }
     },
+    ...(config.archivedSession === undefined ? {} : {
+      sessionArchive: {
+        unarchive: async (id: string) => {
+          calls.push(`unarchive:${id}`)
+          if (id === config.archivedSession?.id) archived = false
+        },
+      },
+    }),
     ...(config.foreign === undefined ? {} : foreignFacade(config.foreign, calls)),
     switchWorkspace: async () => true,
     resolveWorkspace: async (reference: string) => {
@@ -557,8 +575,7 @@ async function mountSupervisor(target: StubChannel): Promise<SupervisorScreen> {
             // Same path Chat.tsx wires: the screen hands the row's id to the
             // channel, which is where "did Enter open the RIGHT row" is
             // observable.
-            await (target.channel as unknown as { resumeTo(id: string): Promise<{ ok: boolean }> }).resumeTo(id)
-            return target.config.openResult ?? { ok: true }
+            return (target.channel as { resumeTo(id: string): Promise<ResumeResult> }).resumeTo(id)
           }}
           onNewSession={async () => true}
           onStopSession={async () => true}
@@ -878,6 +895,51 @@ for (const config of [
   check('Enter directly opens that workspace\'s previous session',
     await settled(() => app.calls.includes('resumeTo:free-one')), app.calls.join(', '))
   app.close()
+}
+
+console.log('DSH archive filter and recovery')
+for (const input of ['keyboard', 'mouse'] as const) {
+  const app = await openSupervisor({
+    registry, cwd: alphaDir, cols: input === 'keyboard' ? 36 : 80, inline: input === 'keyboard',
+    archivedSession: session({ id: 'archived-one', title: { text: 'historical session', source: 'prompt' }, updatedAt: now + 1 }),
+  })
+  const contains = (text: string) => app.lines().some(line => line.includes(text))
+  const focused = () => app.lines().some(line => line.includes('historical session') && /❯ [★☆]/u.test(line))
+  const cycle = async (label: string) => {
+    if (input === 'mouse') await app.click(label)
+    else app.write('\x19')
+  }
+  try {
+    check(`${input}: default view hides archived history`,
+      await settled(() => contains('Ctrl+Y Active') && contains('free session')) && !contains('historical session'))
+    await cycle('Ctrl+Y Active')
+    check(`${input}: all sessions includes archived history`,
+      await settled(() => contains('Ctrl+Y All sessions') && contains('historical session') && contains('free session')))
+    await cycle('Ctrl+Y All sessions')
+    check(`${input}: archive-only mode keeps the recovery action visible`,
+      await settled(() => contains('Ctrl+Y Archived only') && contains('historical session') && contains('Unarchive') && !contains('free session')))
+    if (input === 'mouse') await app.click('historical session')
+    else {
+      if (!focused()) app.write('\x1b[B')
+      check('keyboard: archived row is focused', await settled(focused), app.lines().join('\n'))
+      app.write('\r')
+    }
+    check(`${input}: opening reports the archive refusal`,
+      await settled(() => contains('Archived sessions')), app.lines().join('\n'))
+    if (input === 'mouse' && process.env.DSH_TUI_ARCHIVE_CAPTURE !== undefined) {
+      writeFileSync(process.env.DSH_TUI_ARCHIVE_CAPTURE, app.lines().join('\n'))
+    }
+    if (input === 'mouse') await app.click('Unarchive')
+    else app.write('\x15')
+    check(`${input}: unarchive refreshes and focuses the recovered row`,
+      await settled(() => contains('Ctrl+Y All sessions') && focused() && contains('Unarchived historical')),
+      app.lines().join('\n'))
+    check(`${input}: recovery only updates the archive state`,
+      app.calls.filter(call => call.endsWith(':archived-one')).join(',') === 'resumeTo:archived-one,unarchive:archived-one')
+    app.write('\r')
+    check(`${input}: Enter opens the recovered session`,
+      await settled(() => app.calls.filter(call => call === 'resumeTo:archived-one').length === 2))
+  } finally { app.close() }
 }
 
 console.log('initial focus follows the listing until the user moves it')
