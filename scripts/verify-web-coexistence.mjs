@@ -253,6 +253,19 @@ for (const baseline of baselines) {
     }
   }
 
+  const sessionReference = composed.find(row => row.id === 'dsh-tui-session-reference')
+  assert.equal(typeof sessionReference?.disabled, 'string', `${baseline.label}: session references need a capability probe`)
+  const referencePackage = '@deepseek-ai/dsh-session-reference'
+  assert.equal(sessionReference.name, referencePackage)
+  const referenceUnavailable = resolvePackage(`${referencePackage}/package.json`) === undefined
+  assert.equal(evaluateFor(baseline, sessionReference.disabled), referenceUnavailable)
+  const officialReference = { options: { id: 'session-reference', name: referencePackage }, disabled: false }
+  assert.equal(evaluateFor(baseline, sessionReference.disabled, [officialReference]), true)
+  assert.equal(
+    evaluateFor(baseline, sessionReference.disabled, [{ ...officialReference, disabled: true }]),
+    referenceUnavailable,
+  )
+
   const commandGoalPatch = tuiPatches.find(row => row?.id === 'command-goal')
   assert.equal(typeof commandGoalPatch?.disabled, 'string', `${baseline.label}: command-goal needs a !!js condition`)
   assert.ok(

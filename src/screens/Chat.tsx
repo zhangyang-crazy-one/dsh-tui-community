@@ -47,6 +47,7 @@ const MATH_PREVIEW_MAX_COLUMNS = 480
 const MATH_PREVIEW_MAX_ROWS = 64
 import type { TuiShortcutHost } from '../dsh-adapter/shortcuts.js'
 import type { TuiMentionHost } from '../dsh-adapter/mention-providers.js'
+import type { CompleteSessionMentions } from '../adapter/ports/channel-catalog.js'
 import type { TuiThemeHost } from '../dsh-adapter/themes.js'
 import type { TuiRewindMode } from '../dsh-adapter/extension-events.js'
 import type { runOAuthLogin as RunOAuthLoginFn, runProviderWizard as RunProviderWizardFn, ProviderWizardOutcome } from '../dsh-adapter/providerWizard.js'
@@ -548,6 +549,7 @@ export function Chat({
   activityStore,
   extensionShortcuts,
   extensionMentions,
+  completeSessionMentions,
   themeHost,
   onExit,
   onUpdate,
@@ -598,6 +600,7 @@ export function Chat({
   extensionShortcuts?: TuiShortcutHost
   /** Plugin `@` completion providers; absent, `@` completes files only. */
   extensionMentions?: TuiMentionHost
+  completeSessionMentions?: CompleteSessionMentions
   /** Optional runtime theme host; static JSON themes work without it. */
   themeHost?: TuiThemeHost
   onExit: () => void
@@ -3268,13 +3271,13 @@ export function Chat({
     return true
   }
 
-  /** Move the unsent draft to chat, inserting a newline at the launchpad caret. */
-  const newlineLaunchpad = (text: string, cursor: number): void => {
+  /** Move the unsent draft and its staged images to the main composer. */
+  const handoffLaunchpadDraft = (text: string, cursor: number): void => {
     promptDraftRef.current.current = {
       ownerAgentId: String(channel.agentId),
       bindingGeneration: resolveBindingGeneration(channel),
-      value: text.slice(0, cursor) + '\n' + text.slice(cursor),
-      cursor: cursor + 1,
+      value: text,
+      cursor,
       foldBlock: null,
       expanded: false,
       vimEnabled: false,
@@ -7378,7 +7381,8 @@ export function Chat({
         }}
         onQueryChange={changeLaunchpadDraft}
         onSubmit={submitLaunchpad}
-        onNewline={newlineLaunchpad}
+        onNewline={(text, cursor) => handoffLaunchpadDraft(text.slice(0, cursor) + '\n' + text.slice(cursor), cursor + 1)}
+        onMention={handoffLaunchpadDraft}
         onHandoffInput={event => launchpadPendingInputRef.current.push(event.keypress)}
         onFocusChange={setLaunchpadFocus}
         onAction={(action, pauseInput) => {
@@ -7874,6 +7878,7 @@ export function Chat({
           key="prompt-input"
           channel={channel}
           mentionProviders={extensionMentions}
+          completeSessionMentions={completeSessionMentions}
           suspended={promptReplacementOpen}
           // 选择器、搜索框或侧栏持有键盘焦点时，让对应输入框接管原生
           // 光标与 IME 锚点，避免主输入框在后续提交中抢回声明。

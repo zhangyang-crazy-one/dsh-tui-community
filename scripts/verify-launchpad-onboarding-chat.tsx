@@ -546,6 +546,29 @@ const heroIdentical = (before: readonly string[], after: readonly string[]): boo
   await chat.unmount()
 }
 
+{
+  const controller = React.createRef<PromptController>()
+  const sessionLink = '@[Old chat](dsh-session:YWJj)'
+  const chat = await mountChat({ launchpadOnBoot: true, openHomeOnBoot: true }, { listFileCandidates: async () => [] }, {
+    fullscreen: true,
+    promptControllerRef: controller,
+    completeSessionMentions: async () => [{
+      kind: 'session', id: 'session:abc', label: 'Old chat', detail: 'abc', insertText: sessionLink,
+    }],
+  })
+  await settle(() => chat.screen().includes(LAUNCHPAD_MARK))
+  await chat.send('Review ')
+  chat.stdin.write('@Ol')
+  check('launchpad @ opens the main composer, preserving the draft and query',
+    await settled(() => controller.current?.text() === 'Review @Ol' && chat.screen().includes('Old chat')),
+    chat.screen())
+  await chat.send('\t')
+  check('launchpad @ accepts the session link without submitting',
+    controller.current?.text() === `Review ${sessionLink} ` && !chat.calls.some(call => call.startsWith('submit:')),
+    chat.screen())
+  await chat.unmount()
+}
+
 // ── NL. 启动页换行：进入聊天页继续编辑，不提交 ──
 for (const fullscreen of [false, true]) {
   for (const columns of [120, 48]) {

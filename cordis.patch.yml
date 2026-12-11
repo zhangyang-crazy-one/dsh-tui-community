@@ -243,6 +243,16 @@
       name: '@deepseek-ai/dsh-workspace'
       disabled: !!js "(() => { for (const entry of ctx.loader.entries()) if (entry.options.id === 'workspace' && entry.options.name === '@deepseek-ai/dsh-workspace' && !entry.disabled) return true; return false })()"
 
+    - id: dsh-tui-session-reference
+      name: '@deepseek-ai/dsh-session-reference'
+      disabled: !!js >-
+        (() => {
+          const require = process.getBuiltinModule('node:module').createRequire(ctx.baseUrl)
+          try { require.resolve('@deepseek-ai/dsh-session-reference/package.json') } catch { return true }
+          for (const entry of ctx.loader.entries()) if (entry.options.name === '@deepseek-ai/dsh-session-reference' && entry.options.id !== 'dsh-tui-session-reference' && !entry.disabled) return true
+          return false
+        })()
+
     # PTC presentation waits on this Host service. The scoped row supports a
     # TUI-only profile and yields to the official web-app row in mixed profiles.
     - id: dsh-tui-code-runtime

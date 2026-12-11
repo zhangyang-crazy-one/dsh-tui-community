@@ -149,9 +149,9 @@ Cordis 插件消费公开服务，不复刻领域逻辑或日志格式。厂商�
   `plugin-package-inventory-deepseek` 与 `session-log-deepseek` 继承官方组合，
   上报默认值、导出配置与版本差异由上游拥有；三项均可经用户补丁覆盖。
   遥测环境变量只控制 `session-telemetry-otel`，不控制两项 API 请求元数据。
-- **inserts**:19 行(dsh-tui、working-activity、内置 OAuth 入口 dsh-tui-auth、DeepSeek 账号回调的 dsh-tui-webserver、六个插件互通行,以及
+- **inserts**:22 行(dsh-tui、working-activity、内置 OAuth 入口 dsh-tui-auth、DeepSeek 账号回调的 dsh-tui-webserver、七个插件互通行,以及
   dsh-tui-storage、dsh-tui-storage-json、dsh-tui-storage-domain、
-  dsh-tui-workspace、dsh-tui-code-runtime、dsh-tui-subagent-model-selection-settings、
+  dsh-tui-workspace、dsh-tui-session-reference、dsh-tui-code-runtime、dsh-tui-model-selection-defaults、dsh-tui-subagent-model-selection-settings、
   dsh-tui-agent-presets、dsh-tui-agent-preset-registry、dsh-tui-cordis-host-runner)。这些 host-plane 行使用 dsh-tui 作用域 id,
   并在检测到官方同 id/name 行已存在时自行 disabled,因此可安全共存。
   `dsh-tui-webserver` 会探测 webserver 包及已启用的宿主账号服务行；缺少账号服务的旧宿主禁用该行，

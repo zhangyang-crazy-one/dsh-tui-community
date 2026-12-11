@@ -126,8 +126,19 @@ export interface ProvidedMentionCandidate {
   insertText: string
 }
 
-/** A row of the `@` completion popup: a workspace path or a provider item. */
-export type MentionCandidate = FileCandidate | ProvidedMentionCandidate
+/** A session snapshot offered by the host's session reference service. */
+export interface SessionMentionCandidate {
+  id: string
+  kind: 'session'
+  label: string
+  detail: string
+  insertText: string
+}
+
+export type CompleteSessionMentions = (query: string, signal: AbortSignal) => Promise<readonly SessionMentionCandidate[]>
+
+export type TextMentionCandidate = ProvidedMentionCandidate | SessionMentionCandidate
+export type MentionCandidate = FileCandidate | TextMentionCandidate
 
 /** Outcome of one recap call, as surfaced on the Channel. */
 export interface RecapOutcome {
