@@ -161,6 +161,17 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 
 同一 Host 中，审批和计划的操作按钮出现在 Web，TUI 呈现等待状态。双端竞答、TUI 独立处理审批和计划、TUI 查看实时作业内容及从 TUI 停止 Web 启动的作业仍待验。
 
+### 同版待审批会话的恢复对照
+
+2026-12-12 在 Fedora 44 使用 Desktop 和 DSH 运行时 `0.2.2-rc.5`、社区 TUI `0.20.2`。Magpie 路由 `workbuddy/deepseek-v4.1-flash` 在隔离会话 `4e263576-4500-481c-a12f-cc990a382264` 中生成首轮回复。Desktop 恢复该会话，切到 `Read Only`，以无害的标记文件触发 `workspace-write` 审批。Linux computer-use 观察审批卡和真实 Ptyxis 窗口，提示文本通过本机调试入口和测试 PTY 输入。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| 审批仍待决时从启动入口恢复 | `--resume` 状态码为 1，先报告 `is already owned by an active write handle`，随后错误要求修复日志。恢复前后会话日志 SHA-256 一致，已持久化会话数量不变。 |
+| 审批仍待决时从菜单恢复 | 在 `/resume` 选原会话，显示 `Another DSH process is writing this session` 和释放后重试说明，选中条目保持。原日志哈希仍一致，Desktop 仍显示同一审批卡，标记文件不存在。 |
+| 拒绝后释放，从菜单重试 | 在 Desktop 点击 Reject，V4 第 39、40 号事件为同一审批 ID 的请求和 `rejected` 结果。退出 Desktop 的测试 Host 进程并确认端口关闭，保留桌面外壳以供 TUI 使用其运行时挂载。在同一菜单条目按 Enter 打开原会话，读到 `SANDBOX_ESCALATION_REJECTED`。TUI 继续发送短请求，同一 V4 日志的第 58 号事件为 `RESUME_AFTER_REJECTION_462`，标记文件仍不存在。 |
+| 无写入者的损坏对照 | 在另一隔离 `DSH_HOME` 把副本首个帧的 magic 替换为无效值，原日志通过 `zstd -t`。同版 `--resume` 对副本以状态 1 退出，原始原因是 `corrupt Zstandard session log: invalid frame magic at byte 0`。损坏记录的菜单路径待验。 |
+
 ### 同版目标与归档
 
 | 操作 | 实测结果 |
