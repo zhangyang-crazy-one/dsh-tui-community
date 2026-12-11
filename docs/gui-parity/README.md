@@ -20,7 +20,7 @@
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
 | 图片、工具结果、轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。图片像素展示质量、非图片附件及长文件另验。 |
 | 等待中的审批 | 已验证存在交接限制。GUI 卡片等待时，独立 TUI Host 按同 ID 启动，报告已有写入者并退出。拒绝请求、释放会话后可恢复。启动错误还会建议检查损坏日志。 | [启动恢复](../../src/dsh-adapter/plugin.ts)；[交互恢复](../../src/dsh-adapter/channel/session-resume.ts)。应先区分占用和损坏。跨界面直接回答仍需要连接同一 Host 的独立验证。 |
-| 自动化任务 | 已验证缺口。GUI 的目录、搜索、启用/结束筛选和新建入口可见。前轮社区 `/schedules` 作为消息提交；标准预设实际请求缺 `schedule_create/list/update/delete`。自研版可按原任务 ID 取消 GUI 提醒，GUI 重开后目录为空。 | [GUI 实际页面](evidence/gui-schedules.png)。迁入三项插件后，GUI 的 31 个工具中社区覆盖 27 个，差集正是这四项。该分母只适用于当次标准预设的模型工具。 |
+| 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
 | 后台作业、目标、子代理 | 部分覆盖。GUI 分别有 jobs、goal、subagent。社区有 Jobs、Todo、Agents 面板。130 列可打开选择器，窄屏收到宽度提示。`Ctrl+A` 可从父会话进入失败子代理的详情，历史正文的实测见下文。 | [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) · [内置面板](../../src/components/sidePanel/builtinPanels.tsx)。停止作业和恢复目标待验。 |
 | 工作区、会话导航 | 代码覆盖工作区列表、会话数和全屏导航。社区 Workspace 面板以工作区及其会话为对象。 | [Workspace 面板](../../src/components/sidePanel/WorkspacePanel.tsx)。跨工作区重命名、归档和恢复后的选中状态待验。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [多文件交付与改动的验收记录](#多文件交付与改动)。TUI 的按轮汇总跳转入口与工作区文件树仍待验。 |
@@ -94,7 +94,24 @@
 | 社区 TUI `0.2.2-rc.5`，临时 patch 挂载官方 `dsh-schedule` | 该版本只需补宿主调度服务，已有标准 preset 即暴露 `schedule_create`、`schedule_list`、`schedule_view`、`schedule_edit`。创建需要 `rrule` 与 `target`。使用一次性 RRULE 创建成功，随后列表可读到同一任务。默认社区 profile 仍缺调度管理。 |
 | Desktop `0.2.1-rc.2` 读取 `0.2.2-rc.5` 写入的任务库 | 显示 `Could not load tasks`，任务文件哈希一致。旧版模型工具使用 `schedule_update`、`schedule_delete`，两端的任务存储不应混用。[旧版 Desktop 实际错误](evidence/desktop-old-schedule-store.png) |
 | 同版 Web GUI `0.2.2-rc.5` 与挂载官方调度的 TUI | TUI 创建 → Web GUI 查到相同 ID 并编辑标题和指令 → TUI 用 `schedule_view` 读回新值，按该记录的 `updatedAt` 用 `schedule_edit` 删除。持久化任务库已移除该 ID。每次交接先退出上一宿主。[Web GUI 回读](evidence/web-rc5-schedule-handoff.png) · [任务 ID 与结果](evidence/magpie-primary-handoff.txt) |
-| 两个 `0.2.2-rc.5` Host 同时运行 | TUI 创建任务后，持久化目录已存在新任务，已运行的 Web Host 再打开「已开启」仍显示空列表。跨 Host 实时同步未通过。并发投递次数与并发写入冲突待验。 |
+| 两个 `0.2.2-rc.5` Host 同时运行 | TUI 创建任务后，持久化目录已存在新任务，已运行的 Web Host 再打开「已开启」仍显示空列表。两份 Desktop 复现了任务覆盖。并发投递次数待验。 |
+
+### 两个 Desktop Host 共享任务库
+
+2026-12-11，两份 `0.2.2-rc.5` AppImage 进程使用独立 Electron 数据目录、同一隔离 `DSH_HOME`。两端先打开空任务目录。A 创建 `PARITY_DUAL_A` 后，持久化文件只有 `schedule-0a496050-32bd-4542-bddc-74ea2f89d6d4`，B 仍显示空列表。B 创建 `PARITY_DUAL_B` 后，文件只有 `schedule-78ee6776-b615-4c91-b501-b89d6ff4335a`，A 仍显示已被覆盖的 A 任务。两个写操作均由 GUI 显示成功。上游 JSON 的单文件存储在打开时读取一次，写入时从本 Host 的缓存重新发布整份文件。两端并行投递仍待验。[Host A](evidence/fedora-rc5-parallel-host-a.png) · [Host B](evidence/fedora-rc5-parallel-host-b.png)
+
+### 同一 Host 的任务管理
+
+退出两份 Desktop 后，启动一个由正式 `dsh-base`、`dsh-web-app` 和当前 TUI 源码组成的 `0.2.2-rc.5` 混合 Host，继续使用相同隔离任务库。Web 与终端共用一个调度服务。
+
+| 操作 | 已验证的结果 |
+| --- | --- |
+| `/schedules` 和详情 | 80 列终端读到 B 的任务，Enter 展开，显示原任务 ID、目标会话以及带 `Asia/Shanghai` 的 RRULE。[TUI 目录](evidence/tui-schedules-80.png) |
+| Web、TUI 同时编辑 | 保持 TUI 草稿打开，在 Web 把同一 ID 改名。TUI 提交旧草稿收到冲突且原指令保持。`r` 重读后在 120 列 TUI 修改指令，Web 重开详情得到新指令，时区与目标会话保持。 |
+| 暂停、启用及投递记录 | TUI 暂停并重新启用。Web 点「立即执行」，宿主保存一条投递回执，TUI 历史读到对应时间和指令，目标 V4 日志也保存了该消息。TUI 从任务详情打开同一会话。 |
+| 取消及确认删除 | TUI 进入确认页再按 Esc，持久化文件保留同一任务。再次进入确认并删除后，Web 和 TUI 都移除了该 ID，关联会话的 V4 日志仍在。 |
+| 修改 RRULE、重启及一次性投递 | 在 TUI 修改 `PARITY_RULE_EDIT` 的 `DTSTART` 为北京时间 2026-12-11 23:16:50。到期前重启同一混合 profile，隔离任务库在到期后保存一次回执，目标会话经 Magpie 获得真实回复。再次重启后核对仍只有一条回执、一条投递用户消息和一条模型回复。[120 列投递历史](evidence/tui-schedules-120.png) · [事件记录](evidence/shared-host-schedule.txt) |
+| 无调度服务的 DSH profile | 同版仅加载 `dsh-base` 与 TUI，`/schedules` 留在本地并说明当前宿主未提供兼容服务，任务文件哈希保持一致。 |
 
 ## 处理顺序
 

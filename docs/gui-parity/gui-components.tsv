@@ -34,7 +34,7 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 384	@deepseek-ai/dsh-client-ui-reference	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 389	@deepseek-ai/dsh-client-ui-secret-mask	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 394	@deepseek-ai/dsh-client-ui-jobs	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：跨端停止和查看输出；TUI 面板入口已验
-399	@deepseek-ai/dsh-client-ui-schedule	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 同代 CRUD 与投递，同版 Web/TUI 经临时官方插件双向管理；社区入口待实现
+399	@deepseek-ai/dsh-client-ui-schedule	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop CRUD 与投递，同一混合 Host 中 `/schedules` 的目录、修改、冲突、历史、打开会话和删除；两个独立 Host 可覆盖任务
 403	@deepseek-ai/dsh-client-ui-goal	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 409	@deepseek-ai/dsh-client-ui-message-feedback	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 413	@deepseek-ai/dsh-client-ui-model-selection	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两端显示同一隔离路由并得到真实回复；切换模型待验
