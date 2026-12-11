@@ -29,3 +29,17 @@ Desktop 调度目录（第二条临时记录）
   Rules 编辑标题和指令后 Save changes；按 PARITY_EDIT_SAVED_984 搜索能找到同一 ID。
   隔离 schedule.json 的标题为 PARITY_EDIT_SAVED_984，指令为 Reply exactly PARITY_EDIT_NEW_984。
   取消删除后，同一 ID 仍存在。确认删除后，界面显示 Task deleted.，隔离 schedule.json 已无此 ID。
+
+真实问卷
+  Desktop 选择 BETA_462 并提交，Trajectory 的工具结果为 selected: ["BETA_462"]，最终回复 BETA_462。
+  TUI 在独立同版宿主会话按 ↓、Enter，终端显示 Questionnaire answered、Select a marker → BETA_462，最终回复 BETA_462。
+  两端的 V4 日志均有 ask_user_question 的 tool/call、tool/result 和包含标记的 assistant/message。
+
+同版调度接续（社区 TUI 临时挂载官方 dsh-schedule，Web GUI 0.2.2-rc.5）
+  #94 TUI request/header 的工具为 schedule_create、schedule_edit、schedule_list、schedule_view。
+  #97 按旧 after_seconds 参数创建被拒绝。#102 以 RRULE 和当前会话目标创建成功。#107 schedule_list。
+  ID schedule-12e219cd-eaaa-497b-b4a6-b7f7fcd308aa，初始标题 TUI_TO_GUI_SCHEDULE_624。
+  旧 AppImage 0.2.1-rc.2 打开相同隔离数据时显示 Could not load tasks。schedule.json 的 unit.version 为 2，重启旧应用前后文件字节一致。
+  同版 Web GUI 读到任务并把标题编辑为 RC5_WEB_SAVED_624，指令编辑为 Reply exactly RC5_WEB_UPDATED_624。保存时保持相同 ID 和原计划时间。
+  #122 TUI schedule_view 读回 Web 保存的标题和指令。#127 schedule_edit 用预期修订时间删除，返回 deleted: true。
+  隔离 schedule.json 已无该 ID。以上交接逐次释放旧 Host。

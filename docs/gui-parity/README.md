@@ -75,6 +75,16 @@
 | 桌面编辑、搜索和删除任务 | 第二条临时任务可在 Rules 修改标题与指令并保存，搜索能按新标题找到同一 ID。取消删除保留记录，确认删除后列表和持久化目录均移除此 ID。[操作记录](evidence/magpie-primary-handoff.txt) |
 | TUI 任务入口 | 默认 standard 会话的 `request/header` 缺四个 `schedule_*` 工具。`/schedules` 被送出为用户消息。此前 Desktop 的四项工具存在于同一会话的原请求头，恢复历史成功与调度管理缺口均已复现。[请求头摘录](evidence/magpie-primary-handoff.txt) |
 | 桌面仍持有会话时恢复 | `--resume` 正确拒绝且退出码为 1。错误先报告现有写入者，随后误加日志损坏建议。退出 Desktop 后同 ID 恢复通过。[同 ID 的结果](evidence/magpie-primary-handoff.txt) |
+| 两端回答问卷 | `ask_user_question` 让两端分别进入等待状态。Desktop 点击第二项后提交，TUI 按下方向键后提交，两端的工具结果和最终回复均记录 `BETA_462`。[TUI 问卷](evidence/tui-magpie-question.png) · [会话事件](evidence/magpie-primary-handoff.txt) |
+
+### 调度版本对照
+
+| 组合 | 实验结果 |
+| --- | --- |
+| 社区 TUI `0.2.2-rc.5`，临时 patch 挂载官方 `dsh-schedule` | 该版本只需补宿主调度服务，已有标准 preset 即暴露 `schedule_create`、`schedule_list`、`schedule_view`、`schedule_edit`。创建需要 `rrule` 与 `target`。使用一次性 RRULE 创建成功，随后列表可读到同一任务。默认社区 profile 仍缺调度管理。 |
+| Desktop `0.2.1-rc.2` 读取 `0.2.2-rc.5` 写入的任务库 | 显示 `Could not load tasks`，任务文件哈希一致。旧版模型工具使用 `schedule_update`、`schedule_delete`，两端的任务存储不应混用。[旧版 Desktop 实际错误](evidence/desktop-old-schedule-store.png) |
+| 同版 Web GUI `0.2.2-rc.5` 与挂载官方调度的 TUI | TUI 创建 → Web GUI 查到相同 ID 并编辑标题和指令 → TUI 用 `schedule_view` 读回新值，按该记录的 `updatedAt` 用 `schedule_edit` 删除。持久化任务库已移除该 ID。每次交接先退出上一宿主。[Web GUI 回读](evidence/web-rc5-schedule-handoff.png) · [任务 ID 与结果](evidence/magpie-primary-handoff.txt) |
+| 两个 `0.2.2-rc.5` Host 同时运行 | TUI 创建任务后，持久化目录已存在新任务，已运行的 Web Host 再打开「已开启」仍显示空列表。跨 Host 实时同步未通过。并发投递次数与并发写入冲突待验。 |
 
 ## 处理顺序
 
