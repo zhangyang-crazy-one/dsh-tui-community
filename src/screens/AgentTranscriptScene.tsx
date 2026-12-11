@@ -1,7 +1,7 @@
 import React from 'react'
 import { Box, Text, useInput, ScrollBox, type ScrollBoxHandle, useTerminalSize } from '../ui.js'
 import type { SubagentState } from '../dsh-adapter/subagents.js'
-import { AgentMessageLeafRow, AssistantTextLeafRow, ThinkingLeafRow, ToolLeafRow } from '../components/messages/TranscriptLeaves.js'
+import { AgentMessageLeafRow, AssistantTextLeafRow, ChildTurnLeafRow, ThinkingLeafRow, ToolLeafRow } from '../components/messages/TranscriptLeaves.js'
 import {
   mergeLiveWindow,
   OUTPUT_WINDOW_CAP,
@@ -369,6 +369,9 @@ export function AgentTranscriptScene({ subagent, onFailureRead, source, onExit, 
                       }
                       if (row.kind === 'text') {
                         return <AssistantTextLeafRow key={`text-${row.key}`} text={row.text} marginTopOnTurn={margin} />
+                      }
+                      if (row.kind === 'user' || row.kind === 'turn-error') {
+                        return <ChildTurnLeafRow key={row.key} row={row} marginTopOnTurn={margin} />
                       }
                       if (row.kind === 'agent-message') {
                         return <AgentMessageLeafRow key={`am-${row.key}`} message={row.message} selfAgentId={agentId} marginTopOnTurn={margin} />
