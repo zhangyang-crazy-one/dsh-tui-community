@@ -19,14 +19,14 @@
 | --- | --- | --- |
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
 | 图片、工具结果、轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。图片像素展示质量、非图片附件及长文件另验。 |
-| 等待中的审批 | 已验证存在交接限制。GUI 卡片等待时，独立 TUI Host 按同 ID 启动，报告已有写入者并退出。拒绝请求、释放会话后可恢复。启动错误还会建议检查损坏日志。 | [启动恢复](../../src/dsh-adapter/plugin.ts)；[交互恢复](../../src/dsh-adapter/channel/session-resume.ts)。应先区分占用和损坏。跨界面直接回答仍需要连接同一 Host 的独立验证。 |
+| 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。混合 Host 的 TUI 仅显示等待状态，双端同时处理仍待验。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
-| 后台作业、目标、子代理 | 部分覆盖。GUI 分别有 jobs、goal、subagent。社区有 Jobs、Todo、Agents 面板。130 列可打开选择器，窄屏收到宽度提示。`Ctrl+A` 可从父会话进入失败子代理的详情，历史正文的实测见下文。 | [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) · [内置面板](../../src/components/sidePanel/builtinPanels.tsx)。停止作业和恢复目标待验。 |
+| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。130 列可打开面板选择器，窄屏收到宽度提示。`Ctrl+A` 可从父会话进入失败子代理的详情。 | [后台作业记录](evidence/rc5-interaction-handoff.txt) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png)。TUI 直接读取实时输出、反向停止和恢复目标待验。 |
 | 工作区、会话导航 | 代码覆盖工作区列表、会话数和全屏导航。社区 Workspace 面板以工作区及其会话为对象。 | [Workspace 面板](../../src/components/sidePanel/WorkspacePanel.tsx)。跨工作区重命名、归档和恢复后的选中状态待验。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [多文件交付与改动的验收记录](#多文件交付与改动)。TUI 的按轮汇总跳转入口与工作区文件树仍待验。 |
 | 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
 | Workflow 分阶段追踪 | GUI 能展开两个阶段并从页首进入失败子会话。社区 TUI 能恢复父会话、查看运行结果、定位同一成员。该成员的详情转录为空，按子会话完整 ID 单独恢复可读到错误原文。 | [Workflow 成员回看的验收记录](#workflow-成员回看)。 |
-| 模型、权限、提问、计划 | 有模型/权限选择、plan 及提问处理入口。历史中图片和工具结果的恢复已验证。 | [权限呈现](../../src/dsh-adapter/approvals.ts) · [提问](../../src/dsh-adapter/questions-answerer.ts)。未测试 GUI 改模型后的下一请求、计划审核或跨进程未决问卷。 |
+| 模型、权限、提问、计划 | Desktop 切到只读后，受限命令被拦截，TUI 恢复时的权限菜单保留只读。Desktop 能退回和批准计划。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [审批、计划和会话接续](#同版审批计划和会话接续)。GUI 切换模型后的下一请求、TUI 独立审核计划、跨进程未决问卷仍待验。 |
 | 插件、设置和快捷键 | 社区有插件安装管理、设置编辑和快捷键。迁移的 Obsidian 工具曾在模型请求中出现。 | [插件管理](../../src/dsh-adapter/plugin-manage.ts) · [设置](../../src/dsh-adapter/settingsEditor.ts)。应分别测试宿主设置与 TUI 本地偏好；账号登录、市场目录和所有字段的写回未验证。 |
 | 消息反馈、外部应用和界面偏好 | GUI 发布包声明逐消息反馈和外部应用入口。社区文件操作支持系统打开，主题和快捷键另有实现。 | 待验能否对同一消息附原因提交反馈、能否按会话选定应用。测试反馈使用隔离服务。界面风格不作为会话接续通过条件。 |
 
@@ -87,6 +87,21 @@
 | 桌面仍持有会话时恢复 | `--resume` 正确拒绝且退出码为 1。错误先报告现有写入者，随后误加日志损坏建议。退出 Desktop 后同 ID 恢复通过。[同 ID 的结果](evidence/magpie-primary-handoff.txt) |
 | 两端回答问卷 | `ask_user_question` 让两端分别进入等待状态。Desktop 点击第二项后提交，TUI 按下方向键后提交，两端的工具结果和最终回复均记录 `BETA_462`。[TUI 问卷](evidence/tui-magpie-question.png) · [会话事件](evidence/magpie-primary-handoff.txt) |
 
+### 同版审批、计划和会话接续
+
+2026-12-11，在 Fedora 44 上使用 Desktop `0.2.2-rc.5` 和同版运行时上的社区 TUI 测试，模型为 Magpie 路由的 `workbuddy/deepseek-v4.1-flash`。Desktop 与混合 Host 顺序接续同一隔离会话，混合 Host 内 Web 与 TUI 同时在线。Linux computer-use 捕获 Desktop、Ptyxis 和 Chrome 窗口，通过本地调试接口及 PTY 输入。[终端和 V4 事件摘录](evidence/rc5-interaction-handoff.txt)
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop 退回再批准计划 | 提交计划 `PARITY_PLAN_RC5` 后点 `Request changes`，计划模式保持开启。提交修订指令，批准 `PARITY_PLAN_RC5_REVISED` 后退出计划模式。 |
+| Desktop 拒绝、TUI 恢复 | Desktop 在只读模式拒绝 Bash 的 `workspace-write` 升级请求，夹具文件未创建。Desktop 仍在线时，独立 TUI 的启动恢复以状态 1 退出，并将写入者占用误称为日志损坏。Desktop 退出后，同 ID 恢复可在 `/permission` 看到只读档位，历史保留之前的拒绝。 |
+| TUI 发起工具调用，Web 允许一次 | TUI 显示等待审批。Web 打开同一会话，刷新后仍看到同一命令的审批卡。点击「允许一次」后才创建标记文件，V4 记录同一审批 ID 只有一条决定，TUI 收到 `PARITY_TUI_APPROVED_RC5`。 |
+| TUI 提交计划，Web 同意执行 | TUI 显示计划正文和等待答复，Web 显示评审操作。Web 同意后，TUI 显示计划已批准，下一步读取标记文件，V4 中退出计划模式的事件先于文件读取。 |
+| TUI 启动作业，Web 查看并停止 | Web 展开该作业，读取到实时输出 `PARITY_JOB_OUTPUT_RC5`，确认停止后同 ID 在 TUI `/jobs` 显示 `killed`。TUI 面板显示 21 B 及等待镜像输出的提示。 |
+| TUI → Desktop 回读 | 退出 TUI 并确认混合 Host 端口释放。重新打开同版 AppImage，在原会话读到 TUI 新增的回复 `PARITY_TUI_APPROVED_RC5`、计划标题和作业停止结果。 |
+
+同一 Host 中，审批和计划的操作按钮出现在 Web，TUI 呈现等待状态。双端竞答、TUI 独立处理审批和计划、TUI 查看实时作业内容及从 TUI 停止 Web 启动的作业仍待验。
+
 ### 调度版本对照
 
 | 组合 | 实验结果 |
@@ -117,7 +132,7 @@
 
 1. 调度接续。补齐操作入口、四项工具和同一份宿主数据，再做双向验收。
 2. 会话占用提示。修正已证实会误导用户的异常说明，验收释放后的同 ID 重试。
-3. 活体接管另做技术验证。在同一 Host 上，用模拟提问打开 GUI 审批，再通过已认证客户端订阅和回答；验证双端竞答只结算一次、断线后仍可处理。独立 Host 间持锁时不应抢锁。通过后再立实现提案。
+3. 混合 Host 已验证 TUI 发起、Web 刷新后结算。继续验证双端可操作时的竞争结算，以及 TUI 独立模式的审批、计划审核。
 4. 在社区首要适配的 `0.2.2-rc.5` 上复查失败成员转录，保留父会话面板与子会话完整 ID 两个入口作对照。Fedora 的桌面行为可用上面的本地 AppImage 复核。
 
 ## 复核方式
