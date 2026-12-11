@@ -1,0 +1,34 @@
+2026-12-12 Asia/Shanghai · Fedora 44 · Desktop 0.2.2-rc.5 · 社区 dsh-TUI 0.20.2
+Linux computer-use 捕获 Desktop 与真实 Ptyxis。Electron 通过回环 CDP 操作，
+TUI 通过隔离 tmux PTY 提交命令。夹具 dsh-parity-lifecycle-fixture@1.0.0
+无依赖、无构建脚本，激活时仅向隔离目录追加加载标记。
+
+Desktop 本地目录
+Add plugin 输入夹具目录，安装回执为 Installed，初始开关未选中。
+Enable now 后开关选中，dsh.profile.bundles 包含夹具，日志出现 load。
+停用后组件详情为 1 total · 1 off，profile 仅保留该包的 link: 依赖。
+确认 Uninstall 后条目消失。依赖、bundle 和 pnpm-lock.yaml 均无该包，
+node_modules/dsh-parity-lifecycle-fixture 仍为符号链接，目标为测试夹具目录。
+
+TUI 本地目录
+/plugin install <夹具目录>，确认后返回 Installed ...: applied，加载标记为 1。
+/plugin disable dsh-parity-lifecycle-fixture 返回 Disabled ...: applied。
+依赖仍在，组合项消失。
+/plugin enable dsh-parity-lifecycle-fixture，确认后返回 Enabled ...: applied，
+同一 Host 写出第 2 条加载标记。
+/plugin remove dsh-parity-lifecycle-fixture，确认后返回 Removed ...: applied。
+依赖、bundle、pnpm-lock.yaml 和 node_modules 符号链接均移除。
+界面报告夹具没有可读的 TUI 声明，无法判断其自有数据残留。
+
+Desktop Discover
+开启 Custom plugin indexes 后出现 Discover。添加回环索引后，显示
+DSH Parity Local Index 和 Parity Fixture Search 612。详情显示版本 1.0.0
+及回环 registry，确认安装该版本后，索引服务记录以下请求：
+GET /index.json 200
+GET /dsh-parity-lifecycle-fixture 200
+GET /dist/dsh-parity-lifecycle-fixture-1.0.0.tgz 200
+安装回执为 Installed，依赖写为精确版本 1.0.0，安装路径为目录。
+重启 Desktop 后，Discover 读回索引，详情仍可转到 Installed。
+卸载 registry 安装的插件后，依赖、锁文件与包路径均消失。
+移除索引后，Discover 显示 No plugin indexes yet。
+/plugin market 在社区 TUI 中返回 Unknown subcommand: market。

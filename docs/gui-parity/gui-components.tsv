@@ -15,7 +15,7 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 307	@deepseek-ai/dsh-client-ui-settings	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：进入 Desktop Settings 并切换 General、Models 与 Built-in plugins
 310	@deepseek-ai/dsh-client-ui-settings-general	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：主题、会话字号和新会话默认权限保存后重启读回；既有权限保持
 313	@deepseek-ai/dsh-client-ui-settings-models	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：编辑 provider 显示名和 Base URL，写回 profile，下一请求经 Magpie 返回 HTTP 200
-319	@deepseek-ai/dsh-client-ui-plugin-manager	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：打开 Plugins 和第三方安装菜单；安装、启停和卸载待验
+319	@deepseek-ai/dsh-client-ui-plugin-manager	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：本地目录与本地 registry 安装、启用、停用和卸载；本地目录卸载后残留符号链接
 324	@deepseek-ai/dsh-client-ui-settings-plugin-inventory	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：内置插件清单展开 time-context，读取启用状态与包定义
 327	@deepseek-ai/dsh-client-ui-conversation	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：文本、历史、双向续聊、真实模型
 330	@deepseek-ai/dsh-client-ui-approval	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同版 Desktop 拒绝，TUI 发起后 Web 刷新并允许一次；独立 Host 写锁和混合 Host 的 TUI 操作入口仍有限制

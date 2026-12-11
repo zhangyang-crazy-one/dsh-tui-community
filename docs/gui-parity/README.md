@@ -27,7 +27,7 @@
 | 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
-| 插件、设置和快捷键 | Desktop 保存并重启读回了 Shell、Agent loop 和 Subagent 的设置。TUI 保存并重启读回了界面语言和全屏偏好，`/plugin list` 显示当前 profile 的目录状态。 | [模型与设置](#同版模型切换与设置写回) · [插件管理](../../src/dsh-adapter/plugin-manage.ts) · [设置](../../src/dsh-adapter/settingsEditor.ts)。账号、市场目录和插件安装到卸载的生命周期待验。 |
+| 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。Desktop Discover 从本地索引加载条目并安装指定版本。两端也分别验证了宿主设置和 TUI 界面偏好的写回。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回)。Desktop 卸载本地目录插件后仍留有链接。TUI 的插件索引工作流待对齐。 |
 | 消息反馈、外部应用和界面偏好 | GUI 发布包声明逐消息反馈和外部应用入口。社区文件操作支持系统打开，主题和快捷键另有实现。 | 待验能否对同一消息附原因提交反馈、能否按会话选定应用。测试反馈使用隔离服务。界面风格不作为会话接续通过条件。 |
 
 ## 多文件交付与改动
@@ -110,6 +110,19 @@
 | Desktop 外观、字号、缺省权限 | Dark、字号 15、`Read Only` 保存后重启读回。新会话发送首条消息后权限仍显示 `Read Only`，原会话保持 `Workspace Write`。 |
 | Desktop 插件页和设置 | 内置清单可展开 `time-context`。Plugins 页显示第三方安装入口，可进入 Shell、Agent loop、Subagent 和 Web search and fetch。前三者的数值覆盖已写回 profile 并在重启后读回。Shell 的 10 秒探针在 `7123 ms` 转后台，随后正常完成。输出上限 `8192 bytes` 只验证了写回和读回。 |
 | TUI 本地偏好和插件清单 | `/settings` 保存简体中文和关闭全屏，重启时取消测试用语言环境变量后读回两项。`/plugin list` 显示该 profile 暂无额外安装项，并列出可启用的实验插件。 |
+
+### 同版插件生命周期与索引
+
+2026-12-12 在 Fedora 44 上使用 Desktop `0.2.2-rc.5` 和社区 TUI `0.20.2`，分别在隔离 profile 操作同一个无依赖测试 bundle。Linux computer-use 捕获实际 Desktop 和 Ptyxis 窗口。通过界面状态、profile 组合、依赖清单、锁文件和插件写入的加载标记交叉核对。[界面与配置摘录](evidence/rc5-plugin-lifecycle.txt)
+
+| 操作 | Desktop | 社区 TUI |
+| --- | --- | --- |
+| 安装本地目录 | Plugins → Add plugin 安装后初始停用，点击 `Enable now` 后组合清单加入 bundle 并写入加载标记。 | `/plugin install` 确认后显示 `applied`，同一次安装激活 bundle 并写入加载标记。 |
+| 停用与再次启用 | 切换至停用后组件详情显示 `1 total · 1 off`，组合清单移除 bundle，依赖仍在。 | `/plugin disable` 移除组合项并保留依赖，`/plugin enable` 重新加入组合并产生第二条加载标记。 |
+| 卸载本地目录 | 确认后界面、依赖、组合和锁文件均移除该插件，`node_modules` 仍保留指向夹具的符号链接。 | `/plugin remove` 确认后返回 `applied`，依赖、组合、锁文件与链接均移除。夹具缺少 TUI 声明，界面提示无法判定插件自有数据的残留。 |
+| 自定义索引与指定版本 | 启用 Custom plugin indexes，添加回环地址的索引并打开条目详情。从本地 registry 安装 `1.0.0`，索引与安装态在重启后读回。卸载该 registry 安装的插件会移除包路径。删除索引后 Discover 回到空状态。 | `/plugin market` 返回 `Unknown subcommand`。`/plugin list` 列出的实验入口含自动授权审查、会话搜索和 Git worktrees，索引浏览和指定版本选择待对齐。 |
+
+Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂载，单独记录验收结果。52 项基础 GUI 组件矩阵按原发布组合统计。
 
 ### 同版审批、计划和会话接续
 
