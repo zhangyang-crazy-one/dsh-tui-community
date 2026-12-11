@@ -172,6 +172,17 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 拒绝后释放，从菜单重试 | 在 Desktop 点击 Reject，V4 第 39、40 号事件为同一审批 ID 的请求和 `rejected` 结果。退出 Desktop 的测试 Host 进程并确认端口关闭，保留桌面外壳以供 TUI 使用其运行时挂载。在同一菜单条目按 Enter 打开原会话，读到 `SANDBOX_ESCALATION_REJECTED`。TUI 继续发送短请求，同一 V4 日志的第 58 号事件为 `RESUME_AFTER_REJECTION_462`，标记文件仍不存在。 |
 | 无写入者的损坏对照 | 在另一隔离 `DSH_HOME` 把副本首个帧的 magic 替换为无效值，原日志通过 `zstd -t`。同版 `--resume` 对副本以状态 1 退出，原始原因是 `corrupt Zstandard session log: invalid frame magic at byte 0`。损坏记录的菜单路径待验。 |
 
+### 同版流式中断与双向回读
+
+2026-12-12 在 Fedora 44 使用 Desktop 和 DSH 运行时 `0.2.2-rc.5`、社区 TUI `0.20.2`。隔离的回环 OpenAI 流式夹具发送一段文本后保持连接，直至客户端中断。两端顺序打开会话 `6fca2339-a33d-4756-9034-87bc1518a8a8`。使用 Linux computer-use 点击 Desktop 的发送和停止按钮，观察真实 Ptyxis 窗口，测试消息分别经本机调试接口和 PTY 输入。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| TUI 中断，Desktop 回读 | TUI 显示 `PARITY_TUI_PARTIAL_462` 后按 Esc，夹具记录该连接在送出结束标记之前关闭。TUI 可继续发送并收到 `PARITY_TUI_CONTINUED_593`。退出 TUI 后，Desktop 打开同一会话，部分回复带 `Stopped`，后续回复完整。V4 第 27、29、35、37 号事件分别记录部分回复、中断、后续回复和完成。 |
+| Desktop 中断，TUI 回读 | Desktop 显示 `PARITY_DESKTOP_PARTIAL_604` 后点击停止按钮，夹具再次记录未完成的连接关闭。Desktop 保留部分回复并显示 `Stopped`，下一轮收到 `PARITY_DESKTOP_CONTINUED_715`。退出 Desktop 后，TUI 按原 ID 恢复，显示部分回复、`Interrupted` 与后续回复。对应 V4 事件序号为 49、51、57、59。 |
+
+两次被中断的 `assistant/message` 均有 `interrupted: true`，对应 `turn/end` 的原因为 `aborted`，来源为 `user`。两次续聊均为 `completed`。本轮共有五轮对话，模型输出由本地夹具控制。
+
 ### 同版目标与归档
 
 | 操作 | 实测结果 |
