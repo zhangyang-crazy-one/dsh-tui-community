@@ -79,6 +79,7 @@ export const CHANNEL_UI_EFFECTS = Object.freeze({
   'renameWorkspace': 'mutate',
   'workspaceCommands': 'read-only',
   'runWorkspaceCommand': 'mutate',
+  'openInApp': 'mutate',
   'switchModel': 'mutate',
   'listEfforts': 'mutate',
   'setEffort': 'mutate',

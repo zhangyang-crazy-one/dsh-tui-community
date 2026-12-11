@@ -149,13 +149,13 @@ Cordis 插件消费公开服务，不复刻领域逻辑或日志格式。厂商�
   `plugin-package-inventory-deepseek` 与 `session-log-deepseek` 继承官方组合，
   上报默认值、导出配置与版本差异由上游拥有；三项均可经用户补丁覆盖。
   遥测环境变量只控制 `session-telemetry-otel`，不控制两项 API 请求元数据。
-- **inserts**:19 行(dsh-tui、working-activity、内置 OAuth 入口 dsh-tui-auth、DeepSeek 账号回调的 dsh-tui-webserver、六个插件互通行,以及
+- **inserts**:23 行(dsh-tui、working-activity、内置 OAuth 入口 dsh-tui-auth、共用回环监听器 dsh-tui-webserver、Open in App 的两个宿主行、六个插件互通行,以及
   dsh-tui-storage、dsh-tui-storage-json、dsh-tui-storage-domain、
   dsh-tui-workspace、dsh-tui-code-runtime、dsh-tui-subagent-model-selection-settings、
   dsh-tui-agent-presets、dsh-tui-agent-preset-registry、dsh-tui-cordis-host-runner)。这些 host-plane 行使用 dsh-tui 作用域 id,
   并在检测到官方同 id/name 行已存在时自行 disabled,因此可安全共存。
-  `dsh-tui-webserver` 会探测 webserver 包及已启用的宿主账号服务行；缺少账号服务的旧宿主禁用该行，
-  新宿主在 TUI-only profile 下监听 loopback 动态端口，并在 Web 混合 profile 中让位官方 `webserver`。
+  `dsh-tui-webserver` 在账号回调或 Open in App 可用时监听动态回环端口，在 Web 混合 profile 中让位官方 `webserver`。
+  `/open-in` 使用 `connection` 的官方 `/connect` 交换和 Host 的 `/open-in-app` 路由，目录解析、来源鉴权与启动由宿主完成。
   `dsh-tui-subagent-model-selection-settings` 还直接探测自己的包子路径,
   不依赖可被用户禁用的 inventory 行;预设 roster 在 rc.2 显式恢复 dsh CLI
   roots,0.1.2 线则省略 roots 并使用包内 `includeShippedRoot`

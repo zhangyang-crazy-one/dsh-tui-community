@@ -88,6 +88,7 @@ import { ensureUpstreamRetry } from './upstream-retry.js'
 import { foldBack } from './transcript.js'
 import type { BackgroundResult, ResumeResult } from './types.js'
 import { createWorkspaceActions } from './workspace-actions.js'
+import { createOpenInAppAction } from './open-in-app.js'
 
 /** Actions the core serves for a DSH session too (with the hooks below). */
 type CoreServedAction =
@@ -121,6 +122,7 @@ export function attachDshExtensions(
   // The DSH specialists read the binding through its DSH view (the bound
   // session is a DSH session for this whole composition).
   const binding = dshChannelBinding(core.binding)
+  const openInApp = createOpenInAppAction(ctx, { binding, owner, notify })
   /** The bound session's DSH escape hatch. */
   const dshNative = (): DshNative => {
     const native = binding.session.capabilities.native.dsh
@@ -822,6 +824,7 @@ export function attachDshExtensions(
     renameWorkspace: workspaceActions.renameWorkspace,
     workspaceCommands: workspaceActions.workspaceCommands,
     runWorkspaceCommand: workspaceActions.runWorkspaceCommand,
+    openInApp: openInApp.openInApp,
     switchModel: switchModelAction,
     listEfforts: modelActions.listEfforts,
     setEffort: modelActions.setEffort,
@@ -891,6 +894,7 @@ export function attachDshExtensions(
       // subscription is deliberately owner-agnostic, so this is what makes
       // the /jobs roster follow a session switch immediately.
       afterBind: () => {
+        openInApp.cancel()
         jobProjection.reanchor()
         manualCompaction.restore()
         // Trigger the single shared persisted-session scan right after the

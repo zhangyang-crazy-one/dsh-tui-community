@@ -109,6 +109,9 @@ for (const baseline of baselines) {
     '@deepseek-ai/dsh-tool-subagent/model-selection-settings',
   ) !== undefined
   const hasWebServer = resolvePackage('@deepseek-ai/dsh-host-webserver/package.json') !== undefined
+  const hasOpenInApp = hasWebServer
+    && resolvePackage('@deepseek-ai/dsh-client-connection') !== undefined
+    && resolvePackage('@deepseek-ai/dsh-host-open-in-app') !== undefined
   // 0.2.2-rc.2 renamed the base account row package. Both generations can be
   // composed (a mixed or older profile still carries the platform name), so
   // the scoped listener must follow either enabled account service row.
@@ -211,10 +214,10 @@ for (const baseline of baselines) {
     if (id === 'webserver') {
       assert.ok(tuiRow.disabled.includes("require.resolve('@deepseek-ai/dsh-host-webserver/package.json')"),
         `${baseline.label}: ${scopedId} must probe its own Host package`)
-      assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled)), true,
-        `${baseline.label}: ${scopedId} must stay disabled without an account service row`)
-      assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled, [{ ...accountRow, disabled: true }])), true,
-        `${baseline.label}: ${scopedId} must stay disabled when the account service row is disabled`)
+      assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled)), !hasOpenInApp,
+        `${baseline.label}: without account sign-in, ${scopedId} serves Open in App when available`)
+      assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled, [{ ...accountRow, disabled: true }])), !hasOpenInApp,
+        `${baseline.label}: disabling account sign-in preserves the Open in App carrier`)
       assert.ok(
         tuiRow.disabled.includes("entry.options.name === '@deepseek-ai/dsh-deepseek-account'")
         && tuiRow.disabled.includes("entry.options.name === '@deepseek-ai/dsh-deepseek-account-platform'"),
@@ -222,8 +225,8 @@ for (const baseline of baselines) {
       )
       assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled, [legacyAccountRow])), !hasWebServer,
         `${baseline.label}: a legacy account service row still owns ${scopedId}`)
-      assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled, [{ ...legacyAccountRow, disabled: true }])), true,
-        `${baseline.label}: a disabled legacy account service row leaves ${scopedId} disabled`)
+      assert.equal(Boolean(evaluateFor(baseline, tuiRow.disabled, [{ ...legacyAccountRow, disabled: true }])), !hasOpenInApp,
+        `${baseline.label}: a disabled legacy account row leaves only Open in App on the carrier`)
       assert.deepEqual(tuiRow.config, { host: '127.0.0.1', port: 0 },
         `${baseline.label}: TUI-only callback listener must bind an OS-assigned loopback port`)
     }
@@ -251,6 +254,21 @@ for (const baseline of baselines) {
         `${baseline.label}: ${scopedId} capability must follow the package export, not inventory state`,
       )
     }
+  }
+
+  for (const [scopedId, name] of [
+    ['dsh-tui-open-in-connection', '@deepseek-ai/dsh-client-connection'],
+    ['dsh-tui-open-in-app', '@deepseek-ai/dsh-host-open-in-app'],
+  ]) {
+    const row = composed.find(row => row?.id === scopedId && row?.name === name)
+    assert.equal(typeof row?.disabled, 'string', `${baseline.label}: ${scopedId} needs a package/ownership predicate`)
+    assert.equal(Boolean(evaluateFor(baseline, row.disabled)), !hasOpenInApp,
+      `${baseline.label}: ${scopedId} follows the installed carrier, connection and catalog packages`)
+    const official = { options: { id: 'configured-by-host', name }, disabled: false }
+    assert.equal(Boolean(evaluateFor(baseline, row.disabled, [official])), true,
+      `${baseline.label}: ${scopedId} yields to an enabled package row at any host id`)
+    assert.equal(Boolean(evaluateFor(baseline, row.disabled, [{ ...official, disabled: true }])), !hasOpenInApp,
+      `${baseline.label}: a disabled row does not own ${scopedId}`)
   }
 
   const commandGoalPatch = tuiPatches.find(row => row?.id === 'command-goal')
