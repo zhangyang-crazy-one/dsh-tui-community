@@ -757,6 +757,8 @@ export interface ChannelUi {
   /** Import one foreign conversation unless already present; a repeat
    *  request for a conversation being imported joins the running import. */
   importForeignSession(agentId: string, key: string): Promise<ForeignImportOutcome>
+  /** Remove a session from its Host's archive set without opening it. */
+  readonly sessionArchive: { unarchive(sessionId: string): Promise<void> } | undefined
   /** Trailing exchanges of a persisted session, for the browser's preview. */
   previewSession(sessionId: string): Promise<readonly PreviewEntry[]>
   /** Mark a session for `dsh-tui --resume` on the next launch. */

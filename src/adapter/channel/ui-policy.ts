@@ -243,6 +243,7 @@ export const CHANNEL_UI_PROPERTIES = [
   'subagentControl',
   'backgroundJobs',
   'jobControl',
+  'sessionArchive',
   'mode',
   'modeIndex',
   'modelDisplay',

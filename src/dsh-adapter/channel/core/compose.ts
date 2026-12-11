@@ -121,6 +121,8 @@ export interface ChannelExtension {
   /** How the core `/resume` reopens a persisted session (default:
    *  `options.openSession`; DSH serves `/resume` itself). */
   resumeSession?: ResumeSessionOpener
+  /** Archive recovery offered by a Host with a workspace registry. */
+  sessionArchive?: ChannelState['sessionArchive']
   /** Actions served on top of the core's. */
   delegates?: Partial<ChannelActionDelegates>
   /** Runtime starts around the core's host subscriptions, before the bind. */
@@ -451,6 +453,7 @@ export function createCoreChannel(
       (command, includeInContext) => getReadyActions().runLocalCommand(command, includeInContext),
       sessionId => { extension.touchSession?.(sessionId) },
       session => feed.watchCancellation(session)),
+    get sessionArchive() { return extension.sessionArchive },
     subscribe: emitter.subscribe,
     emit: emitter.emit,
     emitStream: emitter.emitStream,

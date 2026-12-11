@@ -39,6 +39,7 @@ type Hooks = {
   lookup?: () => ReturnType<Deps['binding']['capture']>['agent'] | undefined
   current?: Deps['binding']['isCurrent']
   open?: () => Promise<void>
+  archived?: () => readonly string[]
 }
 const targetId = 'resume-target'
 const fail = () => { throw new Error('injected preflight failure') }
@@ -60,6 +61,7 @@ function fixture(hooks: Hooks = {}) {
   const binding = dshChannelBinding(createChannelBinding(createDshSession(ctx, { agent: source as never, handle: sourceHandle as never }), owner))
   if (hooks.current !== undefined) binding.isCurrent = hooks.current
   const provide = (ctx as unknown as { provide(name: string, value: unknown): void }).provide.bind(ctx)
+  if (hooks.archived !== undefined) provide('workspaceRegistry', { get archivedSessionIds() { return hooks.archived?.() } })
   provide('agents', {
     get: () => hooks.lookup?.(),
     resume: async () => {
@@ -110,6 +112,34 @@ async function test(name: string, run: () => Promise<void>) {
 }
 
 try {
+  for (const archiveDuringVeto of [false, true]) {
+    await test(`an archived disk session is refused ${archiveDuringVeto ? 'after preflight' : 'at entry'}`, async () => {
+      let archived = !archiveDuringVeto
+      let archiveNext = archiveDuringVeto
+      const f = fixture({
+        archived: () => archived ? [targetId] : [],
+        veto: async () => {
+          if (archiveNext) {
+            archived = true
+            archiveNext = false
+          }
+          return false
+        },
+      })
+      try {
+        assert.deepEqual(await f.actions.resumeTo(targetId), {
+          ok: false, reason: 'failed', error: 'Archived sessions cannot be opened. Unarchive it to view.',
+        })
+        assert.equal(f.opens, 0)
+        assert.equal(f.binding.agent, f.source)
+        assertFree('archived target')
+        archived = false
+        assert.deepEqual(await f.actions.resumeTo(targetId), { ok: true })
+        assert.equal(f.binding.agent, f.target)
+      } finally { await f.close() }
+    })
+  }
+
   // A slow disk resume retains the foreground binding across awaits. Another
   // navigation must not start a second writer against that same capture.
   for (const nextId of [targetId, 'another-resume-target']) {

@@ -105,6 +105,10 @@ export function SessionSupervisor({
   const {
     dshBackend,
     archiveSessions,
+    archiveFilter,
+    canUnarchive,
+    cycleArchiveFilter,
+    unarchiveSession,
     sessionRename,
     setSessionRename,
     confirmDelete,
@@ -420,6 +424,14 @@ export function SessionSupervisor({
       void reload()
       return
     }
+    if (canUnarchive && isMod(key) && input === 'y') {
+      cycleArchiveFilter()
+      return
+    }
+    if (canUnarchive && isMod(key) && input === 'u') {
+      if (activePane === 'list' && focusedSession !== undefined) unarchiveSession(focusedSession)
+      return
+    }
     if (isMod(key) && input === 'x') {
       if (focusedSession !== undefined) stopSession(focusedSession)
       return
@@ -543,7 +555,11 @@ export function SessionSupervisor({
   const tabMenuWidth = Math.max(12, ...tabLayout.hidden.map(hidden => stringWidth(hidden.label) + 6))
   const withTabHint = (text: string): string => (tabs.length < 2 ? text : `${text} · ${t('supervisor-hint-tabs')}`)
 
-  const listHint = dshBackend ? t('supervisor-hint-list') : t(archiveSessions ? 'supervisor-hint-list-archive' : 'supervisor-hint-list-backend')
+  const listHint = canUnarchive && focusedSession?.archived === true
+    ? t('supervisor-hint-unarchive')
+    : dshBackend ? t('supervisor-hint-list') : t(archiveSessions ? 'supervisor-hint-list-archive' : 'supervisor-hint-list-backend')
+  const archiveFilterLabel = t(archiveFilter === 'all' ? 'supervisor-archive-filter-all'
+    : archiveFilter === 'archived' ? 'supervisor-archive-filter-only' : 'supervisor-archive-filter-active')
   const railHint = rename !== undefined
     ? t('home-hint-rename')
     : confirmRemove !== undefined
@@ -722,7 +738,7 @@ export function SessionSupervisor({
           onMouseEnter={focusList}
         >
           <Box height={1} flexShrink={0} overflow="hidden">
-            <Box flexShrink={1} overflow="hidden">
+            <Box flexGrow={1} flexShrink={1} overflow="hidden">
               <Text color="remember" bold>{truncateWidth(` ${t('home-sessions-title', { name: selected?.title ?? t('supervisor-title') })}`, Math.max(4, sessionWidth - 3))}</Text>
               <Text dimColor>
                 {`  ${truncateWidth(
@@ -733,6 +749,14 @@ export function SessionSupervisor({
                 )}`}
               </Text>
             </Box>
+            {canUnarchive && (
+              <Box flexShrink={0} paddingRight={1} onClick={event => {
+                event.stopImmediatePropagation()
+                cycleArchiveFilter()
+              }}>
+                <Text color="accent" underline>{`Ctrl+Y ${archiveFilterLabel}`}</Text>
+              </Box>
+            )}
           </Box>
           <Box height={1} flexShrink={0} paddingX={1} onClick={event => {
             event.stopImmediatePropagation()
@@ -811,6 +835,7 @@ export function SessionSupervisor({
                   liveStatus={state?.live === true ? state.status : undefined}
                   current={state?.current === true}
                   occupiedPid={holder}
+                  onUnarchive={canUnarchive && session.archived === true ? () => unarchiveSession(session) : undefined}
                   onClick={(event): void => {
                     event.stopImmediatePropagation()
                     setFocusSessionId(session.id)

@@ -2,11 +2,14 @@ import type { DshBindingCapture, DshChannelBinding } from './binding.js'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type Message } from '@deepseek-ai/dsh-llm'
 import type { Context } from '@deepseek-ai/cordis'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type { WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
 import { clearResumeTarget, forgetSession, readResumeTarget, touchSession, writeResumeTarget } from '../../sessionHistory.js'
 import { t } from '../../i18n.js'
 import { appendSessionTitle, deleteSessionLog, userTitleData } from '../compat/index.js'
 import { snapshotLiveSessionEvents } from '../compat/liveSession.js'
 import { collectRecentActivity, parseRecapResponse, RECAP_RECENT_CHARS, wrapRecapPrompt } from '../recap.js'
+import { archivedSessionIds, archivedSessionRefusal } from '../workspace.js'
 import { listSummaries, locateSession, previewSession, type SessionSource, type SessionSummary } from '../sessions/index.js'
 import { openStepToolCallIds, runAsSideBranch, runSideQuestion, splitUnresolvedToolCalls, wrapSideQuestion, type InitiatorScope } from '../sideQuestion.js'
 import { beginListingSnapshot, readListingSnapshot } from '../sessions/snapshot.js'
@@ -31,7 +34,7 @@ type Binding = Pick<DshChannelBinding, 'agent' | 'capture' | 'isCurrent'>
 
 /** Session-scoped metadata, persistence queries, and tool-less LLM reads. */
 export function createSessionMetadataActions(ctx: Context, deps: {
-  owner: Pick<ChannelOwner, 'current' | 'signal' | 'own'>
+  owner: Pick<ChannelOwner, 'assertActive' | 'current' | 'signal' | 'own'>
   binding: Binding
   provider(): string
   model(): string
@@ -54,10 +57,7 @@ export function createSessionMetadataActions(ctx: Context, deps: {
   // The public registry-global getter is independent of workspace sessionIds:
   // archived sessions deliberately retain their workspace accounting slot.
   const archiveProjection = (): ((row: SessionSummary) => SessionSummary) => {
-    const registry = ctx.get('workspaceRegistry') as { readonly archivedSessionIds?: readonly string[] } | undefined
-    // Older hosts lack this capability. A present getter that throws must
-    // reject the listing rather than masquerading as an empty archive set.
-    const archived = new Set(registry?.archivedSessionIds ?? [])
+    const archived = new Set(archivedSessionIds(ctx))
     return row => ({ ...row, archived: archived.has(row.id) })
   }
 
@@ -127,6 +127,8 @@ export function createSessionMetadataActions(ctx: Context, deps: {
   }
 
   const preview = async (sessionId: string) => {
+    const refusal = archivedSessionRefusal(ctx, sessionId)
+    if (refusal !== undefined) throw new Error(refusal.error)
     const capture = deps.binding.capture()
     const source = persistence()
     if (!source) return []
@@ -292,7 +294,19 @@ export function createSessionMetadataActions(ctx: Context, deps: {
     return true
   }
 
+  const registry = ctx.get('workspaceRegistry') as WorkspaceRegistry | undefined
+  const sessionArchive = typeof registry?.unarchiveSession === 'function' ? {
+    async unarchive(sessionId: string): Promise<void> {
+      deps.owner.assertActive()
+      await registry.unarchiveSession(SessionId(sessionId))
+      if (!deps.owner.current()) return
+      listing.invalidate()
+      deps.emit()
+    },
+  } : undefined
+
   return {
+    sessionArchive,
     cachedSessions, listSessions: listing.listSessions, previewSession: preview, listSkills, describeCredential,
     sideQuestion, recapRecent, setResumeTarget: writeResumeTarget,
     renameSession, setSessionColor, deleteSession, renameSessionTo,

@@ -21,7 +21,7 @@ import { snapshotLiveSessionEvents } from '../compat/liveSession.js'
 import { composePreset } from '../presets.js'
 import { reserveNewSession } from '../../sessionMounts.js'
 import { locateSession, previewSession, type SessionSource, type SessionSummary } from '../sessions/index.js'
-import { attachSessionToWorkspace } from '../workspace.js'
+import { archivedSessionRefusal, attachSessionToWorkspace } from '../workspace.js'
 import { logForDebugging } from '../../utils/debug.js'
 import type { DshChannelBinding } from './binding.js'
 import type { ChannelOwner } from './owner.js'
@@ -278,6 +278,8 @@ export function createAgentViewProjection(
     return true
   }
   const attach = async (sessionId: string): Promise<ResumeResult> => {
+    const refusal = archivedSessionRefusal(ctx, sessionId)
+    if (refusal !== undefined) return refusal
     // Same rule as `/resume` (#1651): a foreground whose agent unloaded under
     // the screen has ended, so attaching to its own id reopens the log.
     if (sessionId === String(deps.binding.agent.session.id) && deps.binding.session.status !== 'disposed') return { ok: true }
@@ -292,9 +294,12 @@ export function createAgentViewProjection(
     const live = agents()?.get(SessionId(sessionId))
     if (await deps.sessionSwitchVetoed('agent-view', sessionId)) return { ok: false, reason: 'cancelled' }
     if (!deps.binding.isCurrent(capture) || agents()?.get(SessionId(sessionId)) !== live) return { ok: false, reason: 'cancelled' }
-    return live === undefined ? deps.resumeInto(sessionId, 'agent-view', true) : deps.adoptLive(live)
+    return archivedSessionRefusal(ctx, sessionId)
+      ?? (live === undefined ? deps.resumeInto(sessionId, 'agent-view', true) : deps.adoptLive(live))
   }
   const peek = async (sessionId: string): Promise<PreviewEntry[]> => {
+    const refusal = archivedSessionRefusal(ctx, sessionId)
+    if (refusal !== undefined) throw new Error(refusal.error)
     const live = agents()?.get(SessionId(sessionId))
     if (live !== undefined) return agentViewLivePreview(snapshotLiveSessionEvents(live.session), 8)
     const persistence = ctx.get('sessionPersistence') as SessionSource | undefined

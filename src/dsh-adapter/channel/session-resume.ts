@@ -21,7 +21,7 @@ import { ensureLegacySessionEventTypes } from '../compat/index.js'
 import { snapshotLiveSessionEvents } from '../compat/liveSession.js'
 import { composePreset, resolvePersistedPreset, resolvePersistedRoute } from '../presets.js'
 import { createFreshAgent } from '../fresh-agent.js'
-import { attachSessionToWorkspace } from '../workspace.js'
+import { archivedSessionRefusal, attachSessionToWorkspace } from '../workspace.js'
 import { createDshSession, dshHandleOf } from '../backend/session.js'
 import { resetSessionProjection } from './session-reset.js'
 import type { DshChannelBinding } from './binding.js'
@@ -184,6 +184,8 @@ export function createSessionResumeActions(
       const composed = await composePreset(ctx, await resolvePersistedPreset(ctx, SessionId(sessionId)))
       const explicitRoute = explicitModelRoute({ provider: options.configuredProvider, model: options.configuredModel })
       const persistedRoute = await resolvePersistedRoute(ctx, SessionId(sessionId))
+      const refusal = archivedSessionRefusal(ctx, sessionId)
+      if (refusal !== undefined) return refusal
       let candidate: AgentSession
       try {
         candidate = await deps.binding.prepare(adoption, async () => createDshSession(ctx, await agents.resume({
@@ -317,6 +319,8 @@ export function createSessionResumeActions(
   }
 
   const resumeInto = async (sessionId: string, kind: 'resume' | 'agent-view', keepCurrent: boolean): Promise<ResumeResult> => {
+    const refusal = archivedSessionRefusal(ctx, sessionId)
+    if (refusal !== undefined) return refusal
     const adoption = deps.binding.capture()
     const agents = ctx.get('agents') as ResumeAgents | undefined
     if (!agents) {
@@ -366,6 +370,8 @@ export function createSessionResumeActions(
    * heartbeat and handed straight to a peer.
    */
   const performResumeTo = async (sessionId: string): Promise<ResumeResult> => {
+    const refusal = archivedSessionRefusal(ctx, sessionId)
+    if (refusal !== undefined) return refusal
     const adoption = deps.binding.capture()
     const agents = ctx.get('agents') as ResumeAgents | undefined
     if (!agents) {
@@ -431,7 +437,7 @@ export function createSessionResumeActions(
       // A live target is adopted in place — the same path `/agentview` uses, so
       // the session being left is parked rather than disposed of. Only a target
       // with no live agent here goes back to the persistence backend.
-      if (live !== undefined) return deps.adoptLive(live)
+      if (live !== undefined) return archivedSessionRefusal(ctx, sessionId) ?? deps.adoptLive(live)
       // The inner transaction now owns cleanup through open/adopt/commit.
       // Until this handoff, every exit (including a throwing veto or recheck)
       // gives the reservation back without waiting for a publisher beat.

@@ -18,7 +18,7 @@ import { formatSessionRef } from '../../agent/refs.js'
 import { t } from '../../i18n.js'
 import { truncateWidth } from '../../sessions/format.js'
 import { normalizeWorkspaceCwd } from '../../sessions/view.js'
-import { visibleWorkspaceSessions } from '../../sessions/workspaceCounts.js'
+import { visibleWorkspaceSessions, type WorkspaceArchiveFilter } from '../../sessions/workspaceCounts.js'
 import { readSessionPins, sessionPinsDir, setSessionPinned } from '../../sessionPins.js'
 import { readSessionOwners, type SessionMountOwner } from '../../sessionMounts.js'
 import type { SessionSummary } from '../../dsh-adapter/sessions/index.js'
@@ -134,6 +134,12 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   /** Live status and occupancy are re-read on their own clock, not the listing's. */
   const [pulse, setPulse] = useState(0)
   const [query, setQuery] = useState('')
+  const [archiveFilter, setArchiveFilter] = useState<WorkspaceArchiveFilter>('active')
+  const sessionArchive = dshBackend ? channel.sessionArchive : undefined
+  const canUnarchive = sessionArchive !== undefined
+  const cycleArchiveFilter = (): void => {
+    setArchiveFilter(current => current === 'active' ? 'all' : current === 'all' ? 'archived' : 'active')
+  }
 
   /**
    * Cross-process occupancy, re-read on the SAME tick as the live state.
@@ -183,7 +189,8 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
    * well because its list has no live-state column to mark it with.
    */
   const listedSessions = useMemo(() =>
-    visibleWorkspaceSessions(sessions, channel.agentId), [sessions, channel.agentId])
+    visibleWorkspaceSessions(sessions, channel.agentId, canUnarchive ? archiveFilter : 'active'),
+    [sessions, channel.agentId, canUnarchive, archiveFilter])
 
   /**
    * The rail's rows: the durable registry, plus rows for sessions that live in
@@ -647,6 +654,18 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
     }
   }, [selected, mostRecentIn])
 
+  const unarchiveSession = (session: SessionSummary): void => {
+    if (sessionArchive === undefined || session.archived !== true) return
+    void sessionArchive.unarchive(session.id)
+      .then(async () => {
+        await reload()
+        setArchiveFilter(filter => filter === 'archived' ? 'all' : filter)
+        setFocusSessionId(session.id)
+        report(t('supervisor-unarchived', { name: session.title.text }), 'info')
+      })
+      .catch(error => report(t('supervisor-unarchive-failed', { err: message(error) }), 'error'))
+  }
+
   /**
    * Mount a session, refusing one another terminal holds.
    *
@@ -787,6 +806,10 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   return {
     dshBackend,
     archiveSessions,
+    archiveFilter,
+    canUnarchive,
+    cycleArchiveFilter,
+    unarchiveSession,
     sessionRename,
     setSessionRename,
     confirmDelete,
