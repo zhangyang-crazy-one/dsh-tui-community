@@ -1,0 +1,26 @@
+2026-12-12 Asia/Shanghai · Fedora 44 · Desktop 与 TUI 的 DSH 运行时 0.2.2-rc.5
+Linux computer-use 记录两个实际窗口。Desktop 由回环 CDP 操作，TUI 经真实 PTY 输入。
+使用各自的隔离 profile、同一个回环 HTTPS 索引和 Git 仓库，测试进程独立信任夹具证书。
+
+夹具 dsh-git-parity-fixture 仅向隔离文件记录加载时的版本。
+1.0.0 = e50ef669b4cb9dec00b1fcb97dc8ddb4e1017b49
+2.0.0 = 00596e6b906312b862cc8b37f2b71f8a49448aaf
+
+Desktop Discover 从固定提交安装 1.0.0，初始停用。启用后更新到 2.0.0，
+回执为 Updated to 2.0.0 / The new version is running，加载标记为 1.0.0、2.0.0。
+
+TUI 从同一固定提交安装 1.0.0，初始停用。安装后首次 /plugin enable 返回
+The action failed 且无详细理由，重启同一 profile 后重试成功并加载 1.0.0。
+通过 /plugin market update 选定 2.0.0，确认面板显示源及完整的提交。
+先按 Esc，package.json 哈希一致。再次确认后，清单、锁文件和 node_modules
+均为 2.0.0，组合清单仍选中该插件；同一进程的加载标记却再次出现 1.0.0。
+重启后新增 2.0.0 加载标记。
+
+回滚控制：把 1.0.0 提交标成索引 3.0.0。两端均将其拒绝为包名或版本不符。
+Desktop 回执为 Update failed; restored 2.0.0。
+TUI 转录为 Plugin update failed · unexpected-package / The host restored 2.0.0。
+两份清单和锁文件回到 2.0.0 对应提交，node_modules 均为 2.0.0，
+组合清单保留插件，加载标记再次出现 2.0.0。
+
+此轮验证 Git 更新、失败恢复及重启回读。Git 详情文档请求在本地夹具上返回 fetch
+错误。npm 索引安装在前轮实测，npm 索引更新待实机复测。
