@@ -26,8 +26,8 @@
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [多文件交付与改动的验收记录](#多文件交付与改动)。TUI 的按轮汇总跳转入口与工作区文件树仍待验。 |
 | 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
-| 模型、权限、提问、计划 | Desktop 切到只读后，受限命令被拦截，TUI 恢复时的权限菜单保留只读。Desktop 能退回和批准计划。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [审批、计划和会话接续](#同版审批计划和会话接续)。GUI 切换模型后的下一请求、TUI 独立审核计划、跨进程未决问卷仍待验。 |
-| 插件、设置和快捷键 | 社区有插件安装管理、设置编辑和快捷键。迁移的 Obsidian 工具曾在模型请求中出现。 | [插件管理](../../src/dsh-adapter/plugin-manage.ts) · [设置](../../src/dsh-adapter/settingsEditor.ts)。应分别测试宿主设置与 TUI 本地偏好；账号登录、市场目录和所有字段的写回未验证。 |
+| 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
+| 插件、设置和快捷键 | Desktop 保存并重启读回了 Shell、Agent loop 和 Subagent 的设置。TUI 保存并重启读回了界面语言和全屏偏好，`/plugin list` 显示当前 profile 的目录状态。 | [模型与设置](#同版模型切换与设置写回) · [插件管理](../../src/dsh-adapter/plugin-manage.ts) · [设置](../../src/dsh-adapter/settingsEditor.ts)。账号、市场目录和插件安装到卸载的生命周期待验。 |
 | 消息反馈、外部应用和界面偏好 | GUI 发布包声明逐消息反馈和外部应用入口。社区文件操作支持系统打开，主题和快捷键另有实现。 | 待验能否对同一消息附原因提交反馈、能否按会话选定应用。测试反馈使用隔离服务。界面风格不作为会话接续通过条件。 |
 
 ## 多文件交付与改动
@@ -98,6 +98,18 @@
 | TUI 任务入口 | 默认 standard 会话的 `request/header` 缺四个 `schedule_*` 工具。`/schedules` 被送出为用户消息。此前 Desktop 的四项工具存在于同一会话的原请求头，恢复历史成功与调度管理缺口均已复现。[请求头摘录](evidence/magpie-primary-handoff.txt) |
 | 桌面仍持有会话时恢复 | `--resume` 正确拒绝且退出码为 1。错误先报告现有写入者，随后误加日志损坏建议。退出 Desktop 后同 ID 恢复通过。[同 ID 的结果](evidence/magpie-primary-handoff.txt) |
 | 两端回答问卷 | `ask_user_question` 让两端分别进入等待状态。Desktop 点击第二项后提交，TUI 按下方向键后提交，两端的工具结果和最终回复均记录 `BETA_462`。[TUI 问卷](evidence/tui-magpie-question.png) · [会话事件](evidence/magpie-primary-handoff.txt) |
+
+### 同版模型切换与设置写回
+
+2026-12-12 在 Fedora 44 上，以 Desktop `0.2.2-rc.5` 和同版 DSH 运行时上的社区 TUI 顺序打开同一隔离会话。Linux computer-use 观察 Desktop 与 Ptyxis，输入分别经 Electron 的本地调试接口与真实 PTY 提交。[设置与 V4 事件摘录](evidence/rc5-model-settings.txt)
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop 切换模型并编辑 provider | 夹具首轮成功。Magpie 测试配置的 `65536` 上下文被默认压缩预留耗尽，首次切换报 `MODEL_SWITCH_COMPACTION_FAILED`。按 Magpie 模型目录填入 `1000000`，将路由配置置于 Desktop profile 后，Models 页可保存显示名和 Base URL。下一请求走 `workbuddy/deepseek-v4.1-flash`，中继记录 HTTP 200。测试只发送了短请求。 |
+| TUI 恢复模型并回写对话 | TUI 显示 Magpie 为选中模型，下一轮得到 `RC5_TUI_MAGPIE_RESUME_612`，Desktop 重新打开可见。TUI `/model` 能选中夹具，但下一请求报夹具无有效上下文容量。给测试夹具的 `listModels()` 补窗口后仍复现。切回 Magpie 后两端模型栏显示 Magpie。 |
+| Desktop 外观、字号、缺省权限 | Dark、字号 15、`Read Only` 保存后重启读回。新会话发送首条消息后权限仍显示 `Read Only`，原会话保持 `Workspace Write`。 |
+| Desktop 插件页和设置 | 内置清单可展开 `time-context`。Plugins 页显示第三方安装入口，可进入 Shell、Agent loop、Subagent 和 Web search and fetch。前三者的数值覆盖已写回 profile 并在重启后读回。Shell 的 10 秒探针在 `7123 ms` 转后台，随后正常完成。输出上限 `8192 bytes` 只验证了写回和读回。 |
+| TUI 本地偏好和插件清单 | `/settings` 保存简体中文和关闭全屏，重启时取消测试用语言环境变量后读回两项。`/plugin list` 显示该 profile 暂无额外安装项，并列出可启用的实验插件。 |
 
 ### 同版审批、计划和会话接续
 
