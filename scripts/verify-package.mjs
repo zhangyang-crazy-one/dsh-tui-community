@@ -40,6 +40,7 @@ const collectExports = value => {
   for (const nested of Object.values(value)) collectExports(nested)
 }
 collectExports(manifest.exports)
+collectExports(manifest.imports)
 
 // The independent CLI is shipped as ready-to-run ESM, outside lib/types.
 const cliRoot = new URL('../cli/', import.meta.url)

@@ -5,6 +5,7 @@ import { sanitizeEditableText, sanitizePastedText } from '../utils/inputPaste.js
 import { unlink } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { t } from '../i18n.js'
+import { maskUserText } from './messages/userTextSecrets.js'
 import { Box, Text, useInput, useTerminalSize, useTheme, type ScrollBoxHandle } from '../ui.js'
 import { COMPOSER_IMAGE_TOKEN, imageTokenSpans, imageTokenAround, snapOffImageToken, expandImageTokenRange, type ImageTokenSpan } from './composerImageTokens.js'
 import { EffortChargeGlyph } from './EffortChargeGlyph.js'
@@ -4534,7 +4535,7 @@ export function PromptInput({
                   .filter(item => item.placement === 'steer' && item.docked !== true)
                   .map(item => (
                     <Text key={item.id} dimColor wrap="truncate">
-                      {'  '}↳ {item.text}
+                      {'  '}↳ {maskUserText(item.text)}
                     </Text>
                   ))}
               </Box>
@@ -4546,7 +4547,7 @@ export function PromptInput({
                   .filter(item => item.placement === 'followup' && item.docked !== true)
                   .map(item => (
                     <Text key={item.id} dimColor wrap="truncate">
-                      {'  '}↳ {item.text}
+                      {'  '}↳ {maskUserText(item.text)}
                     </Text>
                   ))}
               </Box>
@@ -4565,7 +4566,7 @@ export function PromptInput({
                       onClick={() => { editDocked(absoluteIndex) }}
                     >
                       <Text wrap="truncate" dimColor={dockSelected === null || dockSelected !== absoluteIndex} color={dockSelected === absoluteIndex ? promptAccent : undefined}>
-                        {'  '}{dockSelected === absoluteIndex ? '❯' : '↳'} {item.text}
+                        {'  '}{dockSelected === absoluteIndex ? '❯' : '↳'} {maskUserText(item.text)}
                       </Text>
                     </Box>
                   )

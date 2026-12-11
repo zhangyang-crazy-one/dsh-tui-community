@@ -89,6 +89,8 @@ dsh-tui   # 或短别名 dst
 
 完整命令、Mermaid / LaTeX / Kitty 图像渲染、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
 
+已发送的提示词和队列预览会遮挡 DSH Desktop 能识别格式的凭据。在全屏模式点击「显示凭据」或「隐藏凭据」。按 `Shift+↑` 进入消息选择并选中该提示词后，可以用 `←`、`→` 选择凭据，再按 `s` 显隐。遮挡只作用于显示文本，会话日志和模型输入保留原文。
+
 ## 插件生态
 
 在 TUI 内直接安装与管理扩展（社区目录 [dsh-tui-ecosystem](https://github.com/dsh-tui-ecosystem)，开发见 [插件速览](docs/plugins.md) 与 [准入与开发指南](tui-profile/docs/plugin-admission-and-development.md)）：
