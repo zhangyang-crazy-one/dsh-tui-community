@@ -1,0 +1,53 @@
+GUI 组合文件行号	组件	组合条件	交互验收范围
+89	@deepseek-ai/dsh-client-ui-open-in-app	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：Desktop 的会话级打开应用；交付文件经系统打开已验
+145	@deepseek-ai/dsh-client-ui-settings-account	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+255	@deepseek-ai/dsh-client-ui-theme	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+264	@deepseek-ai/dsh-client-ui-shortcuts	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+267	@deepseek-ai/dsh-client-ui-layout	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+270	@deepseek-ai/dsh-client-ui-renderer	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+273	@deepseek-ai/dsh-client-ui-session	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同 ID 双向恢复；重命名、归档待验
+280	@deepseek-ai/dsh-client-ui-sidebar	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：会话选择与任务入口；视图选项待验
+284	@deepseek-ai/dsh-client-ui-sidebar-right	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：侧栏切换浏览器和终端；双端状态待验
+293	@deepseek-ai/dsh-client-ui-sidebar-documentpreview	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PDF 第 1 页和 XLSX 单元格
+297	@deepseek-ai/dsh-client-ui-sidebar-browser	disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"	已验证：本地导航、后退与重启入口；TUI 接续待验
+301	@deepseek-ai/dsh-client-ui-sidebar-terminal	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PTY 命令、切换和退出；TUI 接续待验
+304	@deepseek-ai/dsh-client-ui-sidebar-files	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：文件树导航；多文件 diff 已验
+307	@deepseek-ai/dsh-client-ui-settings	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+310	@deepseek-ai/dsh-client-ui-settings-general	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+313	@deepseek-ai/dsh-client-ui-settings-models	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：通过设置页编辑路由并发送下一请求
+319	@deepseek-ai/dsh-client-ui-plugin-manager	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+324	@deepseek-ai/dsh-client-ui-settings-plugin-inventory	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+327	@deepseek-ai/dsh-client-ui-conversation	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：文本、历史、双向续聊、真实模型
+330	@deepseek-ai/dsh-client-ui-approval	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：拒绝及历史回看；未决审批仍受独立 Host 写锁限制
+333	@deepseek-ai/dsh-client-ui-chat	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：真实模型发送、回复和恢复；中断待验
+337	@deepseek-ai/dsh-client-ui-brand-official	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+340	@deepseek-ai/dsh-client-ui-attachment	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PNG 恢复保留模型图像块；其他附件待验
+344	@deepseek-ai/dsh-client-ui-tool	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：读取、编辑、交付卡及结果；其余工具待验
+347	@deepseek-ai/dsh-client-ui-cordis	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+353	@deepseek-ai/dsh-client-ui-deliverables	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同次交付的 PDF、XLSX 可从两端打开
+362	@deepseek-ai/dsh-client-ui-workspace	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：跨工作区恢复、重命名及归档
+367	@deepseek-ai/dsh-client-ui-workflow-run	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两阶段与失败成员；TUI 详情正文缺失
+372	@deepseek-ai/dsh-client-ui-input-trigger	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+375	@deepseek-ai/dsh-client-ui-commands	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：TUI /schedules 被当成消息；命令目录整体待验
+378	@deepseek-ai/dsh-client-ui-skill	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+381	@deepseek-ai/dsh-client-ui-subagent	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：父记录定位及独立恢复；成员详情正文缺失
+384	@deepseek-ai/dsh-client-ui-reference	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+389	@deepseek-ai/dsh-client-ui-secret-mask	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+394	@deepseek-ai/dsh-client-ui-jobs	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：跨端停止和查看输出；TUI 面板入口已验
+399	@deepseek-ai/dsh-client-ui-schedule	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 创建、投递、搜索、编辑、删除；TUI 管理缺口
+403	@deepseek-ai/dsh-client-ui-goal	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+409	@deepseek-ai/dsh-client-ui-message-feedback	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+413	@deepseek-ai/dsh-client-ui-model-selection	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两端显示同一隔离路由并得到真实回复；切换模型待验
+416	@deepseek-ai/dsh-client-ui-deepseek-model-label-1017	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+419	@deepseek-ai/dsh-client-ui-permission-presets	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+424	@deepseek-ai/dsh-client-ui-agent-preset	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+429	@deepseek-ai/dsh-client-ui-entry-customization	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+432	@deepseek-ai/dsh-client-ui-settings-session-log	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+438	@deepseek-ai/dsh-client-ui-settings-plugins	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+444	@deepseek-ai/dsh-client-ui-settings-shell	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+447	@deepseek-ai/dsh-client-ui-settings-agent-loop	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+450	@deepseek-ai/dsh-client-ui-settings-subagent	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+453	@deepseek-ai/dsh-client-ui-settings-web-search	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+457	@deepseek-ai/dsh-client-ui-plan	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+460	@deepseek-ai/dsh-client-ui-user-questions	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+463	@deepseek-ai/dsh-client-ui-trajectory	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：TUI /trace 前轮回看；GUI 轨迹操作待验
