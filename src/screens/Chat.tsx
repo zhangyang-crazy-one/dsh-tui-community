@@ -32,7 +32,7 @@ import { presetDeprecationMessage, takePresetDeprecationNotices } from '../prese
 import type { ChannelUi as Channel } from '../adapter/channel/ui-policy.js'
 import { sessionCwdMatches, type ChatRow, type ComposerImageRef, type EffortOption, type ExternalCommandOutcome, type PermissionPresetSnapshot, type PresetOption, type SkillInfo } from '../dsh-adapter/channel.js'
 import type { QuestionStore } from '../channel/questions.js'
-import { TuiDialogStore } from '../dsh-adapter/dialogs.js'
+import { DIALOG_DEFAULT_TIMEOUT_MS, TuiDialogStore } from '../dsh-adapter/dialogs.js'
 import { TuiStatusStore, type TuiStatusViewUi } from '../dsh-adapter/status.js'
 import { ActivityStore, useActivity } from '../dsh-adapter/activity-store.js'
 import type { TranscriptImage } from '../dsh-adapter/transcript-images.js'
@@ -515,12 +515,8 @@ function searchableText(row: ChatRow): string {
 let fallbackApprovalStore: PermissionStore | undefined
 
 /**
- * Shared inert extension stores for hosts that render Chat without the
- * dsh-tui-extensions row (headless verify scripts, bare embeds). Never
- * written, so plugin dialogs/status contributions never mount and
- * no shortcut ever matches.
+ * Inert extension status store shared by hosts without the extension row.
  */
-let fallbackDialogStore: TuiDialogStore | undefined
 let fallbackStatusStore: TuiStatusStore | undefined
 /** Standalone mounts (tests, bare embeds) without the composition root's store. */
 let fallbackActivityStore: ActivityStore | undefined
@@ -788,8 +784,9 @@ export function Chat({
   // select/confirm/input request parks here until the panel settles it.
   // Priority sits right below the approval panel (a gated tool outranks a
   // plugin's question) and above the questionnaire. Hosts without the
-  // extensions row share one inert store that never holds a dialog.
-  const dialogs = extensionDialogs ?? (fallbackDialogStore ??= new TuiDialogStore())
+  // extensions row use a screen-owned queue for built-in prompts.
+  const [localDialogs] = React.useState(() => new TuiDialogStore())
+  const dialogs = extensionDialogs ?? localDialogs
   const subscribeDialogs = React.useCallback(
     (listener: () => void) => dialogs.subscribe(listener),
     [dialogs],
@@ -3935,6 +3932,18 @@ export function Chat({
         // other backends open it over their still-attached session.
         setHelpOpen(false)
         backgroundToAgentView()
+        return true
+      }
+      case 'open-in': {
+        setHelpOpen(false)
+        if (rawInput.trim() !== '') {
+          channel.notify(t('open-in-usage'), { color: 'warning' })
+        } else {
+          void channel.openInApp(async (title, options, signal) => {
+            const selected = await dialogs.ask({ kind: 'select', title, options }, signal, DIALOG_DEFAULT_TIMEOUT_MS)
+            return typeof selected === 'string' ? selected : undefined
+          })
+        }
         return true
       }
       case 'workspace': {

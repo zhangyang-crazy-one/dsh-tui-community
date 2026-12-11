@@ -621,6 +621,11 @@ export interface ChannelUi {
   /** Provider-owned workspace subcommands. */
   workspaceCommands(): readonly Pick<TuiWorkspaceCommand, 'name' | 'aliases' | 'description'>[]
   runWorkspaceCommand(name: string, input: string): Promise<TuiWorkspaceCommandResult | undefined>
+  openInApp(select: (
+    title: string,
+    options: readonly { id: string; label: string }[],
+    signal: AbortSignal,
+  ) => Promise<string | undefined>): Promise<void>
   /** Switch the live model (`/model` picker): selects the next request's route
    *  on the same session; its ID, history, and agent are unchanged. */
   switchModel(provider: string, model: string): Promise<boolean>

@@ -390,10 +390,9 @@
       name: '@deepseek-ai/dsh-cordis-host-runner'
       disabled: !!js "(() => { for (const entry of ctx.loader.entries()) if (entry.options.id === 'cordis-host-runner' && entry.options.name === '@deepseek-ai/dsh-cordis-host-runner' && !entry.disabled) return true; return false })()"
 
-    # DeepSeek account sign-in uses the Host-owned /oauth/callback route. A
-    # TUI-only profile needs a loopback listener; a mixed Web+TUI profile
-    # reuses Web's official webserver instead of opening a second one. Hosts
-    # without an enabled account service row leave this listener disabled.
+    # The official OAuth callback and Open in App routes share this carrier.
+    # A TUI-only profile binds a dynamic loopback port, while a mixed profile
+    # uses the Web listener.
     - id: dsh-tui-webserver
       name: '@deepseek-ai/dsh-host-webserver'
       disabled: !!js >-
@@ -410,11 +409,57 @@
               hasAccount = true
             }
           }
-          return !hasAccount
+          if (hasAccount) return false
+          try {
+            require.resolve('@deepseek-ai/dsh-client-connection')
+            require.resolve('@deepseek-ai/dsh-host-open-in-app')
+            return false
+          } catch { return true }
         })()
       config:
         host: 127.0.0.1
         port: 0
+
+    # Open in App consumes the official catalog and its Connection fence.
+    # The Web/profile-owned rows take precedence when already composed.
+    - id: dsh-tui-open-in-connection
+      name: '@deepseek-ai/dsh-client-connection'
+      disabled: !!js >-
+        (() => {
+          const reqs = (globalThis[Symbol.for('dsh-tui.patch-require')] ??= new Map())
+          let require = reqs.get(ctx.baseUrl)
+          if (!require) reqs.set(ctx.baseUrl, require = process.getBuiltinModule('node:module').createRequire(ctx.baseUrl))
+          try {
+            require.resolve('@deepseek-ai/dsh-client-connection')
+            require.resolve('@deepseek-ai/dsh-host-open-in-app')
+            require.resolve('@deepseek-ai/dsh-host-webserver/package.json')
+          } catch { return true }
+          for (const entry of ctx.loader.entries()) {
+            if (entry.options.id !== 'dsh-tui-open-in-connection' && entry.options.name === '@deepseek-ai/dsh-client-connection' && !entry.disabled) return true
+          }
+          return false
+        })()
+    - id: dsh-tui-open-in-app
+      name: '@deepseek-ai/dsh-host-open-in-app'
+      disabled: !!js >-
+        (() => {
+          const reqs = (globalThis[Symbol.for('dsh-tui.patch-require')] ??= new Map())
+          let require = reqs.get(ctx.baseUrl)
+          if (!require) reqs.set(ctx.baseUrl, require = process.getBuiltinModule('node:module').createRequire(ctx.baseUrl))
+          try {
+            require.resolve('@deepseek-ai/dsh-client-connection')
+            require.resolve('@deepseek-ai/dsh-host-open-in-app')
+            require.resolve('@deepseek-ai/dsh-host-webserver/package.json')
+          } catch { return true }
+          for (const entry of ctx.loader.entries()) {
+            if (entry.options.id !== 'dsh-tui-open-in-app' && entry.options.name === '@deepseek-ai/dsh-host-open-in-app' && !entry.disabled) return true
+          }
+          return false
+        })()
+      config:
+        probeTimeoutMs: 10000
+        iconTimeoutMs: 10000
+        launchWatchMs: 1000
 
     # Built-in subscription OAuth sign-in: mounts available pi-ai routes
     # (ChatGPT/Codex, Claude, Grok; newer pi-ai adds OpenAI direct and Meta)

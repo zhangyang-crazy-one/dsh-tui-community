@@ -566,6 +566,7 @@ const GROUPS = {
 // 后再单独登记。
   ],
   'session-workspace': [
+    ['verify-open-in-app', ['node', '--import', 'tsx/esm', 'scripts/verify-open-in-app.ts']],
     ["verify-backend-startup", ['node', '--import', 'tsx/esm', 'scripts/verify-backend-startup.ts']],
 // D-1 装配点（backend-assembly.ts）：profile 声明的已装 bundle 的 `x-dsh-tui` Backend 声明变成
 // 注册表条目——真 Cordis 组合 + 假 profile/假 bundle：五态（compatible / degraded 记待决 /

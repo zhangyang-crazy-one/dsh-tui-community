@@ -22,6 +22,7 @@ export type ChannelActionDelegates = Pick<ChannelState,
   | 'renameWorkspace'
   | 'workspaceCommands'
   | 'runWorkspaceCommand'
+  | 'openInApp'
   | 'switchModel'
   | 'listEfforts'
   | 'setEffort'
@@ -109,6 +110,7 @@ export function createChannelActionMethods(
     renameWorkspace: title => getReadyActions().renameWorkspace(title),
     workspaceCommands: () => getReadyActions().workspaceCommands(),
     runWorkspaceCommand: (name, input) => getReadyActions().runWorkspaceCommand(name, input),
+    openInApp: select => getReadyActions().openInApp(select),
     switchModel: (provider, model) => getReadyActions().switchModel(provider, model),
     listEfforts: route => getReadyActions().listEfforts(route),
     setEffort: id => getReadyActions().setEffort(id),
@@ -229,6 +231,7 @@ export function createUnavailableActionDelegates(
     renameWorkspace: () => refuseAsync('workspace', false),
     workspaceCommands: () => [],
     runWorkspaceCommand: () => refuseAsync('workspace', undefined),
+    openInApp: () => refuseAsync('open-in', undefined),
     switchModel: () => refuseAsync('model', false),
     listEfforts: () => refuseAsync('effort', { efforts: [], defaultEffort: undefined }),
     setEffort: () => refuseAsync('effort', false),
