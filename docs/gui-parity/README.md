@@ -22,8 +22,8 @@
 | 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。混合 Host 的 TUI 仅显示等待状态，双端同时处理仍待验。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。Desktop 创建的目标达到轮数上限后，TUI 可恢复阻塞状态并修改目标，Desktop 可回读并清除。`Ctrl+A` 可从父会话进入失败子代理的详情。 | [后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标记录](evidence/rc5-workflow-goal-archive.txt) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png)。TUI 实时作业输出、反向停止、目标暂停与继续待验。 |
-| 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [同版归档验收](#同版目标与归档) · [Workspace 面板](../../src/components/sidePanel/WorkspacePanel.tsx)。跨工作区重命名和 TUI 归档行为待对齐。 |
-| 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [多文件交付与改动的验收记录](#多文件交付与改动)。TUI 的按轮汇总跳转入口与工作区文件树仍待验。 |
+| 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
+| 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
 | 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
@@ -36,8 +36,20 @@
 
 | 操作 | 实测结果 |
 | --- | --- |
-| Desktop 左侧栏与视图选项 | 在 View options 选择 `Workspace Tree` 和 `Manual`，展开菜单读到两项勾选。折叠左侧栏后，导航缩为图标，内容区扩展。重启同一隔离配置并重新跳过欢迎页后，侧栏展开，视图菜单仍勾选 `Workspace Tree` 和 `Manual`。此轮桌面工作区为空，手动重排和树内导航待验。 |
+| Desktop 左侧栏与视图选项 | 在 View options 选择 `Workspace Tree` 和 `Manual`，展开菜单读到两项勾选。折叠左侧栏后，导航缩为图标，内容区扩展。重启同一隔离配置并重新跳过欢迎页后，侧栏展开，视图菜单仍勾选 `Workspace Tree` 和 `Manual`。此轮桌面工作区为空。带会话的复测见下表。 |
 | TUI 会话导航 | 通过测试 PTY 提交 `/home`，Ptyxis 实际窗口显示当前目录、已登记工作区和该工作区的会话，另有 `New session` 入口。 |
+
+### 工作区互认、排序与文件预览
+
+同日复测创建 `alpha` 和 `beta` 两个隔离工作区，两端顺序使用同一 `DSH_HOME`。TUI 通过 Magpie 的 `workbuddy/deepseek-v4.1-flash` 分别写入 `PARITY_NAV_ALPHA_731` 和 `PARITY_NAV_BETA_462`。Linux computer-use 操作 Desktop 并观察真实 Ptyxis 窗口。Desktop 的改名输入经本机调试接口提交，TUI 输入经 PTY 提交。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| 工作区改名和会话切换 | TUI `/workspace rename Parity Alpha` 持久化新名称。Desktop 展开两个工作区，能打开各自的会话与回复。Desktop 把 `beta` 改名为 `Parity Beta`，退出后，TUI `/home` 显示新名称，选择 Beta 下的会话可恢复原回复。 |
+| 工作区树和手动排序 | Desktop 选择 `Workspace Tree` 与 `Manual` 后，用鼠标把 `Parity Alpha` 拖到 `beta` 之前。重启同一隔离配置，两者仍依此次序显示。 |
+| 预览和跨端回读 | Desktop 在 Alpha 会话通过 `Workspace files` 展开 `src/deep/check.txt`，预览显示 `PARITY_FILE_TREE_ALPHA_731`。切到 Beta 会话，文件面板根目录切换到 Beta，打开同名文件得到 `PARITY_FILE_TREE_BETA_462`。TUI 从 `/home` 恢复同一 Beta 会话，用 `@check` 选中 `check.txt` 后送出。V4 的第 28 至 29 号事件记录 `read` 调用和同一文件内容，第 32 号事件是 Magpie 回复。再次启动 Desktop，文件预览、聊天和 Trajectory 都显示同一标记。 |
+
+初次并行启动两个 TUI 时，结束后登记表只剩 Alpha。Beta 的首个会话日志仍在，Desktop 将其列为 `Ungrouped`，TUI 在登记 Beta 后按工作目录列出了它。串行重启 Beta 后登记表包含两条。本次只记录这一轮的现象。
 
 ## 多文件交付与改动
 
