@@ -1,5 +1,5 @@
 GUI 组合文件行号	组件	组合条件	交互验收范围
-89	@deepseek-ai/dsh-client-ui-open-in-app	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证：Desktop 的会话级打开应用；交付文件经系统打开已验
+89	@deepseek-ai/dsh-client-ui-open-in-app	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 从会话菜单在 Nautilus 打开工作目录；TUI 会话级入口缺失，Issue #9
 145	@deepseek-ai/dsh-client-ui-settings-account	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 255	@deepseek-ai/dsh-client-ui-theme	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切换浅色，TUI 打开主题预览；终端选项落盘待验
 264	@deepseek-ai/dsh-client-ui-shortcuts	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 搜索 New Session 显示 Ctrl+N；改键待验
@@ -35,8 +35,8 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 389	@deepseek-ai/dsh-client-ui-secret-mask	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 394	@deepseek-ai/dsh-client-ui-jobs	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：TUI 启动作业，Web 读取实时输出并停止，TUI 收到 killed；TUI 实时输出及反向停止待验
 399	@deepseek-ai/dsh-client-ui-schedule	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop CRUD 与投递，同一混合 Host 中 `/schedules` 的目录、修改、冲突、历史、打开会话和删除；两个独立 Host 可覆盖任务
-403	@deepseek-ai/dsh-client-ui-goal	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 创建并显示轮数上限，TUI 恢复阻塞目标并编辑，Desktop 回读并清除；暂停与继续待验
-409	@deepseek-ai/dsh-client-ui-message-feedback	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+403	@deepseek-ai/dsh-client-ui-goal	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 创建、暂停、继续和清除，TUI 恢复、编辑、继续和暂停，Magpie 实际回合及 V4 事件可核对
+409	@deepseek-ai/dsh-client-ui-message-feedback	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 对单条助手消息附分类和说明、撤销评级，V4 持久化和回环上报可核对；TUI 入口缺失，Issue #8
 413	@deepseek-ai/dsh-client-ui-model-selection	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两端显示同一隔离路由并得到真实回复；切换模型待验
 416	@deepseek-ai/dsh-client-ui-deepseek-model-label-1017	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 419	@deepseek-ai/dsh-client-ui-permission-presets	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切到只读并拦截写入，TUI 同 ID 恢复后权限菜单保留只读

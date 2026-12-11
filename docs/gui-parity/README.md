@@ -21,14 +21,14 @@
 | 图片、工具结果、轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。图片像素展示质量、非图片附件及长文件另验。 |
 | 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。混合 Host 的 TUI 仅显示等待状态，双端同时处理仍待验。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
-| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。Desktop 创建的目标达到轮数上限后，TUI 可恢复阻塞状态并修改目标，Desktop 可回读并清除。`Ctrl+A` 可从父会话进入失败子代理的详情。 | [后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标记录](evidence/rc5-workflow-goal-archive.txt) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png)。TUI 实时作业输出、反向停止、目标暂停与继续待验。 |
+| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
 | 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
 | 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
 | 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
-| 消息反馈、外部应用和界面偏好 | GUI 发布包声明逐消息反馈和外部应用入口。社区文件操作支持系统打开，主题和快捷键另有实现。 | 待验能否对同一消息附原因提交反馈、能否按会话选定应用。测试反馈使用隔离服务。界面风格不作为会话接续通过条件。 |
+| 逐消息反馈与会话外部应用 | Desktop 可对助手消息附分类和说明、撤销评级，已核对 V4 事件及回环上报。Desktop 会话的 `Open in` 可选 Files，已打开同一工作目录。 | 社区 TUI 缺逐消息反馈和会话级应用选择入口。[实测记录](evidence/rc5-goal-feedback-open-in.txt) · [反馈 #8](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/8) · [外部应用 #9](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/9) |
 
 ## 同版侧栏与工作区导航
 
@@ -199,6 +199,7 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 操作 | 实测结果 |
 | --- | --- |
 | Desktop 创建目标，TUI 恢复并编辑 | 本地确定性模型不主动完成目标，Desktop 到 256 轮后显示 `Blocked Goal`。TUI 按同 ID 恢复后显示 `blocked · 256/256` 和 `round-limit`，`/goal edit` 保存新目标文案。Desktop 重启读到新文案，点击 `Clear goal` 后面板消失，V4 保存 `goal/change` 的 `clear`。 |
+| Desktop 暂停目标，TUI 继续并再次暂停 | TUI 从 `/resume` 选中同一会话，读到 `paused`。`/goal resume` 启动 Magpie 的 `workbuddy/deepseek-v4.1-flash` 回合，`/goal pause` 中止当前回合。Desktop 重启读回 `Paused Goal`，在目标栏再次继续并暂停。[界面与 V4 事件记录](evidence/rc5-goal-feedback-open-in.txt) |
 | Desktop 重命名、归档和取消归档 | 在侧栏把夹具会话重命名为 `RC5 parity archive 951` 并归档。`Archived only` 找到同一条目，点击后提示先取消归档。取消归档后会话回到普通列表，同 ID 历史可见。 |
 | 独立 TUI 恢复归档会话 | Desktop 已退出，隔离工作区的归档列表仍包含该 ID。独立 TUI 按完整 ID 启动后能提交 `RC5_ARCHIVED_SEND_PROBE`，并在同一 V4 记录保存模型请求和回复。Desktop 取消归档后能看到这一回合。 |
 

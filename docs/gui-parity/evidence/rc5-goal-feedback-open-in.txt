@@ -1,0 +1,26 @@
+2026-12-12，Fedora 44，DSH Desktop 0.2.2-rc.5 AppImage
+Linux computer-use 操作 Desktop、Ptyxis 和 Nautilus。使用隔离的 DSH 配置和 V4 存储，
+轮流启动 Desktop 和社区 TUI。模型为 Magpie 的 workbuddy/deepseek-v4.1-flash。
+会话 session-25683564-9437-43ac-9208-3f80a2368efc。
+
+目标暂停与继续
+  Desktop 创建目标并暂停。TUI 使用 /resume 选择同一会话，目标状态为 paused。
+  TUI 用 /goal resume 启动真实模型回合，用 /goal pause 停止当前回合。
+  Desktop 重启显示 Paused Goal，可用目标栏重新启动目标并暂停。
+  V4 goal/change 顺序为 #22 create、#39 pause、#45 resume、#238 pause、
+  #244 resume、#264 pause。#42、#242、#267 的 turn/end 均为 aborted，来源 user。
+  本次 TUI 首次通过启动参数 --resume 进入空白会话，改用 /resume 菜单后恢复成功。
+  启动参数的行为待用重新编译的产物复核。
+
+逐消息反馈
+  Desktop 选择 Bad response → Product features and interaction，填写夹具说明
+  PARITY_FEEDBACK_NOTE_846 local fixture only，然后提交。V4 #269 feedback/message-put
+  保存 negative、product-interaction 和消息 ID e72efce4-2852-409e-91ec-e1b8e0fe6381。
+  隔离的回环 OTLP /logs-test 收到 233241 字节，包含该说明标记。
+  点击 Remove rating 后，评级从界面消失，V4 #270 feedback/message-delete 指向同一消息。
+  社区 TUI 已有消息导航和展开操作，逐消息反馈入口见 Issue #8。
+
+会话外部应用
+  Desktop 的会话更多操作 → Open in 列出 Files、Cursor、VS Code 和 Ghostty。
+  点击 Files，Nautilus 打开该会话的工作目录，显示夹具 evidence.txt。
+  社区 TUI 已有文件级系统默认打开、定位和复制路径，会话级应用选择入口见 Issue #9。
