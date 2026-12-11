@@ -1,0 +1,22 @@
+2026-12-12，Fedora 44。DSH Desktop 0.2.2-rc.5 AppImage 与社区 TUI 的消息反馈分支。
+两端轮流打开 DSH_HOME 隔离存储，使用 Linux computer-use 操作 Desktop 和 Ptyxis。
+输入通过本机 CDP 或测试 PTY。TUI 的独立 profile 从同版 DSH Host 加载官方消息反馈服务。
+
+会话 b3f8939f-9285-45e8-871f-7ec651649c33
+  Magpie workbuddy/deepseek-v4.1-flash 返回 FEEDBACK_TARGET_FIRST_673。
+  V4 #16 assistant/message 的 ID 为 5ee8fb9e-db0b-48fc-9b7b-240079a73a5f。
+  TUI 按 Shift+↑、f，点击 Bad response → Product features and interaction，提交说明
+  TUI_FEEDBACK_NOTE_673 local fixture。V4 #20 feedback/message-put 保存 negative、
+  product-interaction 和该说明。同轮回环 OTLP /logs-test 收到 57176 字节，包含该说明。
+  Desktop 打开该会话，首条评级控件获得焦点后显示 Remove rating，状态为 pressed。
+  对该条回复选择 Good response，同分类附 DESKTOP_POSITIVE_673 local fixture 并提交。
+  Desktop 显示 Thanks for your feedback。V4 #30 feedback/message-put 保存 positive、
+  product-interaction 和新说明，消息 ID 与 #20 相同。
+  新编译的 TUI 从 /resume 选中原会话。按 Shift+↑、↑、↑、↑、f 选中第一条回复，
+  高亮停在首条回复，反馈面板显示 Current rating: Good response、分类和 Desktop 说明。
+  在 Ptyxis 点击 Remove rating。TUI 菜单撤下当前评级，V4 #32 feedback/message-delete
+  指向 #16 的消息 ID。Desktop 再打开同一会话，聚焦首条反馈控件触发回读，
+  两个评级按钮都为 aria-pressed=false。
+
+同一会话的第二条回复源自早期实现中进入消息选择时误召回的提示草稿。
+最新产物的选中快捷键由消息选择模式消费，复测时 TUI 提示框保持为空。
