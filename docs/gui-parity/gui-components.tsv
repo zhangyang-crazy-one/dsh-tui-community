@@ -3,10 +3,10 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 145	@deepseek-ai/dsh-client-ui-settings-account	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 255	@deepseek-ai/dsh-client-ui-theme	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切换浅色，TUI 打开主题预览；终端选项落盘待验
 264	@deepseek-ai/dsh-client-ui-shortcuts	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 搜索 New Session 显示 Ctrl+N；改键待验
-267	@deepseek-ai/dsh-client-ui-layout	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
+267	@deepseek-ai/dsh-client-ui-layout	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 左侧栏可折叠，工作区区域随之扩展
 270	@deepseek-ai/dsh-client-ui-renderer	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 273	@deepseek-ai/dsh-client-ui-session	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同 ID 双向恢复，Desktop 重命名、归档及取消归档；TUI 可给仍归档的会话追加回合
-280	@deepseek-ai/dsh-client-ui-sidebar	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：会话选择与任务入口；视图选项待验
+280	@deepseek-ai/dsh-client-ui-sidebar	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：会话选择与任务入口，Desktop 工作区树与手动排序重启读回；TUI `/home` 工作区与会话列表
 284	@deepseek-ai/dsh-client-ui-sidebar-right	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：侧栏切换浏览器和终端；双端状态待验
 293	@deepseek-ai/dsh-client-ui-sidebar-documentpreview	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PDF 第 1 页和 XLSX 单元格
 297	@deepseek-ai/dsh-client-ui-sidebar-browser	disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"	已验证：本地导航、后退与重启入口；TUI 接续待验
