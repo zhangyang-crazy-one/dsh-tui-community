@@ -146,6 +146,8 @@ export interface ChatRow {
   /** Source session event seq — present on every log-derived row (rewind
    *  fork anchor on user rows; window-floor bookkeeping for the rest). */
   seq?: number
+  /** Event seq of the finalized assistant message, separate from the row's stream anchor. */
+  messageSeq?: number
   /** The backend's own durable anchor of a row when it is not the row's
    *  `seq`: a `user` row's rewind anchor (a Claude message uuid), an
    *  `assistant`/`reasoning` row's message (a Claude API message id, which

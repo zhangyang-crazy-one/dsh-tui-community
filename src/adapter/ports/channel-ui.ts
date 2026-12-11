@@ -460,6 +460,7 @@ export interface ChannelUi {
   readonly subagents: readonly SubagentState[]
   /** Native control operations; unavailable providers safely return false. */
   readonly subagentControl: SubagentControl
+  messageFeedbackTarget(row: ChatRow): import('./message-feedback.js').MessageFeedbackTarget | undefined
   /**
    * Background jobs of the current session (`run_in_background` tool work),
    * live-tracked from the harness job registry. Empty when the composition

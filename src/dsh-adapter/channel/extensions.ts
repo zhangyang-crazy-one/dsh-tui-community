@@ -59,6 +59,7 @@ import { createJobProjection } from './job-projection.js'
 import { createDetachedHandleFactory } from './lifetime-resources.js'
 import { createLocalActions } from './local-actions.js'
 import { mentionAttachments } from './mentions.js'
+import { captureMessageFeedback } from './message-feedback.js'
 import { createModelSelection } from './model-selection.js'
 import { createToolScope } from '../tool-scope.js'
 import { createModelActions } from './model-actions.js'
@@ -291,6 +292,9 @@ export function attachDshExtensions(
     },
   })
   state.subagentControl = subagentProjection.control
+  if (adapterRuntime.mode !== 'passive-shadow' && adapterRuntime.mode !== 'replay-shadow') {
+    state.messageFeedbackTarget = row => captureMessageFeedback(ctx, binding, row)
+  }
   state.jobControl = jobProjection.control
   /**
    * The `tui/rewind-prompt` decision event (pi's `session_before_fork`):

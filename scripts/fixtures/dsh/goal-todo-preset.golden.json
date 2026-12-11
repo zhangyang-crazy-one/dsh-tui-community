@@ -32,6 +32,7 @@
       "streaming": false,
       "fresh": false,
       "seq": 9,
+      "messageSeq": 9,
       "time": 1767580200180
     },
     {
@@ -57,6 +58,7 @@
       "streaming": false,
       "fresh": false,
       "seq": 16,
+      "messageSeq": 16,
       "time": 1767580200320
     },
     {
@@ -198,6 +200,7 @@
       "streaming": false,
       "fresh": true,
       "seq": 9,
+      "messageSeq": 9,
       "time": 1767580200180
     },
     {
@@ -223,6 +226,7 @@
       "streaming": false,
       "fresh": true,
       "seq": 16,
+      "messageSeq": 16,
       "time": 1767580200320
     },
     {
