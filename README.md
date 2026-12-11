@@ -88,6 +88,8 @@ Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update
 
 Full commands, Mermaid / LaTeX / Kitty images, notifications, and mouse controls: [Interaction and commands](docs/interaction.en.md) · [User guide](docs/user-guide.en.md).
 
+Sent prompts and queue previews mask credential formats recognized by DSH Desktop. In fullscreen, click **Show secret** or **Hide secret**. With the prompt selected via `Shift+↑`, use `←` and `→` to choose a value and `s` to toggle it. Masking applies to the displayed text. The session log and model input keep the original.
+
 ## Plugin Ecosystem
 
 Install and manage extensions directly inside the TUI (community directory at [dsh-tui-ecosystem](https://github.com/dsh-tui-ecosystem); guides at [Plugin overview](docs/plugins.en.md) and [Admission & development](tui-profile/docs/plugin-admission-and-development.md)):

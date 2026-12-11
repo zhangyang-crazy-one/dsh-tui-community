@@ -82,12 +82,32 @@ const result = await build({
   target: 'node22',
   jsx: 'automatic',
   packages: 'external',
-  external: ['#tui-profile/*'],
+  external: ['#tui-profile/*', '#credential-matcher'],
   chunkNames: 'chunks/[name]-[hash]',
   metafile: true,
   logLevel: 'warning',
   plugins: [forceProductionReactPlugin],
 })
+
+// The published source subpath contains the pure matcher used by Desktop.
+// Build just that file and its local helpers. The browser plugin uses a
+// browser-only module loader, and must never enter the Node runtime bundle.
+const secretMaskManifest = new URL(import.meta.resolve('@deepseek-ai/dsh-client-ui-secret-mask/package.json'))
+const credentialMatcher = await build({
+  absWorkingDir: repoRoot,
+  entryPoints: [fileURLToPath(new URL(import.meta.resolve('@deepseek-ai/dsh-client-ui-secret-mask/src/client/secret-rule.ts')))],
+  outfile: 'lib/bundle/credential-matcher.js',
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node22',
+  banner: { js: `/*!\n${readFileSync(new URL('LICENSE', secretMaskManifest), 'utf8').trimEnd()}\n*/` },
+  metafile: true,
+  logLevel: 'warning',
+})
+if (Object.values(credentialMatcher.metafile.outputs).some(output => output.imports.length !== 0)) {
+  throw new Error('bundle-runtime: the credential matcher must have no runtime imports')
+}
 
 // Emit standalone `lib/bundle/force-production-react.js` directly from source.
 await build({

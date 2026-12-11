@@ -141,6 +141,7 @@ import { clearOnboardingDraft } from '../onboardingDraft.js'
 import { markOnboardingDone } from '../onboardingPrefs.js'
 import { Launchpad, launchpadVisible, type LaunchpadAction } from './Launchpad.js'
 import { resolveLaunchpadActions } from '../components/launchpadActions.js'
+import { maskUserText } from '../components/messages/userTextSecrets.js'
 import { appendHistory } from '../history.js'
 import { isBootSafeCommand, isHiddenCommandName, isLocalCommandName, isUnavailableLocalCommand, parseCommandName } from '../commands.js'
 import { extendTrajectory, projectWave, type TrajBuild } from '../dsh-adapter/trajectory/index.js'
@@ -5194,9 +5195,8 @@ export function Chat({
 
   const enterSelection = () => {
     setSelectionActive(true)
-    const last = selectableRows[selectableRows.length - 1]
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: empty selectable list
-    setSelectedId(last ? last.id : null)
+    const last = channel.rows.findLast(row => SELECTABLE_KINDS.has(row.kind))
+    setSelectedId(last?.id ?? null)
   }
   const moveSelection = (delta: 1 | -1) => {
     if (selectedId === null) return
@@ -6215,6 +6215,7 @@ export function Chat({
     }
     if (key.shift && key.upArrow && !selectionActive && !helpOpen) {
       enterSelection()
+      event.stopImmediatePropagation()
     } else if (selectionActive) {
       if (key.upArrow) {
         moveSelection(-1)
@@ -7621,7 +7622,7 @@ export function Chat({
           failureHint={t('traj-hint-failure', { key: primaryComboString('trajectory') })}
           expanded={expanded}
           expandedRows={expandedRows}
-          selectedId={selectionActive ? selectedId : null}
+          selectedId={selectionActive && overlay.kind === 'none' ? selectedId : null}
           onToggleRow={toggleRowExpanded}
           streamViewToggledRows={streamViewToggledRows}
           onToggleStreamView={toggleStreamView}
@@ -8025,10 +8026,11 @@ function PinnedTurnHeader({
   onClick: () => void
 }): React.ReactNode {
   const { columns } = useTerminalSize()
-  if (text === null) return <Box flexShrink={0} width="100%" height={1} />
+  const displayText = React.useMemo(() => text === null ? null : maskUserText(text), [text])
+  if (displayText === null) return <Box flexShrink={0} width="100%" height={1} />
   // A one-row Box does not clip its children. Flatten hard line breaks before
   // truncating, otherwise later prompt lines paint down the transcript gutter.
-  const label = cleanRenderText(`${POINTER} ${text}`, Math.max(1, columns - 1))
+  const label = cleanRenderText(`${POINTER} ${displayText}`, Math.max(1, columns - 1))
   return (
     <Box
       flexShrink={0}

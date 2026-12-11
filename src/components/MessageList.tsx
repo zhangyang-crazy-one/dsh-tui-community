@@ -30,6 +30,7 @@ import { foldLongLines } from '../utils/fold-long-lines.js'
 import { stringWidth } from '../ink/stringWidth.js'
 import { truncateToWidth } from '../ink/truncateToWidth.js'
 import { clipPreview, type TimelineSnapshot, type TimelineTurn } from '../ink/timeline-rail.js'
+import { maskUserText } from './messages/userTextSecrets.js'
 import type { ToolBackground } from '../tuiDisplayPrefs.js'
 import { transcriptRowIdentity } from '../adapter/channel/read-view.js'
 import { findRevealKey, getRevealVersion, revealLengthOf, revealTextOf, scopeRevealKey } from './smoothReveal.js'
@@ -1461,7 +1462,7 @@ export function MessageList({
             lang,
             preview: row.text === '' && imageCount > 0
               ? t('transcript-image-message', { count: imageCount })
-              : clipPreview(row.text),
+              : clipPreview(maskUserText(row.text)),
           }
           previewCache.set(row.id, cached)
         }
@@ -2038,7 +2039,7 @@ function TranscriptRow({
   // `lang` is a dependency because the fold marker is localized: a row that
   // re-renders unchanged after /lang must not keep the previous language.
   const lang = getLang()
-  const foldable = kind !== 'reasoning' && kind !== 'tool'
+  const foldable = kind !== 'reasoning' && kind !== 'tool' && (kind !== 'user' || sender !== undefined)
   const folded = React.useMemo(
     () => (foldable ? foldLongLines(text) : { text, hiddenChars: 0, foldedLines: 0 }),
     [foldable, text, lang],
@@ -2074,9 +2075,11 @@ function TranscriptRow({
           )}
           {text !== '' && sender === undefined && (
             <UserPromptMessage
-              text={displayText}
+              text={text}
               marginTopOnTurn={marginTopOnTurn}
               isSelected={isSelected}
+              expanded={expanded || isExpanded}
+              onClick={foldOnClick}
             />
           )}
           {images !== undefined && (
