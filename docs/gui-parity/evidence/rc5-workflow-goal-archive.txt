@@ -1,0 +1,61 @@
+2026-12-11 至 2026-12-12，Asia/Shanghai，Fedora 44，GNOME Wayland。
+Desktop AppImage 和 CLI 为 0.2.2-rc.5，社区 TUI 0.20.2。全部使用隔离 DSH_HOME。
+Linux computer-use 观察 Desktop 和实际 Ptyxis 窗口，输入用本机 CDP 与测试 PTY。
+使用本地确定性模型，Reader 返回 RC5_READER_ACK，Checker 在回复前抛出 RC5 checker fixture failed。
+
+AppImage Workflow 执行器
+  父会话 session-c758d41e-a7a6-437c-bc48-c6267237a09f
+  AppImage 挂载在 /tmp，权限为 Workspace Write。
+  #19 tool-workflow/run-start，#20 run-end 的 stopReason 为 error，中间没有 agent-start。
+  #21 tool/result: sandbox-unavailable; bwrap: execvp /tmp/…/.mount_…/usr/lib/deepseek-harness/deepseek-harness: No such file or directory
+  0.2.2-rc.5 的 dsh-ptc-runtime-node/lib/index.js:22 选 process.execPath。
+  同版 dsh-sandbox-local/lib/index.js:35 在 workspace-write 下加 --tmpfs /tmp。
+  对同版 AppImage 的 /tmp 挂载路径运行 test -x，宿主和只读 bwrap 均返回 0，
+  加入 --tmpfs /tmp 与工作区绑定后返回 1。
+  同一 Desktop 切换 Read Only 后，#39 开始并完成两阶段运行。
+  用 tmpfs 上的 $XDG_RUNTIME_DIR 下的隔离目录作为 TMPDIR 另行启动 AppImage，
+  回到同一父会话切至 Workspace Write，#55 permission/preset 确认该档位。
+  #67 run-start，#70 Reader completed，#73 Checker failed，#74 run-end completed，
+  #75 tool/result 成功，正文 workflow "RC5 parity review" completed (2 agents)。
+  本机菜单启动项以 TMPDIR=/run/user/1000 执行同一 AppImage。
+  desktop-file-validate 通过。按启动项 Exec 启动后，进程的可执行文件在
+  /run/user/1000/.mount_…，GNOME 窗口的 app_id 为 deepseek-harness-local.desktop。
+
+0.2.2-rc.5 子会话详情
+  对照权限为 Read Only 的成功运行 544b78d0-5797-443e-aadd-c5dbb3371bc8。
+  父 #41 agent-start Reader 4f4c92ea-dc89-4c0f-b5e0-57387647f64a，#42 completed。
+  父 #44 agent-start Checker f62bb83c-0ade-4991-8008-4e319cb774df，#45 failed。
+  Desktop 展开 Read 和 Check，显示 Reader Completed、Checker Failed。
+  通过页首 2 subagents 打开第二项，正文显示 RC5_MEMBER_FAIL 和 RC5 checker fixture failed。
+  TUI Ctrl+A 看见 1 completed / 1 failed。
+  Reader 的 Transcript 显示 history · read-only 和 RC5_READER_ACK。
+  Checker 的 Transcript 显示 failed、id f62bb83c 和 The subagent transcript is empty。
+  v 主视图与 o 加载后的结果也是空转录。退出父会话，按完整 Checker ID 启动 TUI，
+  正文显示 RC5_MEMBER_FAIL 和 turn error · RC5 checker fixture failed。
+  Checker V4 #8 user/message 是该输入，#17 turn/end 记录错误原文。
+  Reader V4 #8 user/message 保存输入，#15 assistant/message 为 RC5_READER_ACK。
+  用同一份 V4 事件经内存 range handle 复查 TUI 的 readChildTranscriptPage：
+    Reader 读取 18 条事件，翻译产生 user.message、assistant.message、turn.end，
+    返回一条 assistant.message。
+    Checker 读取 19 条事件，翻译产生 user.message、assistant.attempt.end、turn.end，
+    返回空数组。两次 read-only handle 均关闭。
+  node --import tsx/esm scripts/verify-dsh-child-transcript.ts 通过 65 项。
+
+目标
+  会话 session-c67cb978-6988-408b-a6ad-6b2493c0b0e0
+  Desktop 提交 /goal，#4 goal/change create 进入 active。
+  本地夹具持续返回文本，#2315 goal/change block，round-limit，256/256。
+  TUI 按同一 ID 恢复，目标条和 /goal 显示 blocked、256/256、Activation: disarmed。
+  TUI 执行 /goal edit RC5_GOAL_951_EDITED_FROM_TUI，#2320 写入新目标，状态仍为 blocked。
+  Desktop 重启读回同一目标，点击 Clear goal 后目标条消失，#2323 goal/change clear。
+
+归档
+  会话 session-09c02002-850d-4bd7-84eb-26c4cc2442e8
+  Desktop 提交 RC5_ARCHIVE_PROBE，在侧栏改名为 RC5 parity archive 951，#20 session/title。
+  Desktop 归档后该 ID 仍在工作区会话槽，并出现在 workspace.json 的 archivedSessionIds。
+  Desktop 退出，独立 TUI 按同一 ID 恢复。发送 RC5_ARCHIVED_SEND_PROBE，
+  V4 记录 #27 user/message、#30 request/header、#32 assistant/message、#34 turn/end completed。
+  发送后归档列表仍含该 ID。关闭 TUI 后，Desktop 在 Archived only 选择同一会话时提示
+  Archived sessions cannot be opened. Unarchive it to view.
+  点 Unarchive session 后 archivedSessionIds 为空。普通列表中打开该会话，
+  同时看到 RC5_ARCHIVE_PROBE 和 TUI 加入的 RC5_ARCHIVED_SEND_PROBE。

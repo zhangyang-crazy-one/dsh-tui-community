@@ -21,11 +21,11 @@
 | 图片、工具结果、轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。图片像素展示质量、非图片附件及长文件另验。 |
 | 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。混合 Host 的 TUI 仅显示等待状态，双端同时处理仍待验。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
-| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。130 列可打开面板选择器，窄屏收到宽度提示。`Ctrl+A` 可从父会话进入失败子代理的详情。 | [后台作业记录](evidence/rc5-interaction-handoff.txt) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png)。TUI 直接读取实时输出、反向停止和恢复目标待验。 |
-| 工作区、会话导航 | 代码覆盖工作区列表、会话数和全屏导航。社区 Workspace 面板以工作区及其会话为对象。 | [Workspace 面板](../../src/components/sidePanel/WorkspacePanel.tsx)。跨工作区重命名、归档和恢复后的选中状态待验。 |
+| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。Desktop 创建的目标达到轮数上限后，TUI 可恢复阻塞状态并修改目标，Desktop 可回读并清除。`Ctrl+A` 可从父会话进入失败子代理的详情。 | [后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标记录](evidence/rc5-workflow-goal-archive.txt) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png)。TUI 实时作业输出、反向停止、目标暂停与继续待验。 |
+| 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [同版归档验收](#同版目标与归档) · [Workspace 面板](../../src/components/sidePanel/WorkspacePanel.tsx)。跨工作区重命名和 TUI 归档行为待对齐。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [多文件交付与改动的验收记录](#多文件交付与改动)。TUI 的按轮汇总跳转入口与工作区文件树仍待验。 |
 | 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
-| Workflow 分阶段追踪 | GUI 能展开两个阶段并从页首进入失败子会话。社区 TUI 能恢复父会话、查看运行结果、定位同一成员。该成员的详情转录为空，按子会话完整 ID 单独恢复可读到错误原文。 | [Workflow 成员回看的验收记录](#workflow-成员回看)。 |
+| Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切到只读后，受限命令被拦截，TUI 恢复时的权限菜单保留只读。Desktop 能退回和批准计划。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [审批、计划和会话接续](#同版审批计划和会话接续)。GUI 切换模型后的下一请求、TUI 独立审核计划、跨进程未决问卷仍待验。 |
 | 插件、设置和快捷键 | 社区有插件安装管理、设置编辑和快捷键。迁移的 Obsidian 工具曾在模型请求中出现。 | [插件管理](../../src/dsh-adapter/plugin-manage.ts) · [设置](../../src/dsh-adapter/settingsEditor.ts)。应分别测试宿主设置与 TUI 本地偏好；账号登录、市场目录和所有字段的写回未验证。 |
 | 消息反馈、外部应用和界面偏好 | GUI 发布包声明逐消息反馈和外部应用入口。社区文件操作支持系统打开，主题和快捷键另有实现。 | 待验能否对同一消息附原因提交反馈、能否按会话选定应用。测试反馈使用隔离服务。界面风格不作为会话接续通过条件。 |
@@ -48,6 +48,12 @@
 | GUI 父会话 | 展开运行和两个阶段，可见各成员状态。点击卡内 Checker 后仍停留在父会话。从页首「2 个子智能体」选择第二项，进入 `Parity review child 2`，能看到 `MEMBER_FAIL` 和错误 `Parity checker fixture failed`。[阶段与成员](evidence/gui-workflow.png) · [失败子会话](evidence/gui-workflow-child.png) |
 | TUI 父会话 | Workflow 卡显示运行完成、共 2 个成员。`/agents` 列出两个 ID，状态均为 `unknown`；`Ctrl+A` 面板显示 1 成功、1 失败。选择第二个成员可看到正确的 ID 前缀 `9fb6e1cb` 和 `failed`。[终端实录](evidence/workflow-and-files.txt) |
 | TUI 成员详情与独立恢复 | 详情的 `Transcript` 页和 `v` 打开的主视图都显示 `The subagent transcript is empty`，按 `o` 加载更早记录后仍为空。退出父会话后，以完整 ID `9fb6e1cb-51f1-42d8-9a54-98258d7999d4` 启动 TUI，能看到同一输入和错误。子记录第 8、16 号事件分别保存了这两项内容。[终端与持久化记录对照](evidence/workflow-and-files.txt) |
+
+### 同版 Workflow 复测
+
+2026-12-11 至 2026-12-12，在 Fedora 44 上用 Desktop `0.2.2-rc.5` 运行两阶段夹具，Checker 在产生回复前故意报错。Desktop 的 Workflow 卡显示 Reader 成功、Checker 失败。从页首进入 Checker 后，可见 `RC5_MEMBER_FAIL` 和 `RC5 checker fixture failed`。退出 Desktop 后，社区 TUI 按父会话 ID 恢复。`Ctrl+A` 的 Reader 转录显示 `RC5_READER_ACK`。Checker 的 `Transcript` 和 `v` 主视图均为空，独立恢复同一 Checker 后，输入和错误都可见。[PTY 实录与 V4 事件](evidence/rc5-workflow-goal-archive.txt)
+
+对同一组持久化记录运行实际 `readChildTranscriptPage` 和翻译器，用内存 range handle 记录读取结果。Checker 的 19 条事件全部读到，`user/message` 和失败的 `turn/end` 分别转换为 `user.message` 和 `turn.end`。当前子会话详情只保留助手消息、工具调用和工具结果，因此页面收到 0 条事件。作为对照，Reader 分页保留 1 条助手消息。现有子转录回归的 65 项断言通过，其中包含这三类事件的过滤契约。[子会话读取与过滤](../../src/dsh-adapter/channel/subagent-transcript.ts) · [现有回归](../../scripts/verify-dsh-child-transcript.ts)
 
 ## Fedora AppImage 验收
 
@@ -72,6 +78,12 @@
 | Desktop 实际聊天 | 通过 Magpie 调用 `workbuddy/deepseek-v4.1-flash`，收到 `FEDORA_RC5_MAGPIE_731`。Linux computer-use 取证与 V4 日志第 18 号 `assistant/message` 一致。[桌面截图](evidence/fedora-rc5-appimage-reply.png) |
 | Desktop 手动建任务 | 在 Automation tasks 手动创建一次性任务 `FEDORA_RC5_TASK_462`，规则页显示北京时间 2026-12-11 23:38，隔离任务库保存同一计划。[桌面任务截图](evidence/fedora-rc5-appimage-schedule.png) |
 | Desktop → TUI | 桌面退出并释放 Host 端口后，TUI 用 `session-c1e90e1c-57fb-4da0-ae6e-b30ab6d33155` 恢复对话并显示桌面回复。临时挂载官方调度插件的 TUI 使用 `schedule_view` 读取 `schedule-b2c17578-70d4-43f5-8d5b-02c39bbdaaae`，同一 V4 日志第 33、34 号事件保存工具调用和任务标题。输入 portal 超时后用测试 PTY 提交指令。验证截至工具结果，任务投递和桌面回读本轮结果待验。[TUI 恢复截图](evidence/fedora-rc5-tui-resume.png) |
+
+#### Fedora 应用菜单与 Workflow 执行器
+
+2026-12-12，同一 AppImage 在默认「工作区可写」下，如果 FUSE 挂载位于 `/tmp`，Workflow 会在第一阶段启动前返回 `sandbox-unavailable`。Node PTC 运行时默认取 `process.execPath`，而该模式的 bubblewrap 配置会用一个新的 tmpfs 覆盖 `/tmp`。同一个可执行路径在宿主和只读沙箱中可见，在复现工作区可写挂载规则的探针中不可见。
+
+用 `TMPDIR` 把 AppImage 挂载父目录选在 `$XDG_RUNTIME_DIR` 的 tmpfs 后，Desktop 保持「工作区可写」并跑完同一 Workflow 的两个阶段。Fedora 应用菜单的 `DeepSeek Harness` 启动项用这个目录，按该入口的 `Exec` 另行启动，GNOME 识别到应用 ID `deepseek-harness-local.desktop`。[错误、探针和复跑记录](evidence/rc5-workflow-goal-archive.txt)
 
 ## 真实模型复测
 
@@ -101,6 +113,16 @@
 | TUI → Desktop 回读 | 退出 TUI 并确认混合 Host 端口释放。重新打开同版 AppImage，在原会话读到 TUI 新增的回复 `PARITY_TUI_APPROVED_RC5`、计划标题和作业停止结果。 |
 
 同一 Host 中，审批和计划的操作按钮出现在 Web，TUI 呈现等待状态。双端竞答、TUI 独立处理审批和计划、TUI 查看实时作业内容及从 TUI 停止 Web 启动的作业仍待验。
+
+### 同版目标与归档
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop 创建目标，TUI 恢复并编辑 | 本地确定性模型不主动完成目标，Desktop 到 256 轮后显示 `Blocked Goal`。TUI 按同 ID 恢复后显示 `blocked · 256/256` 和 `round-limit`，`/goal edit` 保存新目标文案。Desktop 重启读到新文案，点击 `Clear goal` 后面板消失，V4 保存 `goal/change` 的 `clear`。 |
+| Desktop 重命名、归档和取消归档 | 在侧栏把夹具会话重命名为 `RC5 parity archive 951` 并归档。`Archived only` 找到同一条目，点击后提示先取消归档。取消归档后会话回到普通列表，同 ID 历史可见。 |
+| 独立 TUI 恢复归档会话 | Desktop 已退出，隔离工作区的归档列表仍包含该 ID。独立 TUI 按完整 ID 启动后能提交 `RC5_ARCHIVED_SEND_PROBE`，并在同一 V4 记录保存模型请求和回复。Desktop 取消归档后能看到这一回合。 |
+
+[目标和归档事件记录](evidence/rc5-workflow-goal-archive.txt)
 
 ### 调度版本对照
 
@@ -133,7 +155,7 @@
 1. 调度接续。补齐操作入口、四项工具和同一份宿主数据，再做双向验收。
 2. 会话占用提示。修正已证实会误导用户的异常说明，验收释放后的同 ID 重试。
 3. 混合 Host 已验证 TUI 发起、Web 刷新后结算。继续验证双端可操作时的竞争结算，以及 TUI 独立模式的审批、计划审核。
-4. 在社区首要适配的 `0.2.2-rc.5` 上复查失败成员转录，保留父会话面板与子会话完整 ID 两个入口作对照。Fedora 的桌面行为可用上面的本地 AppImage 复核。
+4. 同版复测已定位子会话详情丢失输入和错误的过滤规则。对齐失败成员转录及独立 TUI 的归档限制，分别沿用宿主的持久化事件和归档事实。
 
 ## 复核方式
 
