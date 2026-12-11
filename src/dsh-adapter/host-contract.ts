@@ -68,6 +68,7 @@ export const HOST_TYPE_PACKAGES = [
  */
 export const ADAPTER_TYPE_PACKAGES = [
   '@deepseek-ai/dsh-plugin-manager',
+  '@deepseek-ai/dsh-schedule',
 ] as const
 
 /** One upstream body the entry reproduces (fingerprinted by verify:contract). */

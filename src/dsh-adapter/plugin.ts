@@ -33,6 +33,7 @@ import type { AgentSession } from '../agent/session.js'
 import { createStartingSession } from '../agent/starting-session.js'
 import { mountFailureText } from '../sessions/resumeFailure.js'
 import { createChannelSceneOutlet } from './channel-scene-outlet.js'
+import { registerScheduleScene } from './schedule-scene.js'
 import { mountChannelUi } from './channel-ui.js'
 import { bindChannelCommands } from './channel/commands.js'
 import { registerTuiChannel } from '../adapter/channel/host-registry.js'
@@ -1412,6 +1413,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
       'The bundle patch is older than the installed dsh-tui package — update the globally installed dsh-tui launcher to match the profile (issue #183).',
     )
   }
+  registerScheduleScene(ctx)
   // Same skew guard for the side-panel registry (dsh-tui-panels row): the
   // tuiPanels runtime is what admits plugin panels into the PanelStore, so
   // register() warns and returns undefined for every plugin when the row is

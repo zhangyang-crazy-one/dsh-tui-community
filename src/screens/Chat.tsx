@@ -4105,6 +4105,11 @@ export function Chat({
         setSettingsOpen(true)
         return true
       }
+      case 'schedules': {
+        setHelpOpen(false)
+        if (!channel.openPluginScene('dsh-tui-schedules')) channel.notify(t('schedules-unavailable'))
+        return true
+      }
       case 'continue': {
         // 落地页第四版的 Continue（最高频动作）：继续**最近一条可继续会话**。
         // 数据是真的——`agentViewRows`（含持久化名册，listing 落地后含全部历史）
