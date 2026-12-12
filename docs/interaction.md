@@ -823,6 +823,7 @@ Claude 后端的审批来自 CLI：CLI 给出建议时多一个「始终允许�
 - `/recap`：最近活动摘要 + 建议标题一键应用。
 - 设置 `recapOnOpen` 开启时打开会话自动出分隔线 + `回顾：` 摘要行，发送新消息后消失，默认开。
 - `/workspace resume|rename|open`。
+- `/export` 保存 Markdown。`/export zip` 调用 DSH 日志导出器，将原始会话日志、子会话日志和引用附件写入初始工作区的 `dsh-session-<id>.zip`，文件重名时追加唯一后缀。宿主需要提供导出包以及会话查询、持久化和附件服务，目标目录需支持硬链接。
 - `/clear`、`/compact`、`/export`、`/btw`。
 - `/trace`：轨迹场景，亦可 `Ctrl+T`。
 - `/rewind`：时间回溯，同空输入双击 `Esc`。

@@ -795,6 +795,8 @@ export interface ChannelUi {
   pushLocal(title: string, lines: readonly string[], options?: { readonly lineLimit?: number; readonly preserveWhitespace?: boolean }): void
   /** MCP server/tool status for /mcp: one line per server, or setup guidance. */
   mcpStatus(): string[]
+  /** DSH archive of the current log, descendants and attachments. Undefined means unsupported. */
+  exportSessionZip(): Promise<string | null | undefined>
   /** Write the conversation transcript to `dsh-tui-export-<ts>.md` in the
    *  session cwd; returns the written path, or null on failure. */
   exportSession(): string | null

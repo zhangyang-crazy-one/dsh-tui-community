@@ -128,6 +128,7 @@ export const CHANNEL_UI_EFFECTS = Object.freeze({
   'pushLocal': 'mutate',
   'mcpStatus': 'read-only',
   'exportSession': 'mutate',
+  'exportSessionZip': 'mutate',
   'initWorkspace': 'mutate',
   'doctorInfo': 'read-only',
   'pluginsInfo': 'mutate',

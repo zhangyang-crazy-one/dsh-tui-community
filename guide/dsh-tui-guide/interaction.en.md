@@ -827,6 +827,7 @@ The command menu merges local commands with the DSH command registry. Type `/` t
   auto-summary on session open, on by default — a divider + `Recap:` line appears at the
   bottom of the transcript when resuming, and bows out once you send a new message.
 - `/workspace resume|rename|open`.
+- `/export` saves Markdown. `/export zip` uses the DSH session log exporter to write the raw session log, subagent logs and referenced attachments to `dsh-session-<id>.zip` in the original workspace. A name collision adds a unique suffix. The host needs the export package, session query, persistence and attachment services. The destination must support hard links.
 - `/clear`, `/compact`, `/export`, `/btw`.
 - `/trace` — trajectory scene, also `Ctrl+T`.
 - `/rewind` — time travel, same as double-`Esc` on an empty input.

@@ -1049,6 +1049,7 @@ export function createCoreChannel(
     listFiles: files.listFiles,
     doctorInfo: reports.doctorInfo,
     exportSession: reports.exportSession,
+    exportSessionZip: async () => undefined,
     newSession: () => sessionSwitch.newSession(),
     // `/agents` from the event-driven roster (the DSH extension serves its own).
     mcpStatus: () => {
