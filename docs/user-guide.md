@@ -347,6 +347,7 @@ dsh-tui
 | `/migrate` | `[agent] [--dry-run]` | 从其他编程代理（claude-code/codex/omp/zcode/grok-build）导入对话历史，子进程运行不卡界面，详见[会话迁移](migrate.md) |
 | `/init` | 无 | 在工作目录创建 `AGENTS.md`（created / exists / failed 三态提示） |
 | `/agents` | 无 | 本会话子代理列表 |
+| `/cordis` | 无 | 管理当前会话的动态 Cordis 插件。选择版本后可运行、切换或停止，移除插件需要确认。 |
 | `/team` | `status`（默认）\| `on` \| `off [force]` | Agent Teams：`/team`（或 `/team status`）报告会话级选择、服务与本会话子代理；`/team on` / `/team off` 写入本会话（根会话及其整棵子代理树）的团队选择，跨重启保持。关闭不停止子代理也不删任务；仍有子代理在运行时 `off` 会先提示，确认用 `/team off force`。旧宿主（0.2.2-rc.1 及更早）上开关仍是 `/plugin enable\|disable @deepseek-ai/dsh-experimental-agent-team-profile`，`/team` 只报告并给出迁移提示 |
 | `/jobs` | 无 | 后台任务面板：状态/运行时长/退出码实时跟踪，`↑/↓` 选择、`k` 停止；面板打开时 `Esc` **只关面板**不打断回合（想中断先关面板再 `Ctrl+C`） |
 | `/settings` | 无 | 打开插件设置编辑器（命名空间读取/编辑） |

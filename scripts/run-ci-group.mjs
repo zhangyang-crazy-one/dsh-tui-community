@@ -1039,6 +1039,7 @@ const GROUPS = {
 // subagent / subagent_fork、plugin-manager/changed 后 store 随服务清空与恢复、隐藏时提示、
 // /plugin disable 团队 bundle 的确认）；rc.2 选择宿主走 /team on|off -> setEnabled(root)、
 // 运行中子代理先确认（off force）、写失败与取不到根 Agent 的降级。
+    ["verify-cordis-plugins", ['node', '--import', 'tsx/esm', 'scripts/verify-cordis-plugins.ts']],
     ["verify-team-mode", ['node', '--import', 'tsx/esm', 'scripts/verify-team-mode.ts']],
 // Real scoped registries: no recursive masks, preset restoration, Teams and unbound agents.
     ['verify-tool-scope', ['node', '--import', 'tsx/esm', 'scripts/verify-tool-scope.ts']],

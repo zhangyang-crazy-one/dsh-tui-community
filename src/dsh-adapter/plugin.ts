@@ -101,6 +101,7 @@ import { attachSessionListMetadata } from './session-list-metadata.js'
 import { createActivityStore } from './activity-store.js'
 import { createContextOccupancyStore } from './context-occupancy.js'
 import { createTeamRosterStore } from './team-roster.js'
+import { manageCordisPlugins } from './cordis-plugins.js'
 import { createTeamCommandEntry, filterTeamReplacedTools } from './team-mode.js'
 import { getHostToastStore, type TuiToastRuntime } from './toast.js'
 import { getHostShortcuts, type TuiShortcutRuntime } from './shortcuts.js'
@@ -3535,6 +3536,11 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     onPluginManage: createLazyPluginManageEntry(ctx, {
       profileName: profile ?? resolveDshProfileName(),
     }),
+    onCordisCommand: dialogs => {
+      const generation = channel.agentBindingGeneration
+      return manageCordisPlugins(() => ctx.get('dynamicCordisRunner', false), liveDshAgent(), dialogs,
+        () => channel.agentBindingGeneration === generation)
+    },
     // `/team [status|on|off]`: the live team report and, on hosts with a
     // per-session selection, its switch (team-mode.ts). A bundle host keeps
     // `/plugin enable|disable`, which shares the lifecycle flow.
