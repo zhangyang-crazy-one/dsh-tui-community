@@ -43,6 +43,9 @@ Fullscreen text selection belongs to its starting pane (chat, sidebar or one dif
 side panel (`Ctrl+B`/`Alt+Z`), subagent dashboard, show-all, and todo fold are remappable in
 `/settings` → `dsh-tui` → `Shortcuts`.
 
+**New session shortcut** runs `/new` from the launchpad or chat and starts unbound.
+The configuration key is `shortcuts.newSession`.
+
 - Enter combos like `alt+v`; comma-separate several; leave blank to restore defaults. Saves apply live.
 - Combos that clash with the fixed editing keys or another action are rejected.
 - Deployments can also pin them via `shortcuts.<action>` in cordis.yml.

@@ -681,6 +681,12 @@ export const SHORTCUT_FIELD_META: Record<ShortcutActionId, { label: string; zh: 
     hintEn: d => `On the launchpad, resume the most recent session. Default: ${d}. Only bound while the launchpad is up.`,
     hintZh: d => `在启动页上继续最近一条会话。默认 ${d}。仅在启动页生效。`,
   },
+  newSession: {
+    label: 'New session shortcut',
+    zh: '新建会话快捷键',
+    hintEn: () => 'Run /new from the launchpad or chat. No default shortcut.',
+    hintZh: () => '在启动页或聊天页执行 /new。默认不绑定。',
+  },
   showAll: {
     label: 'Show-all shortcut',
     zh: '显示全部消息快捷键',

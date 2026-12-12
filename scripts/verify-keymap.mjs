@@ -265,11 +265,12 @@ const channel = {
   switchModel: async () => false,
   rewindTo: async () => null,
   resumeTo: async () => ({ ok: false, reason: 'unavailable' }),
-  newSession: async () => false,
+  newSession: async () => { newSessionCalls += 1; return false },
   compact() {},
   subagents: [],
 }
 
+let newSessionCalls = 0
 const { stdout, stderr, stdin } = makeStreams()
 const instance = await render(
   React.createElement(Chat, {
@@ -320,6 +321,19 @@ check('plain v types', await settled(() => promptText() === 'v'), JSON.stringify
 // Ctrl+C clears the non-empty prompt (idle single press).
 stdin.write('\x03')
 check('ctrl+c clears the prompt', await settled(() => promptText() === ''), JSON.stringify(promptText()))
+
+stdin.write('\x1bn')
+await sleep(120)
+check('new session starts unbound', newSessionCalls === 0)
+setKeymapOverrides({ newSession: 'alt+n' })
+stdin.write('existing draft')
+await settle(() => promptText() === 'existing draft')
+stdin.write('\x1bn')
+check('configured shortcut runs the /new action once', await settled(() => newSessionCalls === 1))
+check('declined session switch preserves the draft', promptText() === 'existing draft')
+resetKeymapOverrides()
+stdin.write('\x03')
+await settle(() => promptText() === '')
 
 // Listener order (#1155). Nothing has remounted the composer yet, so this
 // is the first-mount order: Chat must still own Ctrl+E / Ctrl+A. The caret

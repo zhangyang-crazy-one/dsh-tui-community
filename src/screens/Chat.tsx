@@ -6182,6 +6182,11 @@ export function Chat({
       }
       return
     }
+    if (overlay.kind === 'none' && !promptEditorOpen && !selectionActive && actionMatches('newSession', input, key)) {
+      event.stopImmediatePropagation()
+      void runCommand('new')
+      return
+    }
     if (actionMatches('trajectory', input, key)) {
       // The trajectory scene key (default Ctrl+T) opens it at any point in
       // the session.

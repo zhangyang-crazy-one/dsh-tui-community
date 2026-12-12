@@ -1017,6 +1017,11 @@ export function Launchpad({
         return
       }
     }
+    if (onCommandPick !== undefined && actionMatches('newSession', input, key)) {
+      pickCommand('/new', query)
+      event.stopImmediatePropagation()
+      return
+    }
     if (inputFocused && onNewline !== undefined
       && key.return && (key.shift || key.meta) && !key.ctrl && !key.super) {
       pasteRevisionRef.current += 1
