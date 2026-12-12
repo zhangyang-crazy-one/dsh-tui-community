@@ -130,7 +130,7 @@ const dict = {
   'preset-name-standard': { zh: '标准模式', en: 'Standard' },
   'preset-desc-standard': { zh: '功能完整的编码 Agent，支持文件编辑、Shell、文件与网页检索、Skills、计划、目标、子代理和工作流。', en: 'Full-featured coding agent: file editing, shell, file & web search, skills, plans, goals, subagents and workflows.' },
   'preset-name-minimal': { zh: '极简模式', en: 'Minimal' },
-  'preset-desc-minimal': { zh: '内核 Agent 预设（极简模式）：只暴露一个持久 shell 工具（POSIX 为 bash，Windows 为 pwsh），不带 compaction、计划模式与运行时上下文。', en: 'Kernel agent preset (Minimal): a single persistent-shell tool (bash on POSIX, pwsh on Windows), with no compaction, no plan mode and no runtime context.' },
+  'preset-desc-minimal': { zh: '内核 Agent 预设（极简模式）：使用持久 shell 和精简系统提示。图像读取和压缩能力取决于当前宿主。', en: 'Kernel agent preset (Minimal): persistent shell with a focused system prompt. Image reading and compaction depend on the active host.' },
   'preset-name-code': { zh: 'PTC 模式', en: 'PTC' },
   'preset-desc-code': { zh: '具备标准模式的全部能力，并通过 Code Mode SDK 呈现工具，让模型用一个 TypeScript 程序组合多步操作。', en: 'Everything standard mode offers, with tools exposed through the Code Mode SDK so the model composes multi-step operations in one TypeScript program.' },
   'preset-name-cordis': { zh: '创造模式', en: 'Creation' },
@@ -456,8 +456,8 @@ const dict = {
     en: '/{{name}} is unavailable under the active agent preset: {{reason}}',
   },
   'capability-reason-no-compaction': {
-    zh: '该预设没有挂载压缩服务（内核「极简模式」预设不含 compaction，官方 /compact 命令也依赖它）',
-    en: 'the preset mounts no compaction service (the kernel Minimal preset omits compaction, and the official /compact command depends on it)',
+    zh: '该预设没有提供压缩服务或压缩命令',
+    en: 'the preset provides neither a compaction service nor a compaction command',
   },
   'capability-reason-no-plan-command': {
     zh: '该预设没有注册 /plan 命令（内核「极简模式」预设不含 plan-mode）',

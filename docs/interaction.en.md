@@ -943,7 +943,7 @@ Additional forms:
   remembered pick > Claude settings > `default`. Starting in `bypassPermissions`
   from the remembered pick is announced in the transcript.
 - `/lang` toggles the interface language (see "Interface language").
-- `/compact` compresses the session history; unavailable under the kernel Minimal agent preset (`minimal`, a single persistent-shell tool), which mounts no compaction and does not prune tool results — a long session can hit the context limit and oversized tool output stays in full (Help and `/` completion mark the entry, and entering the preset says so once) — unrelated to the display-side Minimal UI switch.
+- `/compact` compresses session history. Availability depends on the active agent preset’s compaction service or registered command. The DSH `0.2.2-rc.5` built-in `minimal` preset supports it. Help and `/` completion mark commands that are currently unavailable.
 - `/thinking` toggles extended reasoning display; UI state only — **not persisted**.
 - After startup, the TUI checks npm for a newer version in the background and shows a notification when one is available.
 - The check follows the npm registry configuration (`NPM_CONFIG_REGISTRY` or `~/.npmrc`),
