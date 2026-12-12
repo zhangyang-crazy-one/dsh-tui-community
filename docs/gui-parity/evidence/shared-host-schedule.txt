@@ -1,0 +1,12 @@
+2026-12-11，Fedora 44，DSH 0.2.2-rc.5；同一混合 Host 组合 dsh-base、dsh-web-app 与社区 dsh-TUI。
+
+一次性任务 schedule-ffeb1e31-3459-43f1-bc6e-b9947b0fa871，标题 PARITY_RULE_EDIT。
+Web 创建后，TUI 编辑 RRULE 为
+  DTSTART;TZID=Asia/Shanghai:20261211T231650
+  RRULE:FREQ=DAILY;COUNT=1
+目标 session-b1ad88f5-e594-4c07-b12d-92fe736a545e。
+到期前退出混合 Host，配置隔离 profile 的 Magpie 路由后重启。宿主在 2026-12-11T15:16:50.077Z 保存回执 cb029e84-5de7-4443-942c-4955f633c7df。
+目标 V4 日志 #9 user/message 包含 Reply only PARITY_RULE_EDIT.；#13 request/header 使用 magpie-local，工具含 schedule_create、schedule_edit、schedule_list、schedule_view；#15 assistant/message 含 PARITY_RULE_EDIT。
+投递完成后再次重启同一混合 profile，持久化任务为 ended，仍有且仅有一条回执，V4 日志中该指令的投递与对应模型回复均各一条。
+
+同版无调度服务的 dsh-base + TUI profile 实际运行 /schedules，屏幕显示 This host has no compatible schedule service.，隔离 schedule.json 校验哈希一致。

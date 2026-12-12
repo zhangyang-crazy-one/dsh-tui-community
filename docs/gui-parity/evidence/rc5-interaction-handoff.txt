@@ -1,0 +1,50 @@
+2026-12-11，Fedora 44，Desktop 与 DSH CLI 均为 0.2.2-rc.5，社区 TUI 0.20.2。
+模型为 Magpie 路由的 workbuddy/deepseek-v4.1-flash。
+隔离会话 session-b3342a49-49c7-4dba-9335-6c338e1de889。
+Desktop 和混合 Host 顺序接续。混合 Host 组合 dsh-base、dsh-web-app 与社区 TUI。
+Linux computer-use 确认 GUI、终端和浏览器窗口，通过本地调试接口和测试 PTY 输入。
+
+Desktop 首轮用 workspace-write 执行无害的 printf，工具结果为 #21。
+切换只读的 #28 permission/preset 为 read-only。只读写入探针返回 #41 tool/result，文件不存在。
+
+Desktop 计划
+  #48 plan/mode active=true
+  #61 tool/call exit_plan_mode，PARITY_PLAN_RC5
+  GUI 点 Request changes 后回到计划输入。发送修订指令。
+  #71 tool/call exit_plan_mode，PARITY_PLAN_RC5_REVISED
+  GUI 点 Approve。
+  #74 plan/mode active=false
+
+Desktop 拒绝与 TUI 同 ID 恢复
+  #95 approval/asked c1e538f1-3974-4adf-bb8e-f710c0fd003e
+  #96 approval/decided rejected，同一个 ID，parity-denied-approval.txt 未创建。
+  Desktop 持锁时，独立 TUI 启动以状态 1 退出：
+    is already owned by an active write handle — the stored log is unreadable or corrupt
+  Desktop 退出后，同 ID 的 TUI /permission 显示 Read-only ✓。历史可见 SANDBOX_ESCALATION_REJECTED。
+
+混合 Host 工具审批
+  #114 tool/call bash，touch parity-tui-allowed.txt
+  #117 tool/result，只读沙箱拒绝
+  #121 tool/call bash，同一命令请求 workspace-write
+  #122 approval/asked。TUI 显示 awaiting your approval，Web 显示审批操作。
+  Web 刷新后能再次定位审批卡。点击「允许一次」前文件不存在。
+  #123 approval/decided allowed-once，同一审批 ID 的决定只有一条。
+  #126 tool/result，执行后生成空标记文件。
+  #129 assistant/message，PARITY_TUI_APPROVED_RC5
+
+混合 Host 计划
+  #132 command/run plan 由 TUI 提交。#133 plan/mode active=true。
+  #145 tool/call exit_plan_mode，PARITY_PLAN_FROM_TUI_RC5
+  TUI 显示计划正文和 Waiting for a response to this session’s question。
+  Web 点「同意执行」，TUI 显示 Plan approved。
+  #148 plan/mode active=false；#153 tool/call read 读取标记，#154 tool/result。
+
+混合 Host 后台作业
+  #169 tool/call bash，printf PARITY_JOB_OUTPUT_RC5; sleep 90，以后台方式启动。
+  #170 job/registered bash-b41dd0dee58741a0。Web 展开实时输出，显示 PARITY_JOB_OUTPUT_RC5。
+  Web 确认停止。TUI /jobs 显示相同任务为 killed，报告 21 B，仍提示无镜像输出。
+  #177 job/settled bash-b41dd0dee58741a0，status=killed，cause=kill，signal=SIGTERM。
+
+退出 TUI 并确认混合 Host 的监听端口释放后，重新启动相同 AppImage。
+Desktop 原会话显示 PARITY_TUI_APPROVED_RC5、PARITY_PLAN_FROM_TUI_RC5 和
+Background job bash-b41dd0dee58741a0 finished (killed by user, SIGTERM). Its output was PARITY_JOB_OUTPUT_RC5.
