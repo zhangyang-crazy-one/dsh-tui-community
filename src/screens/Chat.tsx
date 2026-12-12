@@ -283,6 +283,7 @@ const PluginInstallPane = createLazyView(() => import('../components/PluginInsta
 const PluginManagePane = createLazyView(() => import('../components/PluginManagePane.js').then(m => m.PluginManagePane))
 const SdkInstallWizard = createLazyView(() => import('../components/SdkInstallWizard.js').then(m => m.SdkInstallWizard))
 const RecapPanel = createLazyView(() => import('../components/RecapPanel.js').then(m => m.RecapPanel))
+const ChangesPanel = createLazyView(() => import('../components/ChangesPanel.js').then(m => m.ChangesPanel))
 const TipsPanel = createLazyView(() => import('../components/TipsPanel.js').then(m => m.TipsPanel))
 const FileActionsPanel = createLazyView(() => import('../components/FileActionsPanel.js').then(m => m.FileActionsPanel))
 const BtwPanelFallback = createLazyView(() => import('../components/BtwPanel.js').then(m => m.BtwPanelFallback))
@@ -4816,6 +4817,10 @@ export function Chat({
         }, 0)
         return true
       }
+      case 'changes':
+        setHelpOpen(false)
+        dispatchOverlay({ type: 'open', overlay: { kind: 'changes' } })
+        return true
       case 'tips':
         setHelpOpen(false)
         dispatchOverlay({ type: 'open', overlay: { kind: 'tips' } })
@@ -5316,6 +5321,7 @@ export function Chat({
     if (
       btwOverlayVisible
       || overlay.kind === 'tips'
+      || overlay.kind === 'changes'
       || (recap !== null && (!recap.auto || recap.expanded))
     ) return
     // The first-run guide owns the whole terminal while it is up: it is a
@@ -7262,6 +7268,7 @@ export function Chat({
     approvalPanelNode !== null
     || dialogSnapshot !== null
     || overlay.kind === 'tips'
+    || overlay.kind === 'changes'
     || (recap !== null && (!recap.auto || recap.expanded))
     || btwOverlayVisible
     || questionPanelNode !== null
@@ -7819,6 +7826,8 @@ export function Chat({
             onDecide={value => dialogs.decide(dialogSnapshot.key, value)}
             onCancel={() => dialogs.cancel(dialogSnapshot.key)}
           />
+        ) : overlay.kind === 'changes' ? (
+          <ChangesPanel key={channel.sessionId} rows={channel.rows} onClose={() => dispatchOverlay({ type: 'close-if', kind: 'changes' })} />
         ) : overlay.kind === 'tips' ? (
           <Box flexDirection="column" marginTop={1}>
             <TipsPanel onClose={() => dispatchOverlay({ type: 'close-if', kind: 'tips' })} />

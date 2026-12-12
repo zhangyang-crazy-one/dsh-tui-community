@@ -31,6 +31,7 @@
       "seq": 6,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_read_1",
         "name": "read_file",
         "argsText": "{\"path\":\"docs/guide.md\"}",
@@ -49,6 +50,7 @@
       "seq": 7,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_bash_1",
         "name": "bash",
         "argsText": "{\"command\":\"exit 2\"}",
@@ -66,6 +68,7 @@
       "seq": 8,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_legacy_1",
         "name": "legacy_tool",
         "argsText": "{\"query\":\"ok\"}",
@@ -84,6 +87,7 @@
       "seq": 9,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_legacy_2",
         "name": "legacy_tool",
         "argsText": "{\"query\":\"fail\"}",
@@ -125,6 +129,7 @@
       "seq": 26,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_bash_2",
         "name": "bash",
         "argsText": "{\"command\":\"npm run build\",\"run_in_background\":true,\"description\":\"Build\"}",
@@ -143,6 +148,7 @@
       "seq": 27,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_job_1",
         "name": "job_output",
         "argsText": "{\"job_id\":\"job-7\"}",
@@ -161,6 +167,7 @@
       "seq": 28,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_goal_1",
         "name": "goal_status",
         "argsText": "{}",
@@ -192,6 +199,7 @@
       "seq": 29,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_todo_1",
         "name": "todo_write",
         "argsText": "{\"todos\":[]}",
@@ -223,6 +231,7 @@
       "seq": 30,
       "fresh": false,
       "tool": {
+        "turn": 1,
         "callId": "call_bash_3",
         "name": "bash",
         "argsText": "{\"command\":\"sleep 60\"}",
@@ -365,6 +374,7 @@
       "seq": 6,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_read_1",
         "name": "read_file",
         "argsText": "{\"path\":\"docs/guide.md\"}",
@@ -383,6 +393,7 @@
       "seq": 7,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_bash_1",
         "name": "bash",
         "argsText": "{\"command\":\"exit 2\"}",
@@ -400,6 +411,7 @@
       "seq": 8,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_legacy_1",
         "name": "legacy_tool",
         "argsText": "{\"query\":\"ok\"}",
@@ -418,6 +430,7 @@
       "seq": 9,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_legacy_2",
         "name": "legacy_tool",
         "argsText": "{\"query\":\"fail\"}",
@@ -459,6 +472,7 @@
       "seq": 26,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_bash_2",
         "name": "bash",
         "argsText": "{\"command\":\"npm run build\",\"run_in_background\":true,\"description\":\"Build\"}",
@@ -477,6 +491,7 @@
       "seq": 27,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_job_1",
         "name": "job_output",
         "argsText": "{\"job_id\":\"job-7\"}",
@@ -495,6 +510,7 @@
       "seq": 28,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_goal_1",
         "name": "goal_status",
         "argsText": "{}",
@@ -526,6 +542,7 @@
       "seq": 29,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_todo_1",
         "name": "todo_write",
         "argsText": "{\"todos\":[]}",
@@ -557,6 +574,7 @@
       "seq": 30,
       "fresh": true,
       "tool": {
+        "turn": 1,
         "callId": "call_bash_3",
         "name": "bash",
         "argsText": "{\"command\":\"sleep 60\"}",

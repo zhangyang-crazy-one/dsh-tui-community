@@ -74,6 +74,7 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
   { name: 'fork', description: 'Fork the current session into a resumable copy' },
   { name: 'export', description: 'Save the session as a Markdown file' },
   { name: 'btw', description: 'Ask a quick side question without interrupting the conversation' },
+  { name: 'changes', description: 'Browse edited files and diffs by turn' },
   { name: 'trace', description: 'Show the session event trace timeline' },
   { name: 'agentview', description: 'Open the agent view (all sessions)' },
   { name: 'bg', description: 'Open the session manager (DSH backgrounds this session first)' },
@@ -211,7 +212,7 @@ const LOCAL_COMMAND_REQUIREMENTS: ReadonlyMap<string, LocalCommandRequirement> =
   ['recap', 'sideQuery'], ['btw', 'sideQuery'], ['rename', 'rename'], ['color', 'color'],
   // /trace opens on every backend; one without trajectory data shows the
   // unsupported state (channel.trajectorySource() decides, not this table).
-  ['trace', 'any'],
+  ['trace', 'any'], ['changes', 'any'],
   // /plugin reads DSH-side services (the plugin-host row and the profile
   // plugin service), so it stays on the `dsh` default: stated here rather than
   // inherited from the unlisted fallback.
