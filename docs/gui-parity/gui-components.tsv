@@ -18,7 +18,7 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 319	@deepseek-ai/dsh-client-ui-plugin-manager	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：本地目录与本地 registry 安装、启用、停用和卸载；本地目录卸载后残留符号链接
 324	@deepseek-ai/dsh-client-ui-settings-plugin-inventory	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：内置插件清单展开 time-context，读取启用状态与包定义
 327	@deepseek-ai/dsh-client-ui-conversation	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：文本、历史、双向续聊、真实模型
-330	@deepseek-ai/dsh-client-ui-approval	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同版 Desktop 拒绝，TUI 发起后 Web 刷新并允许一次；独立 Host 写锁和混合 Host 的 TUI 操作入口仍有限制
+330	@deepseek-ai/dsh-client-ui-approval	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两个 Web 页允许与拒绝只落一条审批决定，断开后原请求由 Web 重连取回；混合 Host 的 TUI 接管见 Issue #29
 333	@deepseek-ai/dsh-client-ui-chat	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：真实模型发送、回复和恢复；两端流式中断、同 ID 继续发送和双向回读
 337	@deepseek-ai/dsh-client-ui-brand-official	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 340	@deepseek-ai/dsh-client-ui-attachment	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PNG 恢复保留模型图像块；其他附件待验
@@ -48,6 +48,6 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 447	@deepseek-ai/dsh-client-ui-settings-agent-loop	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：并行工具数写回并重启读回；并发行为待验
 450	@deepseek-ai/dsh-client-ui-settings-subagent	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Subagent 并行上限写回并重启读回；递归与模型行为待验
 453	@deepseek-ai/dsh-client-ui-settings-web-search	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：打开搜索与抓取设置并读取两个默认 provider；修改与实际路由待验
-457	@deepseek-ai/dsh-client-ui-plan	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 退回、修订和批准，TUI 提交后由同 Host Web 批准；TUI 独立审核待验
-460	@deepseek-ai/dsh-client-ui-user-questions	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两端选择相同问卷项并获得同一回复；活体接管待验
+457	@deepseek-ai/dsh-client-ui-plan	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：混合 Host 两个 Web 页触发同意及退回，只结算一次并保留计划模式；混合 Host 的 TUI 接管见 Issue #29
+460	@deepseek-ai/dsh-client-ui-user-questions	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同 Host 两个 Web 页竞答、重连及本地 Peer 取先；真实 TUI 问卷接管见 Issue #29
 463	@deepseek-ai/dsh-client-ui-trajectory	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 展示问卷调用与结果，TUI 前轮 /trace 回看
