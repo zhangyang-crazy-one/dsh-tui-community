@@ -371,6 +371,14 @@ function dump(label: string, shot: string) {
   check('narrow: plan and decision controls share the viewport', reviewVisible)
   if (!reviewVisible) dump('NARROW INITIAL', initial)
 
+  stdin.write('\x1b[6~'.repeat(3))
+  await settled(() => !screen().includes(HEAD))
+  check('narrow: Page Down scrolls the plan with decisions still visible',
+    !screen().includes(HEAD) && screen().includes('1. Approve') && screen().includes('2. Keep planning'))
+  stdin.write('\x1b[5~'.repeat(3))
+  await settled(() => screen().includes(HEAD))
+  check('narrow: Page Up scrolls back to the plan heading', screen().includes(HEAD))
+
   wheelAt(stdin, term, 'down', 3)
   await settled(() => screen().includes('Step 3'))
   const scrolled = screen()

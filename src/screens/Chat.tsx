@@ -5412,13 +5412,10 @@ export function Chat({
     // tree, settings, scenes, dashboards) already claimed the keyboard — those
     // surfaces page their own lists with these keys.
     //
-    // The question/approval/dialog panels deliberately do NOT yield: like the
-    // wheel branch above (whose comment spells this out), those panels mount
-    // BELOW the transcript — replacing the prompt, not covering it — so the
-    // transcript above them stays visible and scrollable while a decision is
-    // pending. The panels bind ↑/↓/Space/Tab/Enter/Esc and never these keys,
-    // so paging cannot steal anything from them.
+    // Plan review has its own paged body. Other prompts, approvals and
+    // dialogs let these keys continue to page the transcript above them.
     if ((key.pageUp || key.pageDown) && fullscreen) {
+      if (questionSnapshot?.question.intent?.kind === 'plan-review') return
       // 焦点在右栏时 PgUp/PgDn 属于活动面板（经侧栏键盘分发）。
       if (helpOpen || sidePanel.focus === 'panel') return
       const overlayModal =

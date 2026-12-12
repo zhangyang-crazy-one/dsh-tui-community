@@ -349,6 +349,14 @@ export function PlanReviewPanel({
       event.stopImmediatePropagation()
       return
     }
+    if (key.pageUp || key.pageDown) {
+      const detail = detailScrollRef.current
+      if (detail === null) return
+      const page = Math.max(1, detail.getViewportHeight() - 1)
+      detail.scrollBy(key.pageUp ? -page : page)
+      event.stopImmediatePropagation()
+      return
+    }
     if (key.escape || (key.ctrl && input === 'c')) {
       onCancel()
       return
@@ -566,7 +574,11 @@ export function PlanReviewPanel({
         </Box>
       )}
       <Box marginTop={1}>
-        <Text dimColor>{t('plan-review-hint', { paste: comboDisplay(primaryComboString('paste')) })}</Text>
+        <Text dimColor>
+          {t(hasDetail && detailMax > 0 ? 'plan-review-scroll-hint' : 'plan-review-hint', {
+            paste: comboDisplay(primaryComboString('paste')),
+          })}
+        </Text>
       </Box>
     </Box>
   )
