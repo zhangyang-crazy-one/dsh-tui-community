@@ -20,7 +20,7 @@
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
 | 图片、文本文件、工具结果和轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。本地短文本文件用真实模型双向回读，修复分支将文件正文移出 Desktop 用户气泡。[文本文件复测](#会话内文本文件引用)。 |
 | 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，修复分支也通过了 TUI 接管与双端结算。 |
-| 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
+| 自动化任务 | `/schedules` 已在混合 Host 上验收，也可让独立 TUI 连接正在运行的 Desktop。双端可管理同一 ID，手动创建、定时及立即投递均已实测。 | [同一 Host 的任务管理](#同一-host-的任务管理) · [独立 TUI 连接 Desktop](#独立-tui-连接-desktop-调度)。标准预设的模型调度工具转发待验。 |
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
 | 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
@@ -317,6 +317,19 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 取消及确认删除 | TUI 进入确认页再按 Esc，持久化文件保留同一任务。再次进入确认并删除后，Web 和 TUI 都移除了该 ID，关联会话的 V4 日志仍在。 |
 | 修改 RRULE、重启及一次性投递 | 在 TUI 修改 `PARITY_RULE_EDIT` 的 `DTSTART` 为北京时间 2026-12-11 23:16:50。到期前重启同一混合 profile，隔离任务库在到期后保存一次回执，目标会话经 Magpie 获得真实回复。再次重启后核对仍只有一条回执、一条投递用户消息和一条模型回复。[120 列投递历史](evidence/tui-schedules-120.png) · [事件记录](evidence/shared-host-schedule.txt) |
 | 无调度服务的 DSH profile | 同版仅加载 `dsh-base` 与 TUI，`/schedules` 留在本地并说明当前宿主未提供兼容服务，任务文件哈希保持一致。 |
+
+### 独立 TUI 连接 Desktop 调度
+
+2026-12-12 在 Fedora 44 同时运行 Desktop `0.2.2-rc.5` AppImage 和独立 dsh-TUI `0.20.2`，用 Linux computer-use 核对两个窗口。Desktop profile 显式启用调度 socket，TUI 连接该宿主。
+
+| 操作 | 已验证的结果 |
+| --- | --- |
+| 双端创建、编辑和删除 | Desktop 手动创建 `schedule-6a0cde0e-b847-4690-9d11-23c0af868885`，独立 TUI 读到同 ID。Desktop 修改指令后，TUI 的旧草稿被拒绝；刷新后 TUI 改名，Desktop 读回新名称。取消删除保留该 ID，确认后两端移除。 |
+| 立即投递和历史 | TUI 确认立即投递，Desktop 的 Records 读到同一条指令。目标 V4 日志第 13 号请求使用 Magpie `workbuddy/deepseek-v4.1-flash`，第 15 号回复为 `PARITY_RUNNOW_462`。 |
+| 定时、重复和重启 | TUI 创建的单次任务在 Desktop 重启后投递一次，V4 回复 `PARITY_AUTO_DELIVERY_462`。每日任务首轮投递后，下一次时间推进到 2026-12-13 15:05:08（北京时间），V4 回复 `PARITY_DAILY_DELIVERY_746`。再次重启后，两条任务均保留同一条回执和同一个投递消息 ID。每日任务的暂停与恢复已实测。 |
+| 断开和恢复 | 停止 Desktop 宿主后，TUI 刷新显示连接错误。宿主重启后，同一个 TUI 进程可重新读取和操作任务。 |
+
+每日任务的第二次实际投递及模型调度工具转发待验证。[PR #40](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/40)
 
 ## 处理顺序
 
