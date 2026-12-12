@@ -333,6 +333,7 @@ interface StubChannelConfig {
   /** Terminal width for this screen; {@link COLS} by default. */
   readonly cols?: number
   readonly archivedSession?: SessionSummary
+  readonly archiveRequiresStop?: boolean
   /** Exercise the normal screen buffer as well as fullscreen. */
   readonly inline?: boolean
   /** Native backends derive workspace groups without the DSH ledger. */
@@ -463,9 +464,16 @@ function makeChannel(config: StubChannelConfig): StubChannel {
     },
     ...(config.archivedSession === undefined ? {} : {
       sessionArchive: {
-        archive: async (id: string) => {
-          calls.push(`archive:${id}`)
+        archive: async (id: string, stopActivity?: boolean) => {
+          calls.push(`${stopActivity ? 'stopArchive' : 'archive'}:${id}`)
+          if (config.archiveRequiresStop && !stopActivity) {
+            return { kind: 'active', activity: [
+              { kind: 'job', labels: ['fixture job with a label long enough to reach the right edge of the terminal'] },
+              { kind: 'turn', labels: [] },
+            ] }
+          }
           if (id === config.archivedSession?.id) archived = true
+          return { kind: 'archived', ...(id === 'live-one' && { current: 'switched' }) }
         },
         unarchive: async (id: string) => {
           calls.push(`unarchive:${id}`)
@@ -583,6 +591,7 @@ async function mountSupervisor(target: StubChannel): Promise<SupervisorScreen> {
           }}
           onNewSession={async () => true}
           onStopSession={async () => true}
+          onCurrentArchived={() => target.calls.push('archivedCurrent')}
           approval={null}
           onApprove={() => {}}
           liveStateOf={(id) => liveState[id as keyof typeof liveState]}
@@ -906,6 +915,7 @@ for (const input of ['keyboard', 'mouse'] as const) {
   const app = await openSupervisor({
     registry, cwd: alphaDir, cols: input === 'keyboard' ? 36 : 80, inline: input === 'keyboard',
     archivedSession: session({ id: 'archived-one', title: { text: 'historical session', source: 'prompt' }, updatedAt: now + 1 }),
+    archiveRequiresStop: input === 'mouse',
   })
   const contains = (text: string) => app.lines().some(line => line.includes(text))
   const focused = () => app.lines().some(line => line.includes('historical session') && /❯ [★☆]/u.test(line))
@@ -945,24 +955,53 @@ for (const input of ['keyboard', 'mouse'] as const) {
       check('DSH: Ctrl+D asks before archiving the focused session',
         await settled(() => contains('Enter confirm · Esc cancel · Archive session historical session'))
           && !app.calls.includes('archive:archived-one'))
-      if (process.env.DSH_TUI_ARCHIVE_ACTION_CAPTURE !== undefined) {
-        writeFileSync(process.env.DSH_TUI_ARCHIVE_ACTION_CAPTURE, app.lines().join('\n'))
-      }
       app.write('\x1b')
       check('DSH: cancelling archive keeps the session active',
         await settled(() => !contains('Archive session historical session')) && !app.calls.includes('archive:archived-one'))
       app.write('\x04')
       await settled(() => contains('Archive session historical session'))
       app.write('\r')
-      check('DSH: confirmed archive updates the row through the host archive action',
+      check('DSH: Host refusal names the running job and asks before stopping it',
+        await settled(() => contains('Enter stop and archive') && contains('fixture job') && contains('Running turn'))
+          && !app.calls.includes('stopArchive:archived-one'))
+      if (process.env.DSH_TUI_ARCHIVE_ACTION_CAPTURE !== undefined) {
+        writeFileSync(process.env.DSH_TUI_ARCHIVE_ACTION_CAPTURE, app.lines().join('\n'))
+      }
+      app.write('\x1b')
+      check('DSH: cancelling stop and archive keeps the running work',
+        await settled(() => !contains('Enter stop and archive')) && !app.calls.includes('stopArchive:archived-one'))
+      app.write('\x04')
+      await settled(() => contains('Archive session historical session'))
+      app.write('\r')
+      await settled(() => contains('Enter stop and archive'))
+      app.write('\r')
+      check('DSH: stop and archive updates the row through the Host action',
         await settled(() => contains('Archived session historical') && contains('Unarchive'))
-          && app.calls.filter(call => call === 'archive:archived-one').length === 1)
+          && app.calls.filter(call => call === 'stopArchive:archived-one').length === 1)
       await app.click('Unarchive')
       await settled(() => focused() && contains('Unarchived historical'))
     }
     app.write('\r')
     check(`${input}: Enter opens the recovered session`,
       await settled(() => app.calls.filter(call => call === 'resumeTo:archived-one').length === 2))
+  } finally { app.close() }
+}
+
+{
+  const app = await openSupervisor({
+    registry, cwd: alphaDir, cols: 80,
+    archivedSession: session({ id: 'archived-one', title: { text: 'historical session', source: 'prompt' } }),
+  })
+  try {
+    const contains = (text: string) => app.lines().some(line => line.includes(text))
+    await settled(() => contains('live session'))
+    app.write('live session')
+    await settled(() => app.lines().some(line => /❯.*live session/u.test(line)))
+    app.write('\x04')
+    await settled(() => contains('Archive session live session'))
+    app.write('\r')
+    check('DSH: archiving the current session leaves its transcript',
+      await settled(() => app.calls.includes('archive:live-one') && app.calls.includes('archivedCurrent')))
   } finally { app.close() }
 }
 

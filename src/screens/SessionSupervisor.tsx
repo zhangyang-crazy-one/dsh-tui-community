@@ -69,6 +69,7 @@ export function SessionSupervisor({
   onOpenSession,
   onNewSession,
   onStopSession,
+  onCurrentArchived,
   approval,
   onApprove,
   liveStateOf,
@@ -84,6 +85,7 @@ export function SessionSupervisor({
   onNewSession(target: TuiWorkspaceTarget): Promise<boolean>
   /** Stop a background session of this terminal; false when it is not ours. */
   onStopSession(sessionId: string): Promise<boolean>
+  onCurrentArchived?(): void
   /**
    * The parked approval ask (any session's), so a background session's
    * permission prompt is answerable without leaving this screen — the one
@@ -114,6 +116,10 @@ export function SessionSupervisor({
     setSessionRename,
     confirmDelete,
     setConfirmDelete,
+    stopArchive,
+    setStopArchive,
+    archiving,
+    archivedAttachment,
     renameSession,
     deleteSession,
     entries,
@@ -169,7 +175,7 @@ export function SessionSupervisor({
     moveRail,
     moveSession,
     focusedSession,
-  } = useSessionSupervisor({ channel, home, onOpenSession, onNewSession, onStopSession, liveStateOf, columns, rows })
+  } = useSessionSupervisor({ channel, home, onOpenSession, onNewSession, onStopSession, onCurrentArchived, liveStateOf, columns, rows })
   const menuEntry = menu === undefined ? undefined : railEntries.find(entry => samePath(entry.path, menu.path))
   const menuActions = menuEntry === undefined ? [] : menuActionsFor(menuEntry)
 
@@ -187,6 +193,7 @@ export function SessionSupervisor({
   const [filterFocused, setFilterFocused] = useState(false)
   const cursorActive = approval === null && menu === undefined && tabMenu === undefined
     && rename === undefined && confirmRemove === undefined && sessionRename === undefined && confirmDelete === undefined
+    && !archiving && stopArchive === undefined
   const searchCursor = filterFocused || (!railVisible && activePane === 'rail')
   const nativeCursor = useNativeCursor()
   const newSessionCursorRef = useDeclaredCursor({
@@ -251,6 +258,12 @@ export function SessionSupervisor({
   }, [tabs, tab, switchTab])
 
   useInput((input, key) => {
+    if (archiving) return
+    if (stopArchive !== undefined) {
+      if (isPlainReturn(key)) void deleteSession(stopArchive.session, true)
+      else if (key.escape) setStopArchive(undefined)
+      return
+    }
     // Modal layers own the keyboard, in the same order they render.
     // The draft is read through a ref: keystrokes that arrive in one batch
     // (typing, then Enter) must commit everything typed, not the last render.
@@ -367,7 +380,7 @@ export function SessionSupervisor({
         setQuery('')
         return
       }
-      onClose()
+      if (!archivedAttachment) onClose()
       return
     }
     if (key.tab) {
@@ -893,6 +906,19 @@ export function SessionSupervisor({
           <Text color="error">
             {truncateWidth(` ${t(archiveSessions ? 'supervisor-archive-confirm' : 'supervisor-delete-confirm', { name: listedSessions.find(candidate => candidate.id === confirmDelete)?.title.text ?? confirmDelete })}`, columns - 3)}
           </Text>
+        </Box>
+      )}
+      {stopArchive !== undefined && (
+        <Box flexShrink={0} flexDirection="column" paddingX={1}>
+          <Text color="error">{t('supervisor-stop-archive-confirm')}</Text>
+          <Text>{truncateWidth(stopArchive.session.title.text, columns - 2)}</Text>
+          {stopArchive.activity.map(({ kind, labels }, index) => {
+            const title = kind === 'turn' ? t('supervisor-archive-turn')
+              : kind === 'job' ? t('supervisor-archive-job')
+                : kind === 'subagent' ? t('supervisor-archive-subagent')
+                  : kind === 'schedule' ? t('supervisor-archive-schedule') : kind
+            return <Text key={`${kind}-${index}`}>{truncateWidth([title, ...labels].join(' '), columns - 2)}</Text>
+          })}
         </Box>
       )}
       {rename !== undefined && (

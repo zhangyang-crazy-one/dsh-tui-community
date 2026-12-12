@@ -7029,6 +7029,16 @@ export function Chat({
      * about which session is waiting for input.
      */
     const agentRowOf = (sessionId: string) => agentViewRows.find(row => row.id === sessionId)
+    const finishSupervisorNavigation = () => {
+      suppressLogoIntroRef.current = true
+      setAgentViewReturnId(undefined)
+      setSupervisorOpen(false)
+      // 显式进入另一个会话时收起落地页和会话列表，清掉旧会话的落地页草稿。
+      setLaunchpadOpen(false)
+      setLaunchpadFocus(-1)
+      changeLaunchpadDraft('', 0)
+      repaintTranscript()
+    }
     const supervisorNode = (
       <SessionSupervisor
         channel={channel}
@@ -7042,35 +7052,16 @@ export function Chat({
           const result = await channel.resumeTo(sessionId)
           if (!result.ok) return result
           channel.notify(t('resume-resumed'))
-          suppressLogoIntroRef.current = true
-          setAgentViewReturnId(undefined)
-          setSupervisorOpen(false)
-          // 第七版：明确选中一个会话 = 有意导航（与 Esc「退出」相对）——浏览页
-          // 与盖在它底下的落地页**一起收**，人落在那个会话的聊天页。只收浏览页
-          // 会露出启动页，正是用户实测的「选完会话还是回到启动页」。落地页的
-          // 草稿/焦点也按 submitLaunchpad 同一口径清掉（进入的是别的会话，旧草稿
-          // 不该跟过去）。
-          setLaunchpadOpen(false)
-          setLaunchpadFocus(-1)
-          changeLaunchpadDraft('', 0)
-          repaintTranscript()
+          finishSupervisorNavigation()
           return result
         }}
         onNewSession={async (target) => {
           const ok = await channel.switchWorkspace(target)
-          if (ok) {
-            suppressLogoIntroRef.current = true
-            setAgentViewReturnId(undefined)
-            setSupervisorOpen(false)
-            // 同 onOpenSession：新建/切工作区会话也是有意导航，落地页一并收。
-            setLaunchpadOpen(false)
-            setLaunchpadFocus(-1)
-            changeLaunchpadDraft('', 0)
-            repaintTranscript()
-          }
+          if (ok) finishSupervisorNavigation()
           return ok
         }}
         onStopSession={async (sessionId) => channel.stopBackgroundAgent?.(sessionId) ?? false}
+        onCurrentArchived={finishSupervisorNavigation}
         liveStateOf={(sessionId) => {
           const row = agentRowOf(sessionId)
           if (row !== undefined) return { status: row.status, live: row.live, current: row.current, summary: row.summary }

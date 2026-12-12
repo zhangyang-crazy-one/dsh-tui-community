@@ -59,6 +59,15 @@ export interface BackendGoalsHost {
   clear(): Promise<boolean>
 }
 
+export interface SessionArchiveActivity {
+  readonly kind: string
+  readonly labels: readonly string[]
+}
+
+export type SessionArchiveResult =
+  | { readonly kind: 'active'; readonly activity: readonly SessionArchiveActivity[] }
+  | { readonly kind: 'archived'; readonly current?: 'switched' | 'attached' }
+
 /**
  * The public channel surface a screen renders: the full transcript and live
  * status snapshot (tokens, spinner, working activity, goals, todos, loaded
@@ -759,7 +768,7 @@ export interface ChannelUi {
   importForeignSession(agentId: string, key: string): Promise<ForeignImportOutcome>
   /** Change the Host's archive set without opening the session. */
   readonly sessionArchive: {
-    archive?(sessionId: string): Promise<void>
+    archive?(sessionId: string, stopActivity?: boolean): Promise<SessionArchiveResult>
     unarchive(sessionId: string): Promise<void>
   } | undefined
   /** Trailing exchanges of a persisted session, for the browser's preview. */

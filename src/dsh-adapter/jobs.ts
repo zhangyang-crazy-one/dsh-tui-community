@@ -10,6 +10,8 @@ export type { BackgroundJobOutputChannel, BackgroundJobOutputLine, BackgroundJob
 export interface BackgroundJobSnapshot {
   /** Registry-issued id (`<kind>-N`, e.g. `pwsh-3`). */
   id: string
+  /** Owning session, absent for jobs shared across sessions. */
+  owner?: string
   /** Producer kind (`bash`, `pwsh`, `subagent`, `pty-send`, …). */
   kind: string
   /** One-line label — the command or delegation description. */
@@ -75,6 +77,8 @@ export interface JobsRuntime {
   list(caller?: string): BackgroundJobSnapshot[]
   /** Request cancellation by id; resolves to 'requested'/'already-finished'. */
   kill(id: string, caller?: string, reason?: string): unknown
+  /** Observe settlement through the host's job controller. */
+  wait?(id: string, timeoutMs: number, caller?: string, signal?: AbortSignal): Promise<BackgroundJobSnapshot>
   /**
    * Kernel event bus (the real `JobRegistry.events` surface). Present on
    * modern kernels: lifecycle events re-read the roster, `output` events
