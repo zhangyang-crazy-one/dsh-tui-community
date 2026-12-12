@@ -861,8 +861,8 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'pit-minimal',
     group: 'pitfalls',
-    zh: '内核「极简模式」预设不压缩、不剪枝：长会话可能撞上限，/compact 与问卷也不可用（与「极简界面」无关）',
-    en: 'Minimal preset: no compaction or pruning — long sessions can hit the limit (not the Minimal UI)',
+    zh: '极简界面只调整显示。内核预设的 /compact 可用性由当前宿主决定。',
+    en: 'Minimal UI changes the display. The active host preset determines whether /compact is available.',
   },
   {
     id: 'pit-mouse-mode',

@@ -8,9 +8,8 @@
  *
  * This is the INTERFACE switch only. It is unrelated to the kernel's agent
  * preset `minimal` (极简模式 / "Minimal"), which changes the model-facing
- * world (a single persistent-shell tool — bash on POSIX, pwsh on Windows —
- * with no compaction, no plan mode and no runtime context). Renamed from
- * `minimalMode` so the two concepts cannot be read as one.
+ * world according to the active host's preset composition. Renamed from
+ * `minimalMode` to distinguish the display preference from the preset.
  */
 
 let minimalUi = false
