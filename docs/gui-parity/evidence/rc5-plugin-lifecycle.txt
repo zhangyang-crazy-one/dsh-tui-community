@@ -32,3 +32,28 @@ GET /dist/dsh-parity-lifecycle-fixture-1.0.0.tgz 200
 卸载 registry 安装的插件后，依赖、锁文件与包路径均消失。
 移除索引后，Discover 显示 No plugin indexes yet。
 /plugin market 在社区 TUI 中返回 Unknown subcommand: market。
+
+2026-12-13 Asia/Shanghai · Fedora 44 · 本地 rc.5 移植版 c25830c041
+
+内置 Node 24.21.0 与 pnpm 11.28.5 对照
+每次只安装一个无依赖本地目录包。1、2 是同包名的不同目录和不同源码版本。
+每次 pnpm remove 均返回 0。表中 import 为卸载后独立启动的 Node 进程。
+
+布局          依赖与锁文件   node_modules/包名    import
+hoisted       已移除         两次均仍为链接       1、2
+isolated      已移除         两次均无条目         均未找到模块
+未指定布局    已移除         两次均无条目         均未找到模块
+
+Desktop PR #4 修复后的实机记录
+两个 profile 均设 nodeLinker: hoisted。测试通过 Linux computer-use 查看窗口，
+通过 AT-SPI、回环 CDP 和专用 PTY 操作。先安装 1.0.0，启用、停用、确认移除，
+再安装另一目录的 2.0.0 并重复。Desktop 两次加载在 PID 1061107，TUI 在 PID 1141541。
+TUI 第二次先取消移除，包保持停用，清单、锁文件与链接保留，独立导入为 2。
+两端共四次确认移除后，依赖、组合、锁文件与链接均无该包。独立导入均返回
+ERR_MODULE_NOT_FOUND。两个本地源目录的内容摘要始终与安装前一致。
+正式安装后复用 Desktop 测试 profile 重启，插件管理页加载完成，原条目消失，
+加载记录仍只有版本 1 和 2 各一次。测试还核对了清单和锁文件。
+
+两版宿主均先复现旧行为，再检查服务与 CLI。私有仓库基线 12 文件 327 项、
+rc.5 移植版 17 文件 467 项通过。operations.ts 与 install-spec.ts 的语句、
+分支、函数、行覆盖率均为 100%。运行时清单及只读挂载校验 31,444 个文件。

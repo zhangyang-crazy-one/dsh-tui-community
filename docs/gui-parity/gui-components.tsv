@@ -18,7 +18,7 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 330	@deepseek-ai/dsh-client-ui-settings	随 profile 及依赖激活	59	已验证：进入 Desktop Settings 并切换 General、Models 与 Built-in plugins
 333	@deepseek-ai/dsh-client-ui-settings-general	随 profile 及依赖激活	113	已验证：主题、会话字号和新会话默认权限保存后重启读回；既有权限保持
 336	@deepseek-ai/dsh-client-ui-settings-models	随 profile 及依赖激活	483	已验证：编辑 provider 显示名和 Base URL，写回 profile，下一请求经 Magpie 返回 HTTP 200
-342	@deepseek-ai/dsh-client-ui-plugin-manager	随 profile 及依赖激活	366	已验证。两端从同一索引选定 npm 版本，Git 固定提交更新及错误版本回滚通过。TUI 更新 Git 包后需要重启，Desktop 卸载本地目录仍留链接。见 PR #5。
+342	@deepseek-ai/dsh-client-ui-plugin-manager	随 profile 及依赖激活	366	已验证。两端卸载本地插件后独立导入均失败。npm 与 Git 更新在原进程加载新版，错误版本回滚通过。见社区 PR #5、宿主 PR #4 和 #5。
 347	@deepseek-ai/dsh-client-ui-settings-plugin-inventory	随 profile 及依赖激活	29	已验证：内置插件清单展开 time-context，读取启用状态与包定义
 350	@deepseek-ai/dsh-client-ui-conversation	随 profile 及依赖激活	914	已验证：文本、历史、双向续聊、真实模型
 353	@deepseek-ai/dsh-client-ui-approval	随 profile 及依赖激活	35	已验证：修复版 TUI 在 Web 断开后允许一次；Web 可拒绝并撤下 TUI 审批卡；两次均只落一条决定，见 PR #30

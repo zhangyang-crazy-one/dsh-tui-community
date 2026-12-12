@@ -38,7 +38,7 @@
 | 会话内交互终端、浏览器 | Desktop → `dsh-tui terminal` → Desktop 已验证可接续同一活体 PTY（PR #34）。配套 Desktop 构建与 `dsh-tui browser` 实测可接续原标签和表单，切换会话后可重新选中原页（PR #41）。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。修复版 TUI 可以从父会话的 Transcript 打开成员输入、回复和错误，也可按子会话 ID 独立恢复。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。同一宿主的 TUI 可批准或退回计划，独立进程接管未决问卷未验证。 |
-| 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
+| 插件、设置和快捷键 | 两端安装、启用、停用并卸载本地插件。新进程导入验证了卸载结果。npm 和 Git 的更新都在同一进程释放旧版并加载新版，错误版本触发回滚。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。本地链接清理和虚拟存储链接刷新需要配套的宿主修复。 |
 | 逐消息反馈与会话外部应用 | 反馈实现分支已验证 TUI 提交差评 → Desktop 读回并改为好评 → TUI 读回评级、分类及说明并撤销 → Desktop 读回撤销。Desktop 的 `Open in` 与独立及混合 profile 的 TUI `/open-in` 均列出 Files、Cursor、VS Code、Ghostty，并以 Files 打开会话工作目录。 | [反馈双端实测](evidence/rc5-message-feedback-cross-surface.txt) · [反馈 PR #10](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/10) · [外部应用实测](evidence/rc5-goal-feedback-open-in.txt) · [外部应用 PR #11](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/11) |
 
 ## 同版侧栏与工作区导航
@@ -213,9 +213,17 @@
 
 ### 最终安装品
 
-Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `35ef63b36ad67e9074bc966c29c6041750bee195`，SHA-256 `edf9dbf220dd530de6ba7a69a06e665f00fcd8233344b869d6aa19fabfee41f5`。打包目录与只读挂载各校验 31,444 个宿主文件。应用启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
+Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `cc10338d8b9cb68408a2a0f310fa2dc7c1e8cb10`，文件大小 356,751,864 字节，SHA-256 `9c6ff585bde5ed0632523fd6903a11cc6fb03b806f2bab68989d67fac49e23af`。打包目录与只读挂载各校验 31,444 个宿主文件。安装后重启，插件详情显示 Git 和 npm 两个测试包均以 `2.0.0` 运行。启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
 
-本地 rc.5 分支依次包含活动浏览器接续 `dcae520400`、PNG 处理 `0145f89515` 和调度库单写入者 `35ef63b36a`。对应的三个 Desktop 草稿以私有仓库 `0.2.1-alpha.2` 为基线，分别见 [Desktop PR #1](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/1)、[Desktop PR #2](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/2) 和 [Desktop PR #3](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/3)。文中的交互记录来自各项修复加入后的实测，最后加入的 Cordis 类型目录另经挂载校验和双宿主重启复测。
+以下改动依次加入本地 rc.5。对应草稿都以私有仓库 `0.2.1-alpha.2` 为基线，实机记录取自加入相应修复后的版本。
+
+| 变更 | 本地 rc.5 提交 | 私有仓库 |
+| --- | --- | --- |
+| 活动浏览器接续 | `dcae520400` | [Desktop PR #1](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/1) |
+| PNG 处理 | `0145f89515` | [Desktop PR #2](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/2) |
+| 调度库单写入者 | `35ef63b36a` | [Desktop PR #3](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/3) |
+| 卸载本地插件时清理原链接 | `c25830c041` | [宿主 PR #4](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/4) |
+| 更新插件时解析虚拟存储中的新目录 | `cc10338d8b` | [宿主 PR #5](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/5) |
 
 ### 同版 AppImage 复测
 
@@ -261,17 +269,18 @@ Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness
 
 ### 同版插件生命周期与索引
 
-2026-12-12 在 Fedora 44 上使用 Desktop `0.2.2-rc.5` 和社区 TUI `0.20.2`，分别在隔离 profile 操作同一个无依赖测试 bundle。Linux computer-use 捕获实际 Desktop 和 Ptyxis 窗口。通过界面状态、profile 组合、依赖清单、锁文件和插件写入的加载标记交叉核对。[界面与配置摘录](evidence/rc5-plugin-lifecycle.txt)
+2026-12-12 至 2026-12-13 在 Fedora 44 上使用 Desktop `0.2.2-rc.5` 和社区 TUI `0.20.2`，分别在隔离 profile 操作同一个无依赖测试 bundle。Linux computer-use 捕获实际 Desktop 和 Ptyxis 窗口。通过界面状态、profile 组合、依赖清单、锁文件、独立进程导入和插件写入的加载标记交叉核对。[界面与配置摘录](evidence/rc5-plugin-lifecycle.txt)
 
 | 操作 | Desktop | 社区 TUI |
 | --- | --- | --- |
 | 安装本地目录 | Plugins → Add plugin 安装后初始停用，点击 `Enable now` 后组合清单加入 bundle 并写入加载标记。 | `/plugin install` 确认后显示 `applied`，同一次安装激活 bundle 并写入加载标记。 |
 | 停用与再次启用 | 切换至停用后组件详情显示 `1 total · 1 off`，组合清单移除 bundle，依赖仍在。 | `/plugin disable` 移除组合项并保留依赖，`/plugin enable` 重新加入组合并产生第二条加载标记。 |
-| 卸载本地目录 | 确认后界面、依赖、组合和锁文件均移除该插件，`node_modules` 仍保留指向夹具的符号链接。 | `/plugin remove` 确认后返回 `applied`，依赖、组合、锁文件与链接均移除。夹具缺少 TUI 声明，界面提示无法判定插件自有数据的残留。 |
+| 卸载本地目录 | 原版在 `hoisted` 下仍留下可加载的链接。宿主 PR #4 修复后，两个目录下的同名包先后卸载，原链接均移除，源文件摘要一致。重启后条目消失。 | `/plugin remove` 取消保留依赖、锁文件和链接。确认后返回 `applied`，两版均无法再由独立进程导入。夹具缺少 TUI 声明，界面提示无法判定插件自有数据的残留。 |
 | 自定义索引与指定版本 | 启用 Custom plugin indexes，添加回环地址的索引并打开条目详情。从本地 registry 安装 `1.0.0`，索引与安装态在重启后读回。卸载该 registry 安装的插件会移除包路径。删除索引后 Discover 回到空状态。 | 社区基线的 `/plugin market` 返回 `Unknown subcommand`。[实现 PR #5](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/5) 在同版宿主验证了索引管理、查询、版本详情与确认安装。两端从同一索引选 `1.0.0` 后，profile 均写入精确版本并保持停用。[同索引实测](evidence/rc5-market-parity.txt) |
-| 固定提交安装、更新与回滚 | 通过同一个本地 HTTPS Git 源安装 `1.0.0`。启用后更新至 `2.0.0`，同进程加载新版。索引故意把 `1.0.0` 的提交标记为 `3.0.0` 时，宿主拒绝替换并恢复已启用的 `2.0.0`。 | [实现 PR #5](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/5) 的 `/plugin market update` 确认前可取消；确认后换成同一 `2.0.0` 提交并保留启用态。同进程的加载标记仍是 `1.0.0`，重启才加载新版。伪标 `3.0.0` 同样被拒绝，依赖、锁文件、模块版本和启用态均恢复。[Git 实测](evidence/rc5-git-market-parity.txt) |
+| npm 更新 | 在 Installed 中把运行中的 `1.0.0` 更新至 `2.0.0`，同一进程先释放旧版再加载新版。 | 社区 PR #5 从同一索引选取目标版本，取消后清单一致。确认后 `hoisted` 与修复后的 `isolated` 均在原进程加载新版。 |
+| 固定提交安装、更新与回滚 | 回环 HTTPS Git 源更新至 `2.0.0`，详情显示 README 和正在运行的新版。索引把 `1.0.0` 的提交标记为 `3.0.0` 时，宿主拒绝替换并恢复已启用的 `2.0.0`。 | [社区 PR #5](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/5) 提供 `/plugin market update`。原版使用 `isolated` 时会重新加载旧版。宿主 PR #5 修复后，原测试配置、`isolated` 和 `hoisted` 均在同一进程加载新版。错误版本回滚单独在前轮核对。[Git 与 npm 更新实测](evidence/rc5-git-market-parity.txt) |
 
-Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂载，单独记录验收结果。52 项基础 GUI 组件矩阵按原发布组合统计。
+Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂载，单独记录验收结果。旧版基础矩阵含 52 项，rc.5 组件清单按发布组合统计 56 项。
 
 ### 同版审批、计划和会话接续
 
@@ -503,7 +512,7 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 
 ### Workbuddy 工具回执
 
-按 V4 的 `request/context` 筛出 17 份仅使用 `magpie-local/workbuddy/deepseek-v4.1-flash` 的会话。合并 `request/header` 中的工具名，得到 40 项。逐项按 `callId` 和 `toolCallId` 配对并检查结果内容，39 项有成功回执，`read_image` 有错误回执。该数字表示已观察到的工具种类。抽取样本时排除了继承父会话历史的重复记录。[工具名、预设、会话 ID、事件序号和结果](evidence/workbuddy-tools.tsv)
+按 V4 的 `request/context` 筛出 17 份仅使用 `magpie-local/workbuddy/deepseek-v4.1-flash` 的会话。合并 `request/header` 中的工具名，得到 40 项。逐项按 `callId` 和 `toolCallId` 配对并检查结果内容，39 项有成功回执，`read_image` 有错误回执。每种工具在表中保留一条代表性回执，共涉及 7 个会话 ID。抽取样本时排除了继承父会话历史的重复记录。[工具名、预设、会话 ID、事件序号和结果](evidence/workbuddy-tools.tsv)
 
 - `11d24c0f-33de-4138-a2af-557e69b02d10` 第 18、19 号事件由真实模型调用 `web_search`。本地固定搜索服务返回 `QA-LOCAL-INDEX-927`。第 23、26 号事件的 Bash 输出超过 8,192 字节，完整文件为 12,001 字节。第 29 号回复在两端一致。
 - `486c048d-2d52-4044-96ec-f5b6257e1604` 第 45、46 号事件载入工作区技能，读到 `QA-SKILL-BODY-382`，第 65、66 号事件查询本地测试元数据提供者，读到 `QA-INSPECT-READ-537`。

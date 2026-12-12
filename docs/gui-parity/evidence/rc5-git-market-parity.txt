@@ -23,4 +23,41 @@ TUI 转录为 Plugin update failed · unexpected-package / The host restored 2.0
 组合清单保留插件，加载标记再次出现 2.0.0。
 
 此轮验证 Git 更新、失败恢复及重启回读。Git 详情文档请求在本地夹具上返回 fetch
-错误。npm 索引安装在前轮实测，npm 索引更新待实机复测。
+错误。npm 索引安装在前轮实测，npm 索引更新见下方复测。
+
+2026-12-13 Asia/Shanghai · Fedora 44 · 同一回环 HTTPS 索引
+社区插件市场分支 a1feb35341eb0afc154f681edecba3d72d18831f。
+Git 和 npm 夹具都在激活及释放时写入版本与 PID，另用独立的 Node 进程核对导入结果。
+本轮重新创建的 Git 仓库包含 README，两个提交为
+1.0.0 = 118e41f88cf191bd980c4433c6a4bd8ea818a040
+2.0.0 = fa09d18529c23fe7c8bf1998df5009c55c7efc1a
+
+宿主 c25830c041 的布局对照
+下表依次为旧版激活、释放、重新激活。每行三次调用均来自同一进程。
+
+入口与布局                         PID      Git 版本序列       npm 版本序列
+Desktop hoisted                    1310061  1 → 1 → 2          1 → 1 → 2
+社区 TUI 入口 hoisted              1291981  1 → 1 → 2          1 → 1 → 2
+DSH CLI 加载 TUI，hoisted          1356477  1 → 1 → 2          未测
+DSH CLI 加载 TUI，原始测试配置     1419743  1 → 1 → 1          未测
+DSH CLI 加载 TUI，isolated         1448440  1 → 1 → 1          未测
+
+原始测试配置未指定 nodeLinker，实际包入口是指向 .pnpm 的链接。以上五行 Git
+更新后的依赖、锁文件与新进程导入都是 2.0.0。旧进程中最后一次激活的版本取自
+夹具标记。Desktop Git 详情最初无法读取 README。为临时测试用户单独配置回环
+地址的证书后，点 Retry 即显示 git fixture 2.0.0 和对应文档。
+
+宿主 cc10338d8b 加入解析修复后，DSH CLI 加载社区 TUI 的实测
+布局                               PID      Git 版本序列       npm 版本序列
+原始测试配置                       1920064  1 → 1 → 2          未测
+isolated                           1917039  1 → 1 → 2          1 → 1 → 2
+hoisted                            1921932  1 → 1 → 2          未测
+
+三组 Git 更新均保留启用状态，锁文件对应 2.0.0 的完整提交。isolated 下取消 npm
+更新后，清单逐字节一致，旧版持续运行。确认更新后同一 PID 加载新版。Linux
+computer-use 读回 Ptyxis 的 Git 和 npm 更新回执。安装到应用目录后再打开 Desktop，
+Host 1962310 加载 Git 与 npm 的 2.0.0，插件详情中两者均为 Running。
+
+app-boot 测试覆盖两个布局的包解析。私有分支 20 个文件 5,611 项、rc.5 移植版
+21 个文件 5,676 项通过。resolver.ts 的语句、分支、函数与行覆盖率均为 100%。
+回归同时断言 ESM、CommonJS、嵌套依赖和指向旧版的别名。
