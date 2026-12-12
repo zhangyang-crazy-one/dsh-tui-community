@@ -577,6 +577,7 @@ const MSG = {
       `Usage: dsh-tui|dst [command] [options] [path|url]\n\n` +
       `Commands:\n` +
       `  run / -p              Run one non-interactive DSH task (dst cli --help)\n` +
+      `  terminal              List or attach to a live Host terminal (dst terminal --help)\n` +
       `  cli <command>          Independent automation CLI and management commands\n` +
       `  dsh <argv...>          Forward native DSH arguments unchanged\n` +
       `  update                 Align the TUI, dsh engine and global launcher as one set\n` +
@@ -599,6 +600,7 @@ const MSG = {
       `用法：dsh-tui|dst [命令] [选项] [路径|URL]\n\n` +
       `命令：\n` +
       `  run / -p              无界面运行单个 DSH 任务（dst cli --help）\n` +
+      `  terminal              列出或接续宿主的活动终端（dst terminal --help）\n` +
       `  cli <命令>             独立自动化 CLI 与管理命令\n` +
       `  dsh <参数...>          原样转交官方 DSH CLI\n` +
       `  update                 一次对齐 TUI、dsh 引擎与全局启动器\n` +
@@ -692,6 +694,17 @@ if (subcommand === 'help' || subcommand === '--help' || subcommand === '-h') {
 if (subcommand !== 'doctor' && nodeSupported === false) {
   console.error(msg('nodeUnsupported'))
   process.exit(1)
+}
+if (subcommand === 'terminal') {
+  const relativeEntry = join('dsh-adapter', 'terminal-handoff', 'cli.js')
+  const profileEntry = resolvePkgEntry(profilePkgDir, relativeEntry)
+  const entry = existsSync(profileEntry) ? profileEntry : resolvePkgEntry(ownDir, relativeEntry)
+  if (!existsSync(entry)) {
+    console.error('[dsh-tui] Terminal handoff entry is missing. Update or reinstall the package.')
+    process.exit(3)
+  }
+  const { main } = await import(pathToFileURL(entry).href)
+  process.exit(await main(process.argv.slice(3)))
 }
 // CLI is a separate, uncompiled application. Never bootstrap/render the TUI for
 // automation. A migrated single-file launcher prefers the updated profile copy.
