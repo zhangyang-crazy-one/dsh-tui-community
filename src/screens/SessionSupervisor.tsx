@@ -105,6 +105,7 @@ export function SessionSupervisor({
   const {
     dshBackend,
     archiveSessions,
+    canArchive,
     archiveFilter,
     canUnarchive,
     cycleArchiveFilter,
@@ -282,7 +283,7 @@ export function SessionSupervisor({
       if (isPlainReturn(key)) {
         const target = listedSessions.find(candidate => candidate.id === confirmDelete)
         setConfirmDelete(undefined)
-        if (target !== undefined) deleteSession(target)
+        if (target !== undefined) void deleteSession(target)
       } else if (key.escape) {
         setConfirmDelete(undefined)
       }
@@ -436,8 +437,7 @@ export function SessionSupervisor({
       if (focusedSession !== undefined) stopSession(focusedSession)
       return
     }
-    // Another backend's stored sessions are renamed / deleted through its
-    // catalog (the DSH screen keeps its keys exactly as they were).
+    // Another backend's stored sessions are renamed through its catalog.
     if (!dshBackend && isMod(key) && input === 'r') {
       if (activePane === 'list' && focusedSession !== undefined) {
         const next = { id: focusedSession.id, draft: focusedSession.title.text }
@@ -446,8 +446,10 @@ export function SessionSupervisor({
       }
       return
     }
-    if (!dshBackend && isMod(key) && input === 'd') {
-      if (activePane === 'list' && focusedSession !== undefined) setConfirmDelete(focusedSession.id)
+    if ((canArchive || !dshBackend) && isMod(key) && input === 'd') {
+      if (activePane === 'list' && focusedSession !== undefined && !(dshBackend && focusedSession.archived)) {
+        setConfirmDelete(focusedSession.id)
+      }
       return
     }
     if (isPlainReturn(key)) {
@@ -557,7 +559,8 @@ export function SessionSupervisor({
 
   const listHint = canUnarchive && focusedSession?.archived === true
     ? t('supervisor-hint-unarchive')
-    : dshBackend ? t('supervisor-hint-list') : t(archiveSessions ? 'supervisor-hint-list-archive' : 'supervisor-hint-list-backend')
+    : dshBackend ? t(canArchive ? 'supervisor-hint-list-dsh-archive' : 'supervisor-hint-list')
+      : t(archiveSessions ? 'supervisor-hint-list-archive' : 'supervisor-hint-list-backend')
   const archiveFilterLabel = t(archiveFilter === 'all' ? 'supervisor-archive-filter-all'
     : archiveFilter === 'archived' ? 'supervisor-archive-filter-only' : 'supervisor-archive-filter-active')
   const railHint = rename !== undefined

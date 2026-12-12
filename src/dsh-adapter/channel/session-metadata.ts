@@ -295,14 +295,18 @@ export function createSessionMetadataActions(ctx: Context, deps: {
   }
 
   const registry = ctx.get('workspaceRegistry') as WorkspaceRegistry | undefined
+  const changeArchive = async (write: () => Promise<void>): Promise<void> => {
+    deps.owner.assertActive()
+    await write()
+    if (!deps.owner.current()) return
+    listing.invalidate()
+    deps.emit()
+  }
   const sessionArchive = typeof registry?.unarchiveSession === 'function' ? {
-    async unarchive(sessionId: string): Promise<void> {
-      deps.owner.assertActive()
-      await registry.unarchiveSession(SessionId(sessionId))
-      if (!deps.owner.current()) return
-      listing.invalidate()
-      deps.emit()
-    },
+    ...(typeof registry.archiveSession === 'function' && {
+      archive: (sessionId: string) => changeArchive(() => registry.archiveSession(SessionId(sessionId))),
+    }),
+    unarchive: (sessionId: string) => changeArchive(() => registry.unarchiveSession(SessionId(sessionId))),
   } : undefined
 
   return {
