@@ -45,8 +45,9 @@ const ENTRY_POINTS = [
   'src/api.ts',
   'src/jsx-runtime.ts',
   'src/dsh-adapter/invariant.ts',
-  // 6 internal launcher / host / worker entry points
+  // Internal launcher / host / worker entry points
   'src/dsh-adapter/host-entry.ts',
+  'src/dsh-adapter/browser-handoff/cli.ts',
   'src/dsh-adapter/plugin.ts',
   'src/update.ts',
   'src/dsh-adapter/migrate/entry.ts',
