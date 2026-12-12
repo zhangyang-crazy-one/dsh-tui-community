@@ -2,7 +2,7 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 89	@deepseek-ai/dsh-client-ui-open-in-app	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop、独立 TUI 及 Web + TUI 混合 profile 的应用列表一致，均以 Nautilus 打开会话工作目录；TUI 实现在 PR #11
 145	@deepseek-ai/dsh-client-ui-settings-account	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 255	@deepseek-ai/dsh-client-ui-theme	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切换浅色，TUI 打开主题预览；终端选项落盘待验
-264	@deepseek-ai/dsh-client-ui-shortcuts	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 搜索 New Session 显示 Ctrl+N；改键待验
+264	@deepseek-ai/dsh-client-ui-shortcuts	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 改键、冲突、重启和恢复默认；TUI 改键、重启和新建会话见 PR #28
 267	@deepseek-ai/dsh-client-ui-layout	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 左侧栏可折叠，工作区区域随之扩展
 270	@deepseek-ai/dsh-client-ui-renderer	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 回读 TUI 的文件引用、工具结果和模型回复
 273	@deepseek-ai/dsh-client-ui-session	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同 ID 双向恢复，Desktop 重命名、归档及取消归档；TUI 可给仍归档的会话追加回合

@@ -27,7 +27,7 @@
 | 会话内交互终端、浏览器 | 已验证 Desktop 的浏览器导航、地址恢复和同宿主 PTY 重连。关闭 Desktop 宿主后，独立 TUI 能恢复聊天；原 Bash 已退出，TUI 无浏览器接续入口。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
-| 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
+| 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
 | 逐消息反馈与会话外部应用 | 反馈实现分支已验证 TUI 提交差评 → Desktop 读回并改为好评 → TUI 读回评级、分类及说明并撤销 → Desktop 读回撤销。Desktop 的 `Open in` 与独立及混合 profile 的 TUI `/open-in` 均列出 Files、Cursor、VS Code、Ghostty，并以 Files 打开会话工作目录。 | [反馈双端实测](evidence/rc5-message-feedback-cross-surface.txt) · [反馈 PR #10](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/10) · [外部应用实测](evidence/rc5-goal-feedback-open-in.txt) · [外部应用 PR #11](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/11) |
 
 ## 同版侧栏与工作区导航
@@ -64,6 +64,16 @@
 | 只刷新 Desktop 界面 | 在同一宿主新开 Bash，PID `2225486`。刷新渲染页面后能看到原输出，执行后续命令得到 `RELOAD_POST:RETAIN_PTY_411:2225486`，验证 shell 和环境未重建。 |
 
 要接续同一活体 PTY 或浏览器标签，TUI 需要通过原宿主访问会话资源。当前独立 TUI 和 Desktop 进程轮流恢复只完成了聊天接续。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
+
+## 同版快捷键设置
+
+2026-12-12，在 Fedora 44 上对比 Desktop `0.2.2-rc.5` 与社区 TUI `0.20.2`。Linux computer-use 观察 Electron 和真实 Ptyxis 窗口，输入分别经本机调试接口和测试 PTY 提交。两端顺序使用同一隔离 `DSH_HOME`，快捷键分别保存在各自配置中。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop 改键、重启及恢复 | `Ctrl+/` 打开快捷键编辑，右侧栏绑定 `Ctrl+B` 时提示已被左侧栏使用。改为 `Alt+J` 后重启仍生效，旧 `Ctrl+Alt+B` 失效。将 `New Session` 改为 `Alt+N` 后，可从现有会话进入空白会话。取消恢复默认时设置文件不变，确认恢复后 `Ctrl+N` 和 `Ctrl+Alt+B` 再次生效。 |
+| TUI 改键和重启 | 侧栏绑定 `ctrl+r` 被拒且设置文件不变。改为 `alt+k` 即生效，旧 `Ctrl+B` 失效，重启后仍读回 `alt+k`。 |
+| TUI 新建会话 | 修复分支在 `/settings` → `Shortcuts` 保存 `Alt+N` 后，启动页和聊天页均能新建会话。两个会话的 V4 第 16 号事件各有一条 Magpie `workbuddy/deepseek-v4.1-flash` 回复。设置弹层优先接收输入，重启后绑定仍有效，原会话可通过 `/resume` 恢复。此动作默认留空。[修复 PR #28](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/28) |
 
 ## 多文件交付与改动
 
