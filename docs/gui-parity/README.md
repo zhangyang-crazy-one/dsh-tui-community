@@ -24,7 +24,7 @@
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
 | 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
-| 会话内交互终端、浏览器 | Desktop → `dsh-tui terminal` → Desktop 已验证可接续同一活体 PTY（PR #34）。Desktop 切换会话后保留原浏览器标签及表单输入，TUI 的活体浏览器入口仍待实现。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
+| 会话内交互终端、浏览器 | Desktop → `dsh-tui terminal` → Desktop 已验证可接续同一活体 PTY（PR #34）。配套 Desktop 构建与 `dsh-tui browser` 实测可接续原标签和表单，切换会话后可重新选中原页（PR #41）。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
 | 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
@@ -77,7 +77,7 @@
 | Desktop → `dsh-tui terminal` → Desktop | `GUI_PRE`、`TUI_POST`、`GUI_POST` 三段回显来自同一个 Bash PID `3321394`、同一个工作目录，环境变量 `DSH_HANDOFF_MARKER` 均为 `LIVE_ENV_671`。TUI 接管时 Desktop 显示只读，`Ctrl+]` 分离后 Desktop 用 **Take control** 接回。 |
 | 最终构建复测 | Linux computer-use 从 Ptyxis 读到三段回显。正常分离退出 0 并恢复 TTY。关闭隔离 Desktop 时，已接管的 CLI 报告宿主断开，退出 1 并恢复 TTY。 |
 
-活动浏览器接续仍待接入。浏览器 guest 由 Electron 进程持有，现有公开 Host 协议缺少发现和操作原标签的接口。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
+活动浏览器接续需要支持本机控制套接字的 Desktop 构建。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
 
 #### 活动浏览器的渲染和输入边界
 
@@ -90,7 +90,17 @@
 | 后退、前进和标签隔离 | guest `3` 的 Chromium 历史按原条目 ID 前进、后退，服务器未收到重载请求，表单值保留。独立的 guest `4` 另做真实链接点击和 Desktop 原生 Back、Forward，工具栏状态随导航更新，guest `3` 的内容保持。 |
 | 刷新 Desktop 渲染进程 | 旧 guest `3` 和 `4` 均销毁，Sidebar 显示 `Restore page`。恢复原地址后获得 guest `5`，表单为空，历史只有当前页。 |
 
-接入实现可沿用 Sidebar 已有的会话打开与 `focus(tabId)` 接缝。Electron 目前只按工作区存储分区登记 guest 租约，按会话发现需要由 Browser tab 挂载时登记会话 ID、标签 ID 和当前租约。开始控制时可先选中该标签并等待 viewport 就绪，再采集画面或提交输入。返回 Desktop 的导航应走现有 Electron 路径。本轮 CDP 探针提供可行性证据，正式 TUI 入口和生命周期契约待实现。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
+#### 正式浏览器入口与生命周期
+
+2026-12-12 在 Fedora 44 的 `0.2.2-rc.5` 源码上加入 Desktop、预加载桥和 Sidebar Browser 的配套改动，重建 AppImage 并校验 31,444 个运行时文件。使用 [PR #41](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/41) 的 `dsh-tui browser` 接管 `session-480c3489-a8b3-41ba-9421-ec6c3d677c2d` 的 `tab3`，Linux computer-use 读回 Desktop 和 80 列 Ptyxis。
+
+| 操作 | 观察结果 |
+| --- | --- |
+| 输入和历史 | 原页面里的 `DSH_GUI_1221` 经终端追加为 `DSH_GUI_1221_TUI_661`。两轮 `back`、`forward` 后，两端的标题、URL 和导航方向一致，历史长度 3，草稿仍在。真实链接点击、重载和手动刷新也已验证。 |
+| 会话和标签隔离 | 另一会话的目录为空，第二个控制端被拒绝。切走时 `tab3` 显示 `hidden` 并拒绝输入。`reveal` 回到原页。另开 `tab5` 后两页可分别列出，切回 `tab3` 后读到原来的 `ALPHA_LOCK_74`。 |
+| 退出与恢复 | 真实 PTY 收到 Sixel 帧并能往返导航。`quit` 退出 0，刷新 Desktop 窗口后退出 1，两条路径都恢复备用屏幕和 TTY 属性。刷新后目录为空，Desktop 的 **Restore page** 产生新页面，表单为空，历史长度 1。 |
+
+原始 AppImage 的浏览器只支持界面内操作。以上正式入口的验收使用启用了 `DSH_DESKTOP_BROWSER_SOCKET` 的配套构建。
 
 ## 预设、插件入口与会话日志设置
 
@@ -98,10 +108,15 @@
 
 | 功能 | 实测结果 |
 | --- | --- |
-| Agent preset | Desktop 的预设页和新会话菜单显示 Standard、PTC、Minimal、Creator。Minimal 详情列出 `read_image`、自动压缩和 `/compact`。AppImage 内的 `minimal.patch.yml` 配置了图像读取和 `command-compact`。TUI 基线只显示 ID。[PR #36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36) 的修复版显示四项名称和说明，可在空白会话切换 Standard 和 Minimal。偏好文件读回 `minimal`，执行 `/compact` 返回 `Nothing to compact`。本轮未发送模型消息，实际摘要未验证。 |
+| Agent preset | Desktop 的预设页和新会话菜单显示 Standard、PTC、Minimal、Creator。Minimal 详情列出 `read_image`、自动压缩和 `/compact`。AppImage 内的 `minimal.patch.yml` 配置了图像读取和 `command-compact`。TUI 基线只显示 ID。[PR #36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36) 的修复版显示四项名称和说明，可在空白会话切换 Standard 和 Minimal。偏好文件读回 `minimal`，执行 `/compact` 返回 `Nothing to compact`。另在 Desktop 创建的 Standard 会话中追加真实模型回合后执行 `/compact`，重开后验证摘要和续聊，见下文。 |
 | 插件入口 | 左侧 More 的 `Browse other plugins` 打开 Plugins 页面。`Create your plugin` 在无工作区时提示选择工作区，登记工作区后进入 Creator，并放入 `Create a DSH plugin with a left sidebar entry.` 草稿，未发送消息。会话其他位置的 More 入口及 TUI 对应操作待验。 |
-| 会话日志开关 | Desktop Settings → General 与 [PR #38](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38) 的 TUI `/settings` → General → Session log 均可关闭上传，各自隔离 profile 写入 `session-log-deepseek.config.enabled: false`。TUI 重启读回关闭，并保留原有 `maxBytes: 8192`。同一 TUI Host 使用合成会话调用 AppImage 内置的官方请求构建器，界面切换关、开、关时，`dsh_session_log` 依次缺席、出现（1 个事件）、缺席。验证截至 HTTP 发送前。 |
+| 会话日志开关 | Desktop Settings → General 与 [PR #38](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38) 的 TUI `/settings` → General → Session log 均可关闭上传，各自隔离 profile 写入 `session-log-deepseek.config.enabled: false`。TUI 重启读回关闭，并保留原有 `maxBytes: 8192`。同一 TUI Host 使用合成会话调用 AppImage 内置的官方请求构建器，界面切换关、开、关时，`dsh_session_log` 依次缺席、出现（1 个事件）、缺席。另用本机 HTTP 服务校验开关及送达回执，见下文。 |
 | 首页动画与未登录入口 | Desktop 点击首页空白处出现鲸鱼点阵，稍后画布像素读回为空。Desktop 侧栏有 `Sign in`，TUI 初次引导显示尚无订阅账号并提供登录选择与跳过。已登录账号详情、授权与退出待验。 |
+
+### 压缩后重开与日志上传回执
+
+- 真实模型。使用 PR #36 的 TUI 重开上述 `session-480c3489-a8b3-41ba-9421-ec6c3d677c2d`，补入项目名 `juniper` 和标记 `JN-494`。`/compact` 的 V4 事件序号为 36 `compaction/start`、37 `compaction/summary`、39 `compaction/end`，三者的 `compactionId` 均为 `7fc80c87-8515-4312-a57b-a65ecbe15311`。退出后在新进程中用同一 ID 恢复。Ptyxis 显示 `Summary folded`，仅询问项目名和标记，Magpie 经一次限流重试后回复了这两个值，见第 52 条 `assistant/message`。Minimal 的空会话与本次 Standard 有历史会话分别验收。
+- 合成会话和回环 HTTP。用同版官方 DeepSeek 适配器与 `session-log-deepseek` 组合，关闭时没有 `dsh_session_log`，开启时发送 `synthetic-test-1221` 的 V4 第 0 条事件。HTTP 400 后 `acceptedThrough` 为 -1，重试的日志字段与首次完全一致。HTTP 200 后只追加一条 `session-log-deepseek/delivery-accepted`，其 `sessionId` 为 `synthetic-test-1221`，`sessionFormatVersion` 为 4，`throughSeq` 为 0。后续请求 `afterSeq` 为 0，只含更晚事件。与现有上传和扩展回归合计 58 项通过。
 
 ## 同版快捷键设置
 
