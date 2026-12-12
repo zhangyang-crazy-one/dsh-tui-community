@@ -546,6 +546,8 @@ Windows `dsh-tui.cmd --resume` 使用 `~/.dsh-tui/resume.txt` 中最后选择的
 - 未声明 TUI 区块的命名空间以只读形式列出。
 - 需手工编辑 profile 配置（旧版为 `~/.dsh/settings.yaml`）。
 
+当 DSH 宿主提供会话日志上传设置时，在 **通用 → 会话日志** 切换「使用官方模型 API 时上传会话日志」。修改保存到当前 DSH profile 的 `session-log-deepseek.config.enabled`，立即影响后续官方 DeepSeek 模型请求。使用独立 profile 启动的 Desktop 和 TUI 各自保存这个值。
+
 ### Model 与 preset
 
 `/model` 在同一页展示模型列表与当前高亮模型的推理等级。DSH 额外显示提供商标签，首个为「最近使用」；打开时将当前模型记为最近一次使用并去重置顶，目录中仍可选的当前模型排在第一项并默认高亮。

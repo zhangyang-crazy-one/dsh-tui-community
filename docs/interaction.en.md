@@ -540,6 +540,8 @@ A full-screen scene (no scrollback pollution) over the whole session timeline:
 - Fields under the dsh-tui namespace are written to the active profile config (legacy: settings.yaml user layer) and take **effect immediately** (`lang`, `statusBar.*`, …).
 - Namespaces without a declared TUI section are listed read-only and need manual edits to the profile config (`~/.dsh/settings.yaml` on older hosts).
 
+When the DSH host exposes session-log upload settings, use **General → Session log** to toggle **Upload session log with the official model API**. The change is saved in the active DSH profile as `session-log-deepseek.config.enabled` and applies immediately to subsequent official DeepSeek model requests. Desktop and TUI each save their own value when they run separate profiles.
+
 ### Model and preset
 
 `/model` shows the model list and the highlighted model's reasoning effort on one page. DSH also has provider tabs, with **Recently used** first; opening records the current model as the latest use and moves it to the front without duplicates, initially focusing it when it is still in the catalog.
