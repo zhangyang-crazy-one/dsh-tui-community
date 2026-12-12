@@ -7,10 +7,10 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 270	@deepseek-ai/dsh-client-ui-renderer	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 回读 TUI 的文件引用、工具结果和模型回复
 273	@deepseek-ai/dsh-client-ui-session	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同 ID 双向恢复，Desktop 重命名、归档及取消归档；TUI 可给仍归档的会话追加回合
 280	@deepseek-ai/dsh-client-ui-sidebar	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：工作区树内切换会话、双向改名、手动排序与重启读回；TUI `/home` 同 ID 恢复
-284	@deepseek-ai/dsh-client-ui-sidebar-right	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：切换标签与会话可回到同一活体浏览器；社区 TUI 的活动资源入口待实现（Issue #26）
+284	@deepseek-ai/dsh-client-ui-sidebar-right	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切换标签与会话后保留原浏览器 guest；活动 PTY 通过 dsh-tui terminal 接续（PR #34）；TUI 浏览器接续待实现（Issue #26）
 293	@deepseek-ai/dsh-client-ui-sidebar-documentpreview	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PDF 第 1 页和 XLSX 单元格
 297	@deepseek-ai/dsh-client-ui-sidebar-browser	disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"	已验证：会话切换保留原 guest、后退能力和表单；退出后按保存地址重开页面。TUI 接续需 Desktop 提供接口（Issue #26）
-301	@deepseek-ai/dsh-client-ui-sidebar-terminal	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop → 终端探针 → Desktop 保留终端 ID、Bash PID、目录和环境；社区 TUI 的产品入口待实现（Issue #26）
+301	@deepseek-ai/dsh-client-ui-sidebar-terminal	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop → dsh-tui terminal → Desktop 保留终端 ID、Bash PID、目录、环境和回显；正常分离及宿主断开均恢复 TTY（PR #34）
 304	@deepseek-ai/dsh-client-ui-sidebar-files	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 逐层展开目录、跨会话切换根目录并预览同名文件；TUI `@` 定位后用 read 取得同一内容；多文件 diff 已验
 307	@deepseek-ai/dsh-client-ui-settings	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：进入 Desktop Settings 并切换 General、Models 与 Built-in plugins
 310	@deepseek-ai/dsh-client-ui-settings-general	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：主题、会话字号和新会话默认权限保存后重启读回；既有权限保持

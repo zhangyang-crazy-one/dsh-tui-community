@@ -24,7 +24,7 @@
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
 | 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
-| 会话内交互终端、浏览器 | Desktop → 终端探针 → Desktop 可操作同一活体 PTY。Desktop 切换会话后保留原浏览器标签及表单输入。社区 TUI 的两项产品入口仍待实现。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
+| 会话内交互终端、浏览器 | Desktop → `dsh-tui terminal` → Desktop 已验证可接续同一活体 PTY（PR #34）。Desktop 切换会话后保留原浏览器标签及表单输入，TUI 的活体浏览器入口仍待实现。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
 | 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
@@ -70,7 +70,14 @@
 | Desktop → 终端探针 → Desktop | 探针通过已认证 Host 的 `terminal/list` 找到终端 `d856a316-2fd5-4d50-a11f-a6287bc9dc07`，用 `terminal/attach` 读到 `DESKTOP_PRE` 的输出快照。探针写入 `TUI_POST` 后收到序号 1 的确认，Desktop 显示只读并可看到新输出。探针断开后，Desktop 选择 `Take control` 并写入 `DESKTOP_POST`。三次回显均为 Bash PID `2807105`、同一个隔离工作目录，环境变量值均为 `RETAIN_ORIGINAL_835`。 |
 | Desktop 浏览器切换标签和会话 | 本地夹具依次打开 `/first` 和 `/second`。在 `/second` 输入 `GUEST_DRAFT_284`，切换到 Bash 标签、建立另一个聊天会话，再返回原会话。读回同一个 Electron guest ID `3`、第二页标题 `LIVE_BROWSER_SECOND_918`、可用的 Back 按钮和原表单值。夹具只收到各一次页面请求。 |
 
-社区 TUI 的活体 PTY 入口需要 Desktop 向本地用户提供正式的连接授权。验证使用单独的探针和隔离启动凭据。浏览器 guest 由 Electron 主进程持有，现有公开 Host 协议缺少发现和操作原标签的接口。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
+2026-12-12，使用 [PR #34](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/34) 的正式 `dsh-tui terminal` 入口复测。Fedora 44 上的 Desktop `0.2.2-rc.5` AppImage 通过 Magpie 的 `workbuddy/deepseek-v4.1-flash` 收到 `LIVE_TUI_TERMINAL_PARITY_589`。Desktop profile 显式启用本机 Unix socket，CLI 在测试会话 `session-a4fe943f-6808-4375-80d6-631688575e49` 列出 Bash 终端 `d7460dd6-6f32-480e-9043-8f068c37115a`，查询另一会话返回空列表。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop → `dsh-tui terminal` → Desktop | `GUI_PRE`、`TUI_POST`、`GUI_POST` 三段回显来自同一个 Bash PID `3321394`、同一个工作目录，环境变量 `DSH_HANDOFF_MARKER` 均为 `LIVE_ENV_671`。TUI 接管时 Desktop 显示只读，`Ctrl+]` 分离后 Desktop 用 **Take control** 接回。 |
+| 最终构建复测 | Linux computer-use 从 Ptyxis 读到三段回显。正常分离退出 0 并恢复 TTY。关闭隔离 Desktop 时，已接管的 CLI 报告宿主断开，退出 1 并恢复 TTY。 |
+
+活动浏览器接续仍待接入。浏览器 guest 由 Electron 进程持有，现有公开 Host 协议缺少发现和操作原标签的接口。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
 
 ## 同版快捷键设置
 
