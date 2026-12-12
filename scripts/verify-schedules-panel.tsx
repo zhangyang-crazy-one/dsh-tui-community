@@ -45,7 +45,11 @@ const service: ScheduleDirectory = {
       stored = undefined
       return { id, deleted: true }
     }
-    stored = { ...stored, prompt: change.patch.prompt ?? stored.prompt }
+    const target = change.patch.target
+    stored = {
+      ...stored, prompt: change.patch.prompt ?? stored.prompt,
+      ...(target?.kind === 'session' ? { target } : {}),
+    }
     return stored
   },
   create: async task => {
@@ -156,6 +160,40 @@ try {
   key('\r')
   await see('delivery interval')
   assert.equal(runs, 2)
+  key('\x1b')
+  await see('Schedule rule')
+  key('b')
+  await see('new▏')
+  key('\r')
+  await see('Schedule rule')
+  assert.equal(attempts.length, 2, 'saving an unchanged target must not reserve a new session')
+  key('b')
+  await see('new▏')
+  key('\x15')
+  assert.ok(await settled(() => !screenHas(terminal, 'new▏')))
+  key('session-fixture')
+  await see('session-fixture▏')
+  console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
+  key('\r')
+  await see('Target session session-fixture')
+  assert.deepEqual(attempts[2], {
+    id, action: 'update', expectedUpdatedAt: initial.updatedAt,
+    patch: { target: { kind: 'session', sessionId: 'session-fixture' } },
+  })
+  key('b')
+  await see('session-fixture▏')
+  key('\x15')
+  assert.ok(await settled(() => !screenHas(terminal, 'session-fixture▏')))
+  await nextField('New session directory')
+  key('/tmp/next')
+  await see('/tmp/next▏')
+  stored = { ...initial, updatedAt: '2099-12-11T15:07:00.000Z' }
+  key('\r')
+  await see('This task changed elsewhere')
+  assert.deepEqual(attempts[3], {
+    id, action: 'update', expectedUpdatedAt: initial.updatedAt,
+    patch: { target: { kind: 'new_once', create: { cwd: '/tmp/next' } } },
+  })
 } finally {
   await app.unmount()
   terminal.dispose()
