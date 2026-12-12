@@ -595,7 +595,39 @@ try {
   const legacyKey = legacySections.find(section => section.ns === 'legacy-web')!
     .fields.find(field => field.secret !== undefined)!
   assert.equal(legacyKey.secret!.ref, 'LEGACY_SEARCH_KEY', 'the legacy API key control follows the apiKeyEnv Config')
+
+  const logNamespace = 'session-log-deepseek'
+  let logEnabled: (() => boolean) | undefined
+  root.loader.builtins.sessionLog = {
+    name: logNamespace,
+    Config: Schema.object({
+      enabled: Schema.boolean().default(true).volatile(),
+      maxBytes: Schema.number(),
+    }),
+    apply(_ctx: CordisContext, config: { enabled: { get(): boolean } }) {
+      logEnabled = () => config.enabled.get()
+    },
+  }
+  await root.loader.create({ id: logNamespace, name: 'cordis:sessionLog', config: { maxBytes: 4096 } })
+  await root.loader.await()
+  const upload = channel.settingsSections().find(section => section.ns === logNamespace)!
+  assert.equal(upload.page, undefined, 'session-log upload belongs to General')
+  assert.deepEqual(upload.fields.map(field => [field.path, field.kind]), [[['enabled'], 'boolean']])
+  const uploadForm = () => new SettingsForm(host, host.listNamespaces().find(view => view.ns === logNamespace), upload.fields)
+  const logField = upload.fields[0]!
+  const logForm = uploadForm()
+  assert.equal(logEnabled?.(), true, 'the mounted profile supplies the initial state')
+  logForm.edit(logField, 'false')
+  assert.equal(logEnabled?.(), true, 'the staged change takes effect only on save')
+  assert.equal(await logForm.save(), true, logForm.failureMessage)
+  assert.equal(logEnabled?.(), false, 'the settings form updates the mounted volatile Config')
+  assert.equal(uploadForm().field(logField).text, 'false', 'the reopened form reads the accepted value')
+  const logEntry = [...root.loader.entries()].find(entry => entry.id === logNamespace)
+  assert.equal(getPath(logEntry?.options.config, ['maxBytes']), 4096, 'the targeted write preserves the rest of the Config')
+  await removeEntryAndWait(logNamespace)
+  assert.equal(channel.settingsSections().some(section => section.ns === logNamespace), false, 'hosts without the namespace omit the setting')
   console.log('web settings OK: direct masked key input and credential-store writes, custom Config owners, live routing, API parameters, account/key auth, cancellation, failure, legacy fallback, pre-split Config fallback and 4 terminal layouts')
+  console.log('session-log settings OK: General placement, live profile mutation, readback, and missing-namespace handling')
 } finally {
   if (channel !== undefined) disposeChannelOwner(channel)
   globalThis.fetch = originalFetch
