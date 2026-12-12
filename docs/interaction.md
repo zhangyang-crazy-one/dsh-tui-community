@@ -24,7 +24,11 @@ DSH_TUI_SCHEDULE_SOCKET="$XDG_RUNTIME_DIR/dsh-tui-schedules/desktop.sock" dsh-tu
 
 打开 `/schedules` 查看、编辑和删除任务，或查看投递历史。列表中按 `n` 手动创建任务，用 `Tab` 切换字段。一次性任务填写带时区的 ISO 日期时间，重复任务填写 `DTSTART` 和 `RRULE`。详情页按 `x` 确认立即投递，`r` 刷新列表或当前任务。投递由 Desktop 宿主执行。两端使用同一个 `DSH_HOME` 时，Desktop 释放写入权后，TUI 可以打开已有的投递目标会话。
 
-未配置 socket 时，`/schedules` 使用当前宿主提供的调度服务。已配置的 Desktop 连接失败时，面板显示错误。
+在任务详情按 `b` 修改投递目标。输入会话 ID 投递到已有会话，留空会在首次投递时新建会话并复用，输入 `new` 则每次投递都新建会话。按 `Tab` 编辑新会话的工作目录，按 `Enter` 保存或 `Esc` 取消。目标和目录都未改动时会保留已分配的会话。
+
+启用连接后，在 Desktop 运行时启动 TUI。使用 Standard、PTC 或 Cordis 预设的主会话可以请模型通过 `schedule_create`、`schedule_list`、`schedule_view` 和 `schedule_edit` 管理同一批任务。模型创建或修改任务时，Desktop 会记录发起操作的会话。Minimal 预设和委派的子代理无法使用这四项工具。
+
+未配置 socket 时，`/schedules` 使用当前宿主提供的调度服务。连接中断后可在面板按 `r` 重试。如果启动时无法读取 Desktop 的投递限制，恢复连接后需重启 TUI 才能加载模型工具。已有调度服务的混合宿主继续为模型提供本地服务。
 
 ## 输入与全局快捷键
 

@@ -24,7 +24,11 @@ DSH_TUI_SCHEDULE_SOCKET="$XDG_RUNTIME_DIR/dsh-tui-schedules/desktop.sock" dsh-tu
 
 Open `/schedules` to view, edit, or delete tasks and see delivery history. Press `n` in the list to create a task and `Tab` to move between fields. Enter an ISO datetime with a time zone for a one-time task, or `DTSTART` and `RRULE` for a recurring task. In task details, press `x` to confirm immediate delivery or `r` to refresh. The Desktop host handles delivery. With the same `DSH_HOME`, the TUI can open an existing destination session once Desktop releases its write handle.
 
-With no socket configured, `/schedules` uses the schedule service of the current host. If the configured Desktop connection fails, the panel displays an error.
+Press `b` in task details to change the destination. Enter an existing session ID, leave the field blank to create a session on first delivery and reuse it, or type `new` for a new session on every delivery. Press `Tab` to edit the new session directory, `Enter` to save, or `Esc` to cancel. Saving the same destination and directory preserves the reserved session.
+
+Start the TUI while Desktop is running. In a Standard, PTC, or Cordis root session, you can ask the model to manage the same tasks with `schedule_create`, `schedule_list`, `schedule_view`, and `schedule_edit`. Desktop records the calling session for model changes. Minimal and delegated subagents cannot use these tools.
+
+With no socket configured, `/schedules` uses the schedule service of the current host. Press `r` in the panel to retry after a disconnect. If Desktop delivery limits were unavailable at startup, restart the TUI after reconnecting to load the model tools. In a mixed host with its own schedule service, model tools continue using that service.
 
 ## Input and global shortcuts
 

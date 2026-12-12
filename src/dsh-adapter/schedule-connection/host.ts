@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { chmod } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
+import type { ScheduleCreateRequest, ScheduleEditRequest, ScheduleService } from '@deepseek-ai/dsh-schedule'
 import { isRecord, readBody, REQUEST_LIMIT, scheduleMethods, TIMEOUT_MS, validateSocketDirectory } from './protocol.js'
 
 export const name = 'dsh-tui-schedule-host'
@@ -22,6 +23,18 @@ interface Connection {
 
 interface AppReady {
   onReady(listener: () => void): () => void
+}
+
+// Only the model tools send these envelopes. Schedule owns the actual rule,
+// destination and revision checks, just as it does for in-process calls.
+function createRequest(value: unknown): value is ScheduleCreateRequest {
+  return isRecord(value) && typeof value.title === 'string' && typeof value.prompt === 'string'
+    && isRecord(value.timing) && value.timing.kind === 'rrule' && typeof value.timing.rrule === 'string'
+}
+
+function editRequest(value: unknown): value is ScheduleEditRequest {
+  return isRecord(value) && typeof value.id === 'string'
+    && (value.action === 'delete' || (value.action === 'update' && isRecord(value.patch)))
 }
 
 export function apply(ctx: Context, { socketPath }: Config): void {
@@ -48,8 +61,35 @@ export function apply(ctx: Context, { socketPath }: Config): void {
         outgoing.writeHead(400).end()
         return
       }
-      if (!isRecord(args)) {
+      if (!isRecord(args) || lifetime.signal.aborted) {
         outgoing.writeHead(400).end()
+        return
+      }
+      // The human Remote routes intentionally omit the caller's Session. The model
+      // tools need it for involvement tracking and notification routing.
+      if (method === 'schedule/agent-create' || method === 'schedule/agent-edit') {
+        const { actorSessionId, request } = args
+        if (typeof actorSessionId !== 'string' || actorSessionId.trim() === '') {
+          outgoing.writeHead(400).end()
+          return
+        }
+        const actor = actorSessionId as Parameters<ScheduleService['create']>[1]
+        try {
+          let value
+          if (method === 'schedule/agent-create' && createRequest(request)) {
+            value = await ctx.schedule.create(request, actor, lifetime.signal)
+          } else if (method === 'schedule/agent-edit' && editRequest(request)) {
+            value = await ctx.schedule.edit(request, actor, lifetime.signal)
+          } else {
+            outgoing.writeHead(400).end()
+            return
+          }
+          outgoing.end(JSON.stringify({ result: { ok: true, value } }))
+        } catch (error) {
+          if (!(error instanceof Error) || error.name !== 'ScheduleInputError' || !('code' in error)) throw error
+          const input = { code: 'schedule/input-invalid', details: { code: error.code }, message: error.message }
+          outgoing.end(JSON.stringify({ result: { ok: false, error: input } }))
+        }
         return
       }
       const peer = connection.createPeer({ principal: { kind: 'owner' }, interactions: 'none' })
