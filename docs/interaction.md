@@ -6,6 +6,27 @@
 
 全屏文本选区属于起始栏（聊天、侧栏或 diff 的一侧）。跨行对角拖选、双击选词和三击选行保持同一归属。复制跳过装饰列，只拼接该栏软换行，保留原文硬换行。另一栏滚动不移动或失效当前选区；分隔线拖动只调整宽度。
 
+## 接续 Desktop 活动终端
+
+在 Linux 上，把包含 `terminal-handoff-host` 的本包构建作为依赖加入 Desktop profile。先用 `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-handoff"` 创建只有当前用户可访问的目录。在 Desktop profile 的 `cordis.patch.yml` 加入下列配置，将 `socketPath` 换成自己的绝对路径，再重启 Desktop。
+
+```yaml
+- insert:
+    - id: tui-terminal-handoff
+      name: '@deepseek-harness-tui/dsh-tui/terminal-handoff-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-handoff/desktop.sock
+```
+
+在 Desktop 启动终端，从会话菜单复制 Session ID。先列出该会话的终端，再用返回的 `id` 接管。
+
+```sh
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID --id TERMINAL_ID
+```
+
+接管后可查看宿主保留的输出并继续输入。按 `Ctrl+]` 分离，在 Desktop 点 **Take control** 可继续使用同一个 shell。切换客户端时需保持 Desktop 宿主运行。该 socket 只向当前系统用户提供终端列表和接续。
+
 ## 输入与全局快捷键
 
 | 按键 | 行为 |
