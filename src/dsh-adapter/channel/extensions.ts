@@ -518,6 +518,7 @@ export function attachDshExtensions(
   const sessionMetadataActions = createSessionMetadataActions(ctx, {
     owner,
     binding,
+    newSession: () => core.sessionSwitch.newSession(),
     cwd: () => state.cwd,
     provider: () => state.provider,
     model: () => state.model,
