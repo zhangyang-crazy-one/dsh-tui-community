@@ -87,7 +87,7 @@
 | --- | --- |
 | Agent preset | Desktop 的预设页和新会话菜单显示 Standard、PTC、Minimal、Creator。Minimal 详情列出 `read_image`、自动压缩和 `/compact`。AppImage 内的 `minimal.patch.yml` 配置了图像读取和 `command-compact`。TUI 基线只显示 ID。[PR #36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36) 的修复版显示四项名称和说明，可在空白会话切换 Standard 和 Minimal。偏好文件读回 `minimal`，执行 `/compact` 返回 `Nothing to compact`。本轮未发送模型消息，实际摘要未验证。 |
 | 插件入口 | 左侧 More 的 `Browse other plugins` 打开 Plugins 页面。`Create your plugin` 在无工作区时提示选择工作区，登记工作区后进入 Creator，并放入 `Create a DSH plugin with a left sidebar entry.` 草稿，未发送消息。会话其他位置的 More 入口及 TUI 对应操作待验。 |
-| 会话日志开关 | Desktop Settings → General 的 `Upload Session Log when using the official model API` 从开切到关。页面控件与隔离 `cordis.patch.yml` 均读回关闭，后者保存 `session-log-deepseek.config.enabled: false`。实际请求载荷和 TUI 内的开关待验。 |
+| 会话日志开关 | Desktop Settings → General 与 [PR #38](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38) 的 TUI `/settings` → General → Session log 均可关闭上传，各自隔离 profile 写入 `session-log-deepseek.config.enabled: false`。TUI 重启读回关闭，并保留原有 `maxBytes: 8192`。同一 TUI Host 使用合成会话调用 AppImage 内置的官方请求构建器，界面切换关、开、关时，`dsh_session_log` 依次缺席、出现（1 个事件）、缺席。验证截至 HTTP 发送前。 |
 | 首页动画与未登录入口 | Desktop 点击首页空白处出现鲸鱼点阵，稍后画布像素读回为空。Desktop 侧栏有 `Sign in`，TUI 初次引导显示尚无订阅账号并提供登录选择与跳过。已登录账号详情、授权与退出待验。 |
 
 ## 同版快捷键设置

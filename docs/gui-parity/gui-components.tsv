@@ -42,7 +42,7 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 419	@deepseek-ai/dsh-client-ui-permission-presets	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 切到只读并拦截写入，TUI 同 ID 恢复后权限菜单保留只读
 424	@deepseek-ai/dsh-client-ui-agent-preset	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 预设详情与切换，TUI 修复版显示同版 Host 的内置预设名称和说明，可切换 Standard、Minimal，Minimal 空会话 /compact 返回 Nothing to compact（PR #36）
 429	@deepseek-ai/dsh-client-ui-entry-customization	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 左侧 More 可打开 Plugins 或准备未发送的 Creator 草稿；其他入口与 TUI 对应操作待验
-432	@deepseek-ai/dsh-client-ui-settings-session-log	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 可关闭官方模型 API 的会话日志上传，隔离 profile 写回 enabled: false；实际请求和 TUI 对应开关待验
+432	@deepseek-ai/dsh-client-ui-settings-session-log	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：Desktop 和修复版 TUI 可修改宿主上传设置，TUI 重启读回并保留 maxBytes；官方请求构建器以合成会话验得 dsh_session_log 随开关出现或省略（PR #38，未发送请求）
 438	@deepseek-ai/dsh-client-ui-settings-plugins	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：从 Plugins 打开四个内置设置页并返回列表
 444	@deepseek-ai/dsh-client-ui-settings-shell	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：两个数值写回并重启读回，实测达到 7123 ms 转后台；输出截断待验
 447	@deepseek-ai/dsh-client-ui-settings-agent-loop	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：并行工具数写回并重启读回；并发行为待验
