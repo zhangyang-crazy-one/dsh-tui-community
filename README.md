@@ -86,6 +86,8 @@ Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update
 | `/model` `/kernel` `/resume` `/team` `/settings` | Model & effort · switch kernel · session manager · Agent Teams · settings |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | Side panel · toggle details · project history search · rewind · all shortcuts |
 
+Bind **New session shortcut** under `/settings` → `Shortcuts` to run `/new` from the launchpad or chat.
+
 Full commands, Mermaid / LaTeX / Kitty images, notifications, and mouse controls: [Interaction and commands](docs/interaction.en.md) · [User guide](docs/user-guide.en.md).
 
 ## Plugin Ecosystem

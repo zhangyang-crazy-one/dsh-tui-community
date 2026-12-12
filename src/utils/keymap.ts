@@ -193,6 +193,7 @@ export type ShortcutActionId =
   | 'contextPanel'
   /** 落地页「继续上次会话」一键（第七版）：只在启动页生效，聊天页不绑。 */
   | 'continue'
+  | 'newSession'
   | 'showAll'
   | 'questionFold'
   | 'questionDetailUp'
@@ -235,6 +236,7 @@ export const SHORTCUT_ACTIONS: readonly ShortcutActionSpec[] = [
   // FIXED_RESERVED_COMBOS）：ctrl 系 v/r/g/o/t/a/p/e/l/q/k/b/c/d/u/w/j/left/right/return
   // 全占；alt+r 空闲，且不与输入框抢字母键。
   { id: 'continue', defaults: ['alt+r'] },
+  { id: 'newSession', defaults: [] },
   { id: 'showAll', defaults: ['ctrl+e'] },
   { id: 'redraw', defaults: ['ctrl+l'] },
   { id: 'todoFold', defaults: ['ctrl+q'] },
