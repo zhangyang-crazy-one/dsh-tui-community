@@ -184,7 +184,7 @@ try {
   check('P1 the first attach and the reattach share the attachment, which mounts the seams',
     /entrySlot\.reattachDsh = rowAttachment\.reattach\b/.test(deps) && /await rowAttachment\.mount\(dshCtx\)/.test(attach)
       && /closed: \(\) => compositionFailed \|\| exited,/.test(deps) && /ready: \(\) => channel\.ready,/.test(deps)
-      && /mountSeams: async \(dshCtx\) => \{\s*await installPresets\(dshCtx\)\s*const seams = mountDshQuestionSeams\(dshCtx\)[\s\S]*?mountDshApprovals\(dshCtx\)/.test(deps)
+      && /mountSeams: async \(dshCtx\) => \{\s*await installPresets\(dshCtx\)\s*const seams = mountDshQuestionSeams\(dshCtx\)[\s\S]*?mountDshAnswers\(dshCtx, seams\.registration\)/.test(deps)
       && /readConfig: \(rowRuntimeConfig\) => \{ rowFacts\.config = configValues/.test(deps))
   check('P2 the reopen resumes the ended session as the entry (outside the row\'s activation)',
     /ended: \(\) => channel\.status === 'disposed',/.test(deps)

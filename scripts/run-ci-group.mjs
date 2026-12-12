@@ -674,6 +674,7 @@ const GROUPS = {
 // approval 行；裸组合与 profile patch 的 policy 表达式逐场景同值
 // （ask / never / win32 never），两个入口语义不漂移。
     ["verify-cordis-approval", ['node', 'scripts/verify-cordis-approval.mjs']],
+    ["verify-shared-interactions", ['node', '--test', 'scripts/verify-shared-interactions.mjs']],
 // 工作状态现在由 dsh-working-activity 插件的 session projection 拥有：本 app 只读，
 // 不再在进程内折叠。这条静态门禁钉住「唯一 owner」——没有 tracker、没有 status
 // import、没有 sidecar、channel 层不转发活动信号也不持 tick。
