@@ -6232,6 +6232,10 @@ export function Chat({
         }
       } else if (key.escape) {
         setSelectedId(null)
+      } else if (activeSelection === selectedId) {
+        // Let the selected row handle its own keys once it has rendered.
+        // During a batched selection change the old row still owns its listener.
+        return
       }
       event.stopImmediatePropagation()
     } else if (key.escape && promptControllerRef.current?.consumeEscape()) {
