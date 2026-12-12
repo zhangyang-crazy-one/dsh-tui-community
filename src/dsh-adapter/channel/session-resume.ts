@@ -21,6 +21,7 @@ import { ensureLegacySessionEventTypes } from '../compat/index.js'
 import { snapshotLiveSessionEvents } from '../compat/liveSession.js'
 import { composePreset, resolvePersistedPreset, resolvePersistedRoute } from '../presets.js'
 import { createFreshAgent } from '../fresh-agent.js'
+import { isSessionAlreadyOwned } from '../resume-diagnostics.js'
 import { attachSessionToWorkspace } from '../workspace.js'
 import { createDshSession, dshHandleOf } from '../backend/session.js'
 import { resetSessionProjection } from './session-reset.js'
@@ -197,8 +198,7 @@ export function createSessionResumeActions(
           ...(composed.setup === undefined ? {} : { setup: composed.setup }),
         })))
       } catch (error) {
-        // 请核: the supported host's writer-lock error.name is SessionAlreadyOwnedError.
-        if (error !== null && typeof error === 'object' && 'name' in error && error.name === 'SessionAlreadyOwnedError') {
+        if (isSessionAlreadyOwned(error)) {
           const message = t('resume-owned-elsewhere')
           deps.notify(message, { color: 'warning', timeoutMs: 8000 })
           return { ok: false, reason: 'failed', error: message, code: 'owned-elsewhere' }
