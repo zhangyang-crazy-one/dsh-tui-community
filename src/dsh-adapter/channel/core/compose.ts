@@ -962,7 +962,8 @@ export function createCoreChannel(
       const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]
       state.startupFailure = reason
       state.rows.push({ id: rowIds.value++, kind: 'notice', text: t('startup-open-failed', { backend, err: reason }) })
-      state.rows.push({ id: rowIds.value++, kind: 'notice', text: error instanceof StartupOpenError ? error.hint : t('startup-open-failed-hint') })
+      const hint = error instanceof StartupOpenError ? error.hint : t('startup-open-failed-hint')
+      for (const text of hint.split('\n')) state.rows.push({ id: rowIds.value++, kind: 'notice', text })
       state.emit()
     }
     void binding.prepare(adoption, async () => {

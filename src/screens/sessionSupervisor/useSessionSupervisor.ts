@@ -25,7 +25,7 @@ import type { SessionSummary } from '../../dsh-adapter/sessions/index.js'
 import type { TuiWorkspaceEntry, TuiWorkspaceTarget } from '../../workspaces.js'
 import type { ChannelUi as Channel } from '../../adapter/channel/ui-policy.js'
 import type { ResumeResult } from '../../adapter/ports/channel-view.js'
-import { resumeFailureText } from '../../sessions/resumeFailure.js'
+import { supervisorResumeFailure } from '../../sessions/resumeFailure.js'
 import { RAIL_CHROME_ROWS, WORKSPACE_ROW_LINES, RAIL_MIN_TOTAL_COLUMNS, RAIL_WIDTH_MIN, RAIL_WIDTH_MAX, SESSION_ROW_LINES, SESSION_PANE_CHROME_ROWS, noticeLines, menuActionsFor, SupervisorLiveState, RailEntry, UNREGISTERED_RAIL_ID, message, samePath, sessionMatchesQuery } from './model.js'
 
 /**
@@ -667,11 +667,8 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
         // The reason is shown HERE, not in a channel notification: this
         // screen replaces the conversation, so the composer that draws
         // notifications is not mounted and a "see below" pointer led nowhere.
-        // `cancelled` stays silent (the user or a rival switch asked for it).
-        // A plain failure shows the bare error: "Could not enter" already says
-        // resuming failed, and the rows it would repeat are the error's own.
-        const reason = !result.ok && result.reason === 'failed' ? result.error : resumeFailureText(result)
-        if (reason !== undefined) report(t('supervisor-open-failed', { name: session.title.text, reason }), 'error')
+        const failure = supervisorResumeFailure(result, session.title.text)
+        if (failure !== undefined) report(failure, 'error')
       })
       .catch(error => report(t('session-resume-failed', { err: message(error) }), 'error'))
   }, [holderOf, onOpenSession, report])

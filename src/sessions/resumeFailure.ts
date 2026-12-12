@@ -42,6 +42,14 @@ export function resumeFailureText(result: ResumeResult): string | undefined {
   }
 }
 
+/** The selected row already identifies the session. Keep a writer refusal visible even with a long title. */
+export function supervisorResumeFailure(result: ResumeResult, name: string): string | undefined {
+  if (result.ok) return undefined
+  if (result.reason === 'failed' && result.code === 'owned-elsewhere') return resumeFailureText(result)
+  const reason = result.reason === 'failed' ? result.error : resumeFailureText(result)
+  return reason === undefined ? undefined : t('supervisor-open-failed', { name, reason })
+}
+
 /**
  * The sentence for a ledger refusal that did NOT find a holder.
  *

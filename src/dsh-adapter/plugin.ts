@@ -38,6 +38,7 @@ import { bindChannelCommands } from './channel/commands.js'
 import { registerTuiChannel } from '../adapter/channel/host-registry.js'
 import { createChildStderrReporter, installChildStderrGuard } from './childStderr.js'
 import { describeMissingHostService } from './host-service-diagnostics.js'
+import { startupResumeError } from './resume-diagnostics.js'
 import { removeClipboardImageDir } from '../utils/clipboard.js'
 import { appendCrashLog, serializeCrashDetail, unserializableCrashDetail, type CrashDetail } from '../utils/crashDetail.js'
 import { newInstallRequestId, pluginManagerOf, type PluginManagerView } from './plugin-manager.js'
@@ -4220,12 +4221,7 @@ async function resolveAgent(
           { cause: error },
         )
       }
-      throw new Error(
-        `dsh-tui: cannot resume session "${requestedSessionId}": ${reason} — ` +
-        'the stored log is unreadable or corrupt; no fresh session was started instead. ' +
-        'Drop --resume to start fresh, or repair the session log first.',
-        { cause: error },
-      )
+      throw startupResumeError(error, requestedSessionId)
     } finally {
       // The reservation only has to outlive the mount. From here the agent is
       // in the registry, which is what the publisher derives the set from.
