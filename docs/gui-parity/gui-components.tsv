@@ -1,5 +1,5 @@
 GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交互验收范围
-81	@deepseek-ai/dsh-client-ui-file-actions	随 profile 及依赖激活	30	已验证。文件菜单复制路径与测试路径一致，定位打开了正确的 Nautilus 目录。文件是否高亮未验证。TUI 从交付卡打开 PDF 和表格。
+81	@deepseek-ai/dsh-client-ui-file-actions	随 profile 及依赖激活	30	已验证。文件菜单复制路径与测试路径一致，Nautilus 打开正确的父目录，符合 Linux 上 xdg-open 的调用参数。TUI 从交付卡打开 PDF 和表格。
 83	@deepseek-ai/dsh-client-ui-context-menu	随 profile 及依赖激活	32	已验证。右键复制图片、下载和另存为通过，历史附件的定位入口禁用。
 85	@deepseek-ai/dsh-client-ui-open-in-app	随 profile 及依赖激活	124	已验证：Desktop、独立 TUI 及 Web + TUI 混合 profile 的应用列表一致，均以 Nautilus 打开会话工作目录；TUI 实现在 PR #11
 141	@deepseek-ai/dsh-client-ui-settings-account	随 profile 及依赖激活	345	已验证。模拟平台双向登录与退出，TUI 登录后 Desktop 打开同一账号。Desktop 重新登录后中文 TUI 确认状态并退出。官方线上授权未验证。

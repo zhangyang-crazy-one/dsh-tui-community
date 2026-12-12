@@ -156,7 +156,7 @@
 
 ### 图片附件、拖放与模型能力
 
-同一张 48 × 48、3,095 字节的 PNG 在 Electron 的 Node 模式下触发 `sharp` 崩溃。Linux 安装包改用自带的独立 Node 启动宿主，实测下载、另存为和会话引用的 SHA-256 均为 `1f71b06b7f158169d097f2f14a2d12680a9d15e98790989089ec33d9e989aa45`。右键复制图片后，2,304 个像素的透明度和预乘颜色全部一致，12 个半透明像素的原始 RGB 有量化差异。文件菜单复制路径正确，Nautilus 打开预期目录，文件高亮未确认。
+同一张 48 × 48、3,095 字节的 PNG 在 Electron 的 Node 模式下触发 `sharp` 崩溃。Linux 安装包改用自带的独立 Node 启动宿主，实测下载、另存为和会话引用的 SHA-256 均为 `1f71b06b7f158169d097f2f14a2d12680a9d15e98790989089ec33d9e989aa45`。右键复制图片后，2,304 个像素的透明度和预乘颜色全部一致，12 个半透明像素的原始 RGB 有量化差异。文件菜单复制路径正确，Nautilus 打开预期目录。DSH `0.2.2-rc.5` 的 `packages/util/native-command/src/path-opener.ts` 第 303–305 行在原生 Linux 上将父目录传给 `xdg-open`，文件选中状态由文件管理器决定。
 
 | 输入路径 | 结果 |
 | --- | --- |
@@ -461,7 +461,7 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 
 ### 组合实测
 
-2026-12-13 本地组合 27 个社区代码 PR，并手工处理交叉改动。各 PR 仍是独立草稿，以下测试使用组合后的临时副本。实机交互在各功能加入后分阶段进行。
+2026-12-13 先组合 27 个社区代码 PR，加入账号通知后按 28 个远端分支的提交重新组合并处理冲突。各 PR 仍是独立草稿，以下测试使用本地临时副本。实机交互在各功能加入后分阶段进行。
 
 | 功能 | 参与验证的改动 |
 | --- | --- |
@@ -471,8 +471,11 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 | 协作与决策 | [#13 工作流成员](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/13)、[#19 后台作业](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/19)、[#21 窄屏计划评审](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/21)、[#30 共享待决请求](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/30) |
 | 桌面集成 | [#11 外部应用](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/11)、[#34 活动终端](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/34)、[#41 活动浏览器](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/41)、[#49 Linux 剪贴板退出](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/49) |
 | 插件与设置 | [#5 索引安装与版本管理](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/5)、[#28 新会话快捷键](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/28)、[#36 内置预设](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36)、[#38 日志上传设置](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38)、[#52 会话 Cordis 插件](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/52) |
+| 账号 | [#57 从通知和鲸鱼券打开资料与余额](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/57) |
 
-最终组合版通过 `compile:src`、59 项会话列表快照检查、107 项构建检查、245 项 `channel-ui`、82 项 `session-workspace` 和 `smoke`。`verify:package` 核对 2,825 个文件和 45 个入口。打包器报告 `effort.changed` 的重复 `case`，在基线 `src/channel/projection.ts` 第 1432、1613 行也能查到。`channel-ui` 使用 `FORCE_HYPERLINK=0` 和模拟 SSH 环境。`session-workspace` 首轮的模拟 SSH 触发了本机打开应用的限制，移除 `SSH_CONNECTION` 后重跑整组通过。
+28 个分支在 `src/`、`scripts/` 和 `bin/` 中共同涉及 134 个文件，组合版的变更路径与其并集一致。其中 93 个仅在一个分支上变更的文件与各自分支逐个比对一致。
+
+最终组合版通过 `compile:src`、59 项会话列表快照检查、107 项构建检查、245 项 `channel-ui`、82 项 `session-workspace` 和 `smoke`。账号通知的 12 个无头场景、通知状态检查和 22 个指南文件校验也通过。`verify:package` 核对 2,825 个文件和 45 个入口。打包器报告 `effort.changed` 的重复 `case`，在基线 `src/channel/projection.ts` 第 1432、1613 行也能查到。`channel-ui` 使用 `FORCE_HYPERLINK=0` 和模拟 SSH 环境。早期 `session-workspace` 运行时模拟 SSH 触发了本机打开应用的限制，移除 `SSH_CONNECTION` 后重跑整组通过。
 
 以下交互使用 `0.2.2-rc.5` Host 和 Magpie 的 `workbuddy/deepseek-v4.1-flash`，父会话为 `2ef2d1cb-e9d1-40d7-b733-1d42d08fc198`。
 
@@ -494,7 +497,9 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 
 服务端共记录两次授权交换、两次退出。14 条通知事件均只携带 `notification_id` 和 `type`，其中 5 条展示、5 条点击和 4 条关闭。Desktop 重新登录后展示的通知随进程退出，未上报关闭。
 
-基线 `Chat` 在新增的 4 个账号操作场景中无法打开详情或缺少操作入口。修复后 12 个无头场景通过，覆盖通知与鲸鱼券、36 和 80 列、同 ID 换账号、延迟响应及资料读取失败。该分支另通过 107 项构建检查、79 项 `session-workspace`、240 项 `channel-ui`、打包入口和 `smoke`。前述 27 个分支的组合测试在本次改动之前完成。
+基线 `Chat` 在新增的 4 个账号操作场景中无法打开详情或缺少操作入口。修复后 12 个无头场景通过，覆盖通知与鲸鱼券、36 和 80 列、同 ID 换账号、延迟响应及资料读取失败。该分支另通过 107 项构建检查、79 项 `session-workspace`、240 项 `channel-ui`、打包入口和 `smoke`。
+
+28 个分支组合后用独立的回环平台复测 `QA 2857`。GNOME 远程输入请求超时，改用专用 PTY 发送按键，Linux computer-use 读取 Ptyxis 窗口并通过 AT-SPI 操作 Desktop。中文 TUI 在 80×23 全屏按 `A` 查看余额，按 `Enter` 返回，按 `Esc` 关闭。随后 `/cordis` 显示空列表，`Shift+↑` 正确选中该行。英文 Desktop 通过 `View balance` 显示同一个账号和两项相同金额。两端分别为同一通知 ID 生成 `displayed`、`cta_clicked`、`dismissed` 各一条，共 6 条，均只带 `notification_id` 和 `type`。TUI 退出账号后 `/auth status` 显示已登出。
 
 ### Workbuddy 工具回执
 
