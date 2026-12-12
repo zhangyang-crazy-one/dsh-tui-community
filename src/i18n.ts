@@ -1424,6 +1424,12 @@ const dict = {
   'long-line-folded': { zh: '… 已折叠 {{n}} 字符（点击或 {{key}} 展开）', en: '… {{n}} chars folded (click or {{key}} to expand)' },
 
   // ── components/FileActionsPanel.tsx（点击文件路径弹出的操作菜单）──
+  'changes-title': { zh: '已修改的文件', en: 'Edited files' },
+  'changes-turn': { zh: '第 {{turn}} 轮', en: 'Turn {{turn}}' },
+  'changes-empty': { zh: '当前记录中没有文件改动 · Esc 退出', en: 'No edits in loaded history · Esc close' },
+  'changes-no-lines': { zh: '没有行差异', en: 'No line changes' },
+  'changes-list-hint': { zh: '↑↓ 选择 · Enter 看差异 · Esc 退出', en: '↑↓ select · Enter diff · Esc close' },
+  'changes-detail-hint': { zh: '↑↓ 滚动 · Esc 返回', en: '↑↓ scroll · Esc back' },
   'file-actions-title': { zh: '文件操作', en: 'File actions' },
   'file-actions-open': { zh: '打开文件', en: 'Open file' },
   'file-actions-open-dir': { zh: '打开文件夹', en: 'Open folder' },
@@ -2469,6 +2475,7 @@ const dict = {
   'cmd-desc-fork': { zh: '把当前会话分叉为可恢复副本' },
   'cmd-desc-export': { zh: '导出会话为 Markdown 文件' },
   // Session / environment
+  'cmd-desc-changes': { zh: '按回合查看修改文件和差异' },
   'cmd-desc-context': { zh: '查看已加载的上下文明细' },
   'cmd-desc-status': { zh: '查看会话状态' },
   'cmd-desc-cost': { zh: '查看会话 token 用量' },

@@ -828,6 +828,7 @@ The command menu merges local commands with the DSH command registry. Type `/` t
   bottom of the transcript when resuming, and bows out once you send a new message.
 - `/workspace resume|rename|open`.
 - `/clear`, `/compact`, `/export`, `/btw`.
+- `/changes` lists successful edits with recorded diffs in the loaded conversation, grouped by turn. Select a file with ↑↓ and press Enter or click to view its diff. Esc returns to the list, then closes it. Repeated edits appear in order and the counts sum their added and removed lines. Load older history before reopening the list to include earlier edits.
 - `/trace` — trajectory scene, also `Ctrl+T`.
 - `/rewind` — time travel, same as double-`Esc` on an empty input.
 - `/tree` — session family tree: every fork branch stitched together; hover previews a node,

@@ -172,6 +172,8 @@ export interface ChatRow {
 
 /** Tool-call card state: the presentation of one tool invocation. */
 export interface ToolRow {
+  /** Original event turn, including during replay when the usage row may be absent. */
+  readonly turn?: number
   readonly callId: string
   readonly name: string
   /** Raw JSON arguments as the model produced them (displayed truncated). */

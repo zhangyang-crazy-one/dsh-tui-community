@@ -947,6 +947,7 @@ export function createChannelProjection(state: ProjectionState, deps: ChannelPro
       // replayed cards (resume/rewind) paint complete.
       fresh: !replaying,
       tool: {
+        turn: event.turn,
         callId: event.callId,
         name: event.name,
         argsText: preview(event.argsJson, ARGS_PREVIEW_LIMIT),
