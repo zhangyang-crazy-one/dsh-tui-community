@@ -695,6 +695,7 @@ export function createChannelProjection(state: ProjectionState, deps: ChannelPro
     } else if (row !== undefined) {
       if (msgKey !== undefined) assistantRowsByStep.set(msgKey, row)
       row.seq ??= event.seq
+      row.messageSeq = event.seq
       indexAssistantRow(row)
       if (anchor !== undefined) row.anchor ??= anchor
       row.time = event.time

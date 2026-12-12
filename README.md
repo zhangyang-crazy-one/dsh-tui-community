@@ -85,6 +85,9 @@ Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update
 | `dsh-tui migrate [agent]` | Read-only import from Claude Code, Codex, OMP, zcode, or Grok Build |
 | `/model` `/kernel` `/resume` `/team` `/settings` | Model & effort · switch kernel · session manager · Agent Teams · settings |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | Side panel · toggle details · project history search · rewind · all shortcuts |
+| `Shift+↑` · `f` | Select a finalized assistant response, then open message feedback when the DSH host provides it |
+
+Message feedback lets you read the current rating, submit a rating with an optional category and note, or remove it. A DSH profile with `@deepseek-ai/dsh-message-feedback` shares ratings with Desktop through the session log.
 
 Full commands, Mermaid / LaTeX / Kitty images, notifications, and mouse controls: [Interaction and commands](docs/interaction.en.md) · [User guide](docs/user-guide.en.md).
 

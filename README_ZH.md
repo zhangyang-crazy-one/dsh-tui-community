@@ -86,6 +86,9 @@ dsh-tui   # 或短别名 dst
 | `dsh-tui migrate [agent]` | 只读导入 Claude Code / Codex / OMP / zcode / Grok Build 对话 |
 | `/model` `/kernel` `/resume` `/team` `/settings` | 模型与推理强度 · 切内核 · 统一会话管理 · Agent Teams · 设置 |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
+| `Shift+↑` · `f` | 选中已完成的助手回复，在 DSH 宿主提供服务时打开消息反馈 |
+
+消息反馈可查看当前评级、提交好评或差评，以及撤销评级。提交时可选分类、填写说明。配有 `@deepseek-ai/dsh-message-feedback` 的 DSH profile 与 Desktop 通过会话日志共享评级。
 
 完整命令、Mermaid / LaTeX / Kitty 图像渲染、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
 

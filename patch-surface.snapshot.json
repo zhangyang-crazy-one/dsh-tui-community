@@ -4,6 +4,7 @@
     "dsh-tui-storage-json",
     "dsh-tui-storage-domain",
     "dsh-tui-workspace",
+    "dsh-tui-message-feedback",
     "dsh-tui-code-runtime",
     "dsh-tui-model-selection-defaults",
     "dsh-tui-subagent-model-selection-settings",
