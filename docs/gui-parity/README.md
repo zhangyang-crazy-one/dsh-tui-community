@@ -122,7 +122,7 @@
 | Agent preset | Desktop 的预设页和新会话菜单显示 Standard、PTC、Minimal、Creator。Minimal 详情列出 `read_image`、自动压缩和 `/compact`。AppImage 内的 `minimal.patch.yml` 配置了图像读取和 `command-compact`。TUI 基线只显示 ID。[PR #36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36) 的修复版显示四项名称和说明，可在空白会话切换 Standard 和 Minimal。偏好文件读回 `minimal`，执行 `/compact` 返回 `Nothing to compact`。另在 Desktop 创建的 Standard 会话中追加真实模型回合后执行 `/compact`，重开后验证摘要和续聊，见下文。 |
 | 插件入口 | 左侧 More 的 `Browse other plugins` 打开 Plugins 页面。`Create your plugin` 在无工作区时提示选择工作区，登记工作区后进入 Creator，并放入 `Create a DSH plugin with a left sidebar entry.` 草稿，未发送消息。会话视图和右侧工具的 More 也可进入插件页，Creator 分别填入 `Create a DSH conversation view plugin.` 和 `Create a DSH plugin with a right sidebar entry.`，均停在草稿。 |
 | 会话日志开关 | Desktop Settings → General 与 [PR #38](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38) 的 TUI `/settings` → General → Session log 均可关闭上传，各自隔离 profile 写入 `session-log-deepseek.config.enabled: false`。TUI 重启读回关闭，并保留原有 `maxBytes: 8192`。同一 TUI Host 使用合成会话调用 AppImage 内置的官方请求构建器，界面切换关、开、关时，`dsh_session_log` 依次缺席、出现（1 个事件）、缺席。另用本机 HTTP 服务校验开关及送达回执，见下文。 |
-| 首页动画与未登录入口 | Desktop 点击首页空白处出现鲸鱼点阵，稍后画布像素读回为空。Desktop 侧栏有 `Sign in`，TUI 初次引导显示尚无订阅账号并提供登录选择与跳过。已登录账号详情、授权与退出待验。 |
+| 首页动画与未登录入口 | Desktop 点击首页空白处出现鲸鱼点阵，稍后画布像素读回为空。Desktop 侧栏有 `Sign in`，TUI 初次引导显示尚无订阅账号并提供登录选择与跳过。本机模拟平台的登录与退出见[账号通知复测](#账号通知与资料余额)。 |
 
 ### 压缩后重开与日志上传回执
 
@@ -482,6 +482,20 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 - 团队任务 `QA-TASK-119` 的 `task-1` 从 `pending`、`in_progress` 到 `completed`，修订从 1 到 3。第 232、233 号事件向测试成员发消息，后续读到 `QA-MINT-PONG-419`。第 288 至 301 号事件派生并等待 `aqua-711`，Desktop 可见三名成员。
 - 第 138 至 180 号事件完成目录、搜索、写入、回读和交付，`qa-proof.txt` 为 13 字节。第 192 至 215 号事件将后台作业从 `running` 停到 `killed`。第 253 至 276 号事件将目标从 `active` 改到 `complete`。第 310 至 313 号事件的工作流返回 42。第 326、327 号事件记录问卷选择 `Ochre`。
 
+### 账号通知与资料、余额
+
+2026-12-13 单独验证第 28 个代码分支 [PR #57](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/57)，提交 `da6860ce9f51244c7031617a0685999b52fa6c28`。Desktop AppImage 和 TUI 均使用 DSH `0.2.2-rc.5` 的账号服务以及同一份隔离存储。账号、授权、通知和余额接口连接本机回环测试平台，浏览器回调使用本地测试地址。表内金额均为合成数据。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| TUI 登录并打开通知 | `/auth login deepseek-account` 完成授权交换。Linux computer-use 在 Ptyxis 点击 `View balance`，按 `Esc` 返回同一通知，再按 `A` 查看。第一次展示后收到两条 `cta_clicked`，最后主动关闭才收到 `dismissed`。[通知](evidence/tui-account-notice.png) · [详情](evidence/tui-account-details.png) |
+| Desktop 读取同一账号 | 通过通知打开 Settings 的 Account 页，读到 `QA Orchid`、掩码联系方式、充值余额 `$12.34` 和赠送余额 `¥4.20`。关闭设置后还可操作原通知，点击 `Got it` 后通知消失。[通知](evidence/desktop-account-notice.png) · [账号页](evidence/desktop-account-details.png) |
+| Desktop 退出并重登，TUI 接回 | Desktop 退出后回到欢迎界面，重新登录收到平台通知。46×24 中文终端在全屏和 inline 都能查看 `USD 12.34`、`CNY 4.20`。执行 `/auth logout deepseek-account` 后，`/auth status` 确认账号已退出。[窄屏终端](evidence/tui-account-inline.png) |
+
+服务端共记录两次授权交换、两次退出。14 条通知事件均只携带 `notification_id` 和 `type`，其中 5 条展示、5 条点击和 4 条关闭。Desktop 重新登录后展示的通知随进程退出，未上报关闭。
+
+基线 `Chat` 在新增的 4 个账号操作场景中无法打开详情或缺少操作入口。修复后 12 个无头场景通过，覆盖通知与鲸鱼券、36 和 80 列、同 ID 换账号、延迟响应及资料读取失败。该分支另通过 107 项构建检查、79 项 `session-workspace`、240 项 `channel-ui`、打包入口和 `smoke`。前述 27 个分支的组合测试在本次改动之前完成。
+
 ### Workbuddy 工具回执
 
 按 V4 的 `request/context` 筛出 17 份仅使用 `magpie-local/workbuddy/deepseek-v4.1-flash` 的会话。合并 `request/header` 中的工具名，得到 40 项。逐项按 `callId` 和 `toolCallId` 配对并检查结果内容，39 项有成功回执，`read_image` 有错误回执。该数字表示已观察到的工具种类。抽取样本时排除了继承父会话历史的重复记录。[工具名、预设、会话 ID、事件序号和结果](evidence/workbuddy-tools.tsv)
@@ -492,7 +506,7 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 
 ### 尚未实测的外部操作
 
-官方账号登录、退出和登录态通知只覆盖未登录入口或组件测试。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。外部搜索服务以及每日任务的第二次真实墙钟投递未验证。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
+官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。外部搜索服务以及每日任务的第二次真实墙钟投递未验证。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
 
 ## 复核方式
 
