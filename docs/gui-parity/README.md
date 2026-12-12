@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
 | 图片、工具结果、轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。图片像素展示质量、非图片附件及长文件另验。 |
-| 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，当前混合 Host 的 TUI 仍无法接管。 |
+| 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，修复分支也通过了 TUI 接管与双端结算。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
 | 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
@@ -195,6 +195,19 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 两个 Web 页面决定同一审批 | 同一会话的 #41 为 `workspace-write` 请求。关闭两个页面，TUI 仍显示工具在运行，按 Enter 后没有审批决定，工作区标记文件也不存在。重连两页均读回同一待决审批。两页分别触发允许一次和拒绝，#42 仅记录 `allowed-once`。#45 的工具结果与工作区文件均为 `APPROVAL_RACE_723`。 |
 | 两个 Web 页面评审同一份计划 | TUI 通过 `/plan` 提交 `PLAN_RACE_237`，Web 要求修改后保持计划模式。修订稿 `PLAN_RACE_237_REVISED` 对应 V4 #81。两个页面分别触发同意执行和要求修改，#82 仅记录一次退回，两个评审卡消失，计划模式保持开启。TUI 回显退回结果。 |
 | 本地 Peer 与 Web 同时接收问卷 | 临时夹具用公开的 `connection.createPeer` 和 `wireStream.open` 订阅同一请求。一次由 Web 先应答，夹具收到 `cancel`，V4 #25 仅记录 `PEER_WEB_819`。另一次经 `createSharedFetchHandler` 提交 `PEER_LOCAL_563`，Web 撤下已选中但尚未提交的表单。V4 #25 只记录 `PEER_LOCAL_563`，#29 为 Magpie 回复。夹具未接入 TUI 控件。[TUI 接入 Issue #29](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/29) |
+
+#### TUI 与 Web 共用待决请求
+
+2026-12-12 使用同一 Fedora 44、AppImage 携带的 DSH `0.2.2-rc.5` 与同版 Web bundle，重新编译 TUI 并测试其本地 Peer。Linux computer-use 捕获 Chrome 和 Ptyxis 窗口，按键由测试 PTY 提交，浏览器按钮由隔离 CDP 操作。Magpie `workbuddy/deepseek-v4.1-flash` 在同一会话 `c2fe7843-8f4b-4bfb-a264-3c1e532f3f24` 生成实际工具调用和后续回复。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| 双向问卷和竞答 | Web 刷新仍读回原问卷。第一次 TUI 先答，#21 仅记录 `PARITY_TUI_711`。第二次 Web 先答，#36 仅记录 `SECOND_WEB_228`，TUI 收起问卷。重启并恢复会话后，在 56 列 inline 终端和 Web 同时发送相反选择，#176 仅记录 `INLINE_TUI_951`，浏览器撤卡。 |
+| 工具审批及断线接管 | Web 在 #56 的审批待决时断开，TUI 允许一次后 #57 才记录 `allowed-once`，目标文件才出现。Web 重连读回结果，无可重复操作的审批卡。下一次 Web 拒绝 #81 的请求，#82 仅记录 `rejected`，终端撤卡且目标文件不存在。 |
+| 计划批准和退回 | TUI 批准时 #106 结算，#108 退出计划模式。下一次 TUI 按 Esc，#137 记录退回，计划模式保持开启，Web 撤卡。Web 批准修订稿后，#148 只记录一次批准，#150 退出计划模式，终端撤卡。 |
+| 独立 TUI 对照 | `dsh-base` 加修复版 TUI 的独立 profile 仍通过直接问卷入口选中 `STANDALONE_B_164`，独立会话的 V4 #19 记录获选项。 |
+
+[修复 PR #30](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/30)
 
 ### 同版待审批会话的恢复对照
 
