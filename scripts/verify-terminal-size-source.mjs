@@ -49,6 +49,11 @@ const STREAMS = new Set(['stdout', 'stderr'])
 const LISTEN = new Set(['on', 'once', 'addListener', 'prependListener'])
 
 const ALLOWED = [
+  ...['stdout.columns', 'stdout.rows', "stdout.on('resize', onResize)"].map(text => ({
+    file: 'src/dsh-adapter/terminal-handoff/cli.ts',
+    text,
+    reason: 'the standalone terminal command runs outside React and forwards the entire physical TTY size and resize events to the attached PTY',
+  })),
   ...['columns', 'rows'].map(dimension => ({
     file: 'src/screens/Chat.tsx',
     text: `stdout.${dimension}`,
