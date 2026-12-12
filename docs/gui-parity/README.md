@@ -79,6 +79,17 @@
 
 活动浏览器接续仍待接入。浏览器 guest 由 Electron 进程持有，现有公开 Host 协议缺少发现和操作原标签的接口。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
 
+## 预设、插件入口与会话日志设置
+
+2026-12-12，在 Fedora 44 使用 Desktop `0.2.2-rc.5` AppImage 和社区 dsh-TUI `0.20.2`。TUI 使用同一 AppImage 内置的 `dsh`，两端均使用隔离 profile。Linux computer-use 观察 Desktop 与 80 列 Ptyxis。文件夹选择器键盘输入遇到桌面 portal 超时，测试工作区通过隔离 Desktop 的 `workspace/create` 接口登记。其余 Desktop 操作使用窗口点击，TUI 命令从测试 PTY 输入。
+
+| 功能 | 实测结果 |
+| --- | --- |
+| Agent preset | Desktop 的预设页和新会话菜单显示 Standard、PTC、Minimal、Creator。Minimal 详情列出 `read_image`、自动压缩和 `/compact`。AppImage 内的 `minimal.patch.yml` 配置了图像读取和 `command-compact`。TUI 基线只显示 ID。[PR #36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36) 的修复版显示四项名称和说明，可在空白会话切换 Standard 和 Minimal。偏好文件读回 `minimal`，执行 `/compact` 返回 `Nothing to compact`。本轮未发送模型消息，实际摘要未验证。 |
+| 插件入口 | 左侧 More 的 `Browse other plugins` 打开 Plugins 页面。`Create your plugin` 在无工作区时提示选择工作区，登记工作区后进入 Creator，并放入 `Create a DSH plugin with a left sidebar entry.` 草稿，未发送消息。会话其他位置的 More 入口及 TUI 对应操作待验。 |
+| 会话日志开关 | Desktop Settings → General 的 `Upload Session Log when using the official model API` 从开切到关。页面控件与隔离 `cordis.patch.yml` 均读回关闭，后者保存 `session-log-deepseek.config.enabled: false`。实际请求载荷和 TUI 内的开关待验。 |
+| 首页动画与未登录入口 | Desktop 点击首页空白处出现鲸鱼点阵，稍后画布像素读回为空。Desktop 侧栏有 `Sign in`，TUI 初次引导显示尚无订阅账号并提供登录选择与跳过。已登录账号详情、授权与退出待验。 |
+
 ## 同版快捷键设置
 
 2026-12-12，在 Fedora 44 上对比 Desktop `0.2.2-rc.5` 与社区 TUI `0.20.2`。Linux computer-use 观察 Electron 和真实 Ptyxis 窗口，输入分别经本机调试接口和测试 PTY 提交。两端顺序使用同一隔离 `DSH_HOME`，快捷键分别保存在各自配置中。
