@@ -559,6 +559,7 @@ export function Chat({
   onResolveSdkInstall,
   onPluginInstall,
   onPluginManage,
+  onCordisCommand,
   onTeamCommand,
   kernelPinned,
   fullscreen = false,
@@ -673,6 +674,7 @@ export function Chat({
    * service is not mounted. `undefined` on a backend without it.
    */
   onTeamCommand?: (args: string, sink: TeamCommandSink) => Promise<readonly string[]>
+  onCordisCommand?: (dialogs: TuiDialogStore) => Promise<readonly string[]>
   /** 启动参数（Config 行 / DSH_TUI_BACKEND）压过了记忆：选择器明说。 */
   kernelPinned?: boolean
   /**
@@ -4266,6 +4268,20 @@ export function Chat({
         // while the service is still answering: fence the report to the
         // binding that asked for it, or it appears in the new transcript.
         pushPluginReport(rawInput)
+        return true
+      }
+      case 'cordis': {
+        setHelpOpen(false)
+        if (!onCordisCommand) {
+          channel.pushLocal('/cordis', [t('cordis-unavailable')])
+          return true
+        }
+        const generation = channel.agentBindingGeneration
+        void onCordisCommand(dialogs).catch((error: unknown) => [
+          t('plugins-manage-failed', { reason: cleanCommandError(error) }),
+        ]).then(lines => {
+          if (lines.length && generation === channel.agentBindingGeneration) channel.pushLocal('/cordis', [...lines])
+        })
         return true
       }
       case 'team': {
