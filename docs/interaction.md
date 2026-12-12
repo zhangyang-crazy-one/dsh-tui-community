@@ -6,6 +6,26 @@
 
 全屏文本选区属于起始栏（聊天、侧栏或 diff 的一侧）。跨行对角拖选、双击选词和三击选行保持同一归属。复制跳过装饰列，只拼接该栏软换行，保留原文硬换行。另一栏滚动不移动或失效当前选区；分隔线拖动只调整宽度。
 
+## 接续 Desktop 活动浏览器标签
+
+使用支持 `DSH_DESKTOP_BROWSER_SOCKET` 的 Linux Desktop 构建。在终端中创建私有目录、设置环境变量，再从这个终端启动 Desktop。保持 Desktop 运行，在会话侧栏的 Browser 打开 HTTP 或 HTTPS 页面。
+
+```sh
+install -d -m 700 "$XDG_RUNTIME_DIR/dsh-browser"
+export DSH_DESKTOP_BROWSER_SOCKET="$XDG_RUNTIME_DIR/dsh-browser/control.sock"
+```
+
+从 Desktop 复制会话 ID。在同一环境中先列出标签，再用返回的标签 ID 接管。也可以用 `--socket` 指定套接字绝对路径。
+
+```sh
+dsh-tui browser --session SESSION_ID
+dsh-tui browser --session SESSION_ID --tab TAB_ID
+```
+
+终端默认显示彩色预览，支持 Sixel 的终端可加 `--sixel`。`click 50 50` 按百分比坐标点击页面中心，`text hello` 向焦点输入框写入文字，`key Enter` 发送回车，`scroll 300` 向下滚动 300 像素。`back`、`forward`、`reload`、`refresh` 分别后退、前进、重载页面和刷新预览。同一标签只允许一个终端控制。Desktop 切换会话或标签后，用 `reveal` 重新显示原页面。输入 `quit` 或按 Ctrl+C 分离。
+
+活动页面、表单和历史由 Desktop 持有。刷新应用窗口或退出 Desktop 会断开接续。之后在 Desktop 点 **Restore page**，会用保存的地址打开新页面。
+
 ## 输入与全局快捷键
 
 | 按键 | 行为 |
