@@ -18,7 +18,7 @@
 | GUI 工作流 | 社区 TUI 实际覆盖 | 证据与剩余验收 |
 | --- | --- | --- |
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
-| 图片、工具结果、轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。图片像素展示质量、非图片附件及长文件另验。 |
+| 图片、文本文件、工具结果和轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。本地短文本文件用真实模型双向回读，Desktop 回读 TUI 输入时显示正文和标签。[文本文件复测](#会话内文本文件引用)。 |
 | 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，修复分支也通过了 TUI 接管与双端结算。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
@@ -90,6 +90,18 @@
 | --- | --- | --- |
 | 打开一次 `present` 交付的两个文件 | 分别点击预览，`report.pdf` 第 1 页显示 `Delivery A - 731`，`review.xlsx` 的 A1 显示 `Delivery B - 462`。[PDF](evidence/gui-pdf.png) · [表格](evidence/gui-sheet.png) | `Present(2 files)` 保留两行。在各自文件行选择 `Open file`，GNOME Papers 的正文和 LibreOffice Calc 的 A1 均读到相同标记。[Calc 窗口](evidence/tui-sheet.png) · [终端实录](evidence/workflow-and-files.txt) |
 | 查看第四轮对两个文件的修改 | 在「已编辑 2 个文件」列表中选择 `beta.txt`，侧栏选中该文件并显示 `beta before` → `beta after`，计数 `+1 -1`。[GUI 改动视图](evidence/gui-diff.png) | `Edit alpha.txt`、`Edit beta.txt` 两张卡分别显示各自的删除行和新增行，与两份文件落盘内容一致。[终端实录](evidence/workflow-and-files.txt) |
+
+## 会话内文本文件引用
+
+2026-12-12，在 Fedora 44 上用 Desktop `0.2.2-rc.5` AppImage 和通过该 AppImage 内置 Host 启动的社区 TUI `0.20.2` 顺序打开同一会话 `session-c60c930e-aca2-46d3-a55a-58bd3fdb478c`。模型经 Magpie 使用 `workbuddy/deepseek-v4.1-flash`。Linux computer-use 观察 Desktop 与真实 Ptyxis，附件选择和文本输入由隔离 Electron 调试接口和测试 PTY 提交。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop 选择本地 `.txt` | 在输入区显示 `parity-note.txt` 引用。V4 #8 保存绝对 `@` 路径。#17 至 #18 的 `read` 读取位于工作区外的隔离文本文件，#22 的 Magpie 回复为 `DSH_FILE_ATTACHMENT_PARITY_573`。 |
+| TUI 恢复同一会话并提交新文件 | Ptyxis 回读到 Desktop 的工具结果和回复。键入 `@parity-return`，按 Tab 选中工作区文件。V4 #31 同时保存用户文字及 `<attached-file>` 正文。#36 的 Magpie 回复为 `DSH_TUI_FILE_PARITY_RETURN_641`，这次未使用 `read`。 |
+| Desktop 重开原会话 | 读到 TUI 回复和文件引用。用户气泡还显示 `<attached-file>` 标签及正文，和 Desktop 自己提交的路径引用呈现不同。[显示缺口 #31](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/31) |
+
+本次验证覆盖本地短文本文件。仍需验收大文件截断、其他附件格式和浏览器端非本地文件上传。
 
 ## Workflow 成员回看
 
