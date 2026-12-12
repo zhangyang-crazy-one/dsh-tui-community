@@ -239,6 +239,7 @@ Bracketed paste（右键或终端原生粘贴）保留普通文本与换行。
 发送消息时：
 
 - 文本文件内容或目录列表会自动附加到消息。
+- 在 DSH 会话中，文本快照作为模型上下文保存。Desktop 打开该会话时，聊天气泡显示引用和输入文字，Trajectory 显示快照。
 - PNG、JPEG、WebP、GIF 经 Harness 附件库作为真正的图片块发送。
 - 文件读取走当前 workspace 的 FS 服务；提供者管理的 workspace 同样适用。
 

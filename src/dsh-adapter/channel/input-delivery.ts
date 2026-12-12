@@ -1,4 +1,5 @@
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
+import { DEFAULT_BACKEND_ID } from '../../agent/refs.js'
 import type { AgentSession } from '../../agent/session.js'
 import { t } from '../../i18n.js'
 import { logForDebugging } from '../../utils/debug.js'
@@ -28,6 +29,12 @@ import type {
   PendingTrackInput,
   StagedImageInput,
 } from './types.js'
+
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    'dsh-tui-file-reference': { kind: 'dsh-tui-file-reference'; promptMessageId: UserMessage['id'] }
+  }
+}
 
 /** One submission's enqueue-time world: the session it was typed in, the
  *  services that resolve its references, and the capabilities live then. */
@@ -93,28 +100,26 @@ export function createInputDelivery(
   const inFlight: string[] = []
 
   /**
-   * Attached-context registry (issue #842): `deliverUserText(..., attach)`
-   * records the model-facing companion message under the DELIVERED user
-   * message's id. The resident `agent/pre-step` listener below claims an entry
-   * exactly once — on the step that admits its user message — and appends it
-   * AFTER `next()`'s batch, the same shape and order as dsh-tool-skill's
-   * gesture boundary. The map is emptied on claim, on inbox discard and on
-   * channel release (owner.own below).
+   * Bind model-facing context to the prompt id until the step admits it.
+   * File snapshots stay beside their prompt, and skill context follows the
+   * whole batch as it does in dsh-tool-skill's gesture boundary.
    */
-  const attachedByMessageId = new Map<string, UserMessage>()
+  const attachedByMessageId = new Map<string, { reference?: UserMessage; skill?: UserMessage }>()
 
-  /** Claim the batch's registered attachments, deleting each entry so a later
-   *  step can never append it a second time. */
-  const claimAttachments = (messages: readonly UserMessage[]): UserMessage[] => {
-    if (attachedByMessageId.size === 0) return []
-    const attached: UserMessage[] = []
+  /** Claim attachments only for messages in this accepted batch. */
+  const addAttachments = (messages: UserMessage[]): UserMessage[] => {
+    if (attachedByMessageId.size === 0) return messages
+    const paired: UserMessage[] = []
+    const skills: UserMessage[] = []
     for (const message of messages) {
+      paired.push(message)
       const context = attachedByMessageId.get(message.id)
       if (context === undefined) continue
       attachedByMessageId.delete(message.id)
-      attached.push(context)
+      if (context.reference !== undefined) paired.push(context.reference)
+      if (context.skill !== undefined) skills.push(context.skill)
     }
-    return attached
+    return paired.length === messages.length && skills.length === 0 ? messages : paired.concat(skills)
   }
 
   /** Drop an attachment whose user message will never be claimed (inbox discard). */
@@ -123,21 +128,16 @@ export function createInputDelivery(
   }
 
   /**
-   * Resident `agent/pre-step` listener (D3/D4): `await next()` lets every
-   * later transform run first; the waterfall applies AFTER-next transforms in
-   * registration order, so registering at channel construction keeps this
-   * append LAST (范例: presets/liangshen/instruction-hint.mjs). A rejected
-   * step never claims — no context message without its admitted user line —
-   * and a released owner returns the decision untouched. One `owner.own`
-   * lifetime covers both the subscription and the whole registry (D5).
+   * Let the Host complete its admission and other transforms before claiming
+   * attachments. Rejected steps leave the pending entries available for retry.
+   * The owner releases the listener and its entries together.
    */
   const disposePreStep = ctx.onAgentPreStep?.(async (_payload, next) => {
     const decision = await next()
     if (decision.kind === 'reject') return decision
     if (!owner.current()) return decision
-    const attached = claimAttachments(decision.messages)
-    if (attached.length === 0) return decision
-    return { ...decision, messages: [...decision.messages, ...attached] }
+    const messages = addAttachments(decision.messages)
+    return messages === decision.messages ? decision : { ...decision, messages }
   })
   owner.own(() => {
     disposePreStep?.()
@@ -176,10 +176,9 @@ export function createInputDelivery(
   }
 
   /**
-   * Expand the text's `@` mentions and deliver ONE user message: the typed
-   * text stays the first content block (the transcript bubble renders it —
-   * never the file dump) and each resolved reference appends a model-facing
-   * attachment block. The pending preview tracks the typed text.
+   * Expand the text's `@` mentions and deliver one user message. On DSH,
+   * file snapshots are durable context for the step that admits the prompt,
+   * so Desktop can show the prompt and context separately.
    */
   const deliverUserText = async (
     text: string,
@@ -211,24 +210,36 @@ export function createInputDelivery(
       notify(t('ext-stale-dropped'), { color: 'warning', timeoutMs: 4000 })
       return
     }
+    const referenceBlocks = disposePreStep !== undefined && origin.session.ref.backendId === DEFAULT_BACKEND_ID
+      ? expansion.blocks.slice(1).filter(block => block.type === 'text')
+      : []
+    const promptBlocks = referenceBlocks.length === 0
+      ? expansion.blocks
+      : expansion.blocks.filter((block, index) => index === 0 || block.type !== 'text')
     // IDE selection consumption: append the ENQUEUE-time selection as its own
     // attached-file block — direct construction, never text parsing, failures
     // silently skipped (an IDE-side extra must never block a send).
-    const selectionAttached = await attachIdeSelection(expansion.blocks, origin.cwd, origin.selection, origin.fs)
+    const selectionAttached = await attachIdeSelection(promptBlocks, origin.cwd, origin.selection, origin.fs)
     // "Send to Chat": append every context staged for THIS submission as its
     // own `<attached-context …>` block, behind the typed text and the
     // mention/selection attachments. Unlike the selection there is nothing to
     // resolve and nothing that can fail — the body is already in hand.
-    appendAttachedContextBlocks(expansion.blocks, origin.attachedContexts)
+    appendAttachedContextBlocks(promptBlocks, origin.attachedContexts)
     const message = createUserMessage({
-      content: expansion.blocks,
+      content: promptBlocks,
       source: { kind: 'user' },
     })
     if (selectionAttached !== undefined) rememberSelection(message.id, selectionAttached)
     // The message is real from here on: remember its attached context BEFORE
     // the submit so the pre-step listener can find it. A throwing submit
     // rolls both the pending preview and this entry back.
-    if (attach !== undefined) attachedByMessageId.set(message.id, attach)
+    const reference = referenceBlocks.length === 0 ? undefined : createUserMessage({
+      content: referenceBlocks,
+      source: { kind: 'dsh-tui-file-reference', promptMessageId: message.id },
+    })
+    if (reference !== undefined || attach !== undefined) {
+      attachedByMessageId.set(message.id, { reference, skill: attach })
+    }
     // Track BEFORE the submit: a synchronous throw inside it rolls the
     // preview back; otherwise the backend's pending changes retire it once
     // the message is claimed or discarded.
@@ -239,7 +250,7 @@ export function createInputDelivery(
       // A session that takes images itself reads them through their
       // in-memory facades, in block order.
       const local = origin.localImages
-      const images = local === undefined ? undefined : expansion.blocks.flatMap(block => {
+      const images = local === undefined ? undefined : promptBlocks.flatMap(block => {
         if (block.type !== 'image') return []
         const view = local.facade(block.attachment)
         return view === undefined ? [] : [view]
@@ -250,7 +261,7 @@ export function createInputDelivery(
       // An ended session refuses every retry: its text stays as a held dock
       // row instead (#1651), sent only when the user sends the dock.
       if (!result.accepted) {
-        if (attach !== undefined) attachedByMessageId.delete(message.id)
+        retireAttachment(message.id)
         // A backend that is certain it never ran the input asks for it back
         // (`dropped`), like an ended session: keep the text as a dock row.
         const hold = result.dropped === true || origin.session.status === 'disposed'
@@ -263,7 +274,7 @@ export function createInputDelivery(
         return
       }
     } catch (error) {
-      if (attach !== undefined) attachedByMessageId.delete(message.id)
+      retireAttachment(message.id)
       untrackPending(message.id)
       throw error
     }
@@ -469,7 +480,6 @@ export function createInputDelivery(
       ...(inFlight[0] === undefined ? {} : { parked: inFlight[0] }),
     }),
     deliverUserText: deliverUserTextNow,
-    claimAttachments,
     retireAttachment,
     withDecisionPending,
     clearStagedImages,
