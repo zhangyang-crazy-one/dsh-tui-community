@@ -463,6 +463,10 @@ function makeChannel(config: StubChannelConfig): StubChannel {
     },
     ...(config.archivedSession === undefined ? {} : {
       sessionArchive: {
+        archive: async (id: string) => {
+          calls.push(`archive:${id}`)
+          if (id === config.archivedSession?.id) archived = true
+        },
         unarchive: async (id: string) => {
           calls.push(`unarchive:${id}`)
           if (id === config.archivedSession?.id) archived = false
@@ -936,6 +940,26 @@ for (const input of ['keyboard', 'mouse'] as const) {
       app.lines().join('\n'))
     check(`${input}: recovery only updates the archive state`,
       app.calls.filter(call => call.endsWith(':archived-one')).join(',') === 'resumeTo:archived-one,unarchive:archived-one')
+    if (input === 'mouse') {
+      app.write('\x04')
+      check('DSH: Ctrl+D asks before archiving the focused session',
+        await settled(() => contains('Enter confirm · Esc cancel · Archive session historical session'))
+          && !app.calls.includes('archive:archived-one'))
+      if (process.env.DSH_TUI_ARCHIVE_ACTION_CAPTURE !== undefined) {
+        writeFileSync(process.env.DSH_TUI_ARCHIVE_ACTION_CAPTURE, app.lines().join('\n'))
+      }
+      app.write('\x1b')
+      check('DSH: cancelling archive keeps the session active',
+        await settled(() => !contains('Archive session historical session')) && !app.calls.includes('archive:archived-one'))
+      app.write('\x04')
+      await settled(() => contains('Archive session historical session'))
+      app.write('\r')
+      check('DSH: confirmed archive updates the row through the host archive action',
+        await settled(() => contains('Archived session historical') && contains('Unarchive'))
+          && app.calls.filter(call => call === 'archive:archived-one').length === 1)
+      await app.click('Unarchive')
+      await settled(() => focused() && contains('Unarchived historical'))
+    }
     app.write('\r')
     check(`${input}: Enter opens the recovered session`,
       await settled(() => app.calls.filter(call => call === 'resumeTo:archived-one').length === 2))

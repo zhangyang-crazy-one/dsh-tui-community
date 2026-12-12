@@ -111,7 +111,10 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: headless hosts pass partial channels
   const workspaceLedger = channel.backendCapabilities?.commands.includes('workspace') ?? true
   const dshBackend = backendId === 'dsh'
-  const archiveSessions = channel.backendCapabilities?.deleteAction === 'archive'
+  const sessionArchive = dshBackend ? channel.sessionArchive : undefined
+  const archiveSession = sessionArchive?.archive
+  const canArchive = archiveSession !== undefined
+  const archiveSessions = canArchive || channel.backendCapabilities?.deleteAction === 'archive'
   const pinsDir = sessionPinsDir(backendId)
 
   const [entries, setEntries] = useState<readonly RailEntry[]>([])
@@ -135,7 +138,6 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   const [pulse, setPulse] = useState(0)
   const [query, setQuery] = useState('')
   const [archiveFilter, setArchiveFilter] = useState<WorkspaceArchiveFilter>('active')
-  const sessionArchive = dshBackend ? channel.sessionArchive : undefined
   const canUnarchive = sessionArchive !== undefined
   const cycleArchiveFilter = (): void => {
     setArchiveFilter(current => current === 'active' ? 'all' : current === 'all' ? 'archived' : 'active')
@@ -321,7 +323,7 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
    */
   const [activePane, setActivePane] = useState<'rail' | 'list'>('list')
   const [pins, setPins] = useState<ReadonlySet<string>>(() => readSessionPins(pinsDir))
-  /** A stored session being renamed / confirmed for deletion (non-DSH rows). */
+  /** A stored session being renamed or confirmed for deletion or archival. */
   const [sessionRename, setSessionRename] = useState<{ id: string; draft: string } | undefined>(undefined)
   const [confirmDelete, setConfirmDelete] = useState<string | undefined>(undefined)
 
@@ -616,10 +618,11 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   }, [channel, reload, report])
 
   /**
-   * Delete a stored session through the backend's catalog (non-DSH rows):
-   * never the one this terminal is in, never one another terminal holds.
+   * Remove a stored row through the Host archive or the backend's catalog.
+   * A session attached to this or another terminal must be released first.
    */
-  const deleteSession = useCallback((session: SessionSummary): void => {
+  const deleteSession = useCallback(async (session: SessionSummary): Promise<void> => {
+    if (dshBackend && (!canArchive || session.archived === true)) return
     if (liveStateOf(session.id)?.current === true) {
       report(t(archiveSessions ? 'supervisor-archive-current' : 'supervisor-delete-current'), 'error')
       return
@@ -629,17 +632,19 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
       report(t('supervisor-occupied', { pid: holder }), 'error')
       return
     }
-    void channel.deleteSession(session.id)
-      .then((ok) => {
-        if (!ok) {
-          report(t(archiveSessions ? 'supervisor-archive-failed' : 'supervisor-delete-failed', { name: session.title.text }), 'error')
-          return undefined
-        }
-        report(t(archiveSessions ? 'supervisor-archived' : 'supervisor-deleted', { name: session.title.text }), 'info')
-        return reload()
-      })
-      .catch(error => report(t(archiveSessions ? 'session-archive-failed' : 'session-delete-failed', { err: message(error) }), 'error'))
-  }, [archiveSessions, channel, holderOf, liveStateOf, reload, report])
+    try {
+      if (archiveSession !== undefined) {
+        await archiveSession(session.id)
+      } else if (!await channel.deleteSession(session.id)) {
+        report(t(archiveSessions ? 'supervisor-archive-failed' : 'supervisor-delete-failed', { name: session.title.text }), 'error')
+        return
+      }
+      report(t(archiveSessions ? 'supervisor-archived' : 'supervisor-deleted', { name: session.title.text }), 'info')
+      await reload()
+    } catch (error) {
+      report(t(archiveSessions ? 'session-archive-failed' : 'session-delete-failed', { err: message(error) }), 'error')
+    }
+  }, [archiveSession, archiveSessions, canArchive, channel, dshBackend, holderOf, liveStateOf, reload, report])
 
   const selectEntry = useCallback((entry: RailEntry): void => {
     setActivePane('rail')
@@ -806,6 +811,7 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   return {
     dshBackend,
     archiveSessions,
+    canArchive,
     archiveFilter,
     canUnarchive,
     cycleArchiveFilter,
