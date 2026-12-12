@@ -37,6 +37,8 @@ type ProjectionState = Pick<ChannelState, 'rows' | 'subagents' | 'subagentCost' 
 export interface SubagentsServiceView {
   /** Exact live runtime owner; historical ancestry alone is not authority. */
   rootOf?(agent: Agent): Agent
+  /** Join progressing descendants, including their final notification to the root. */
+  waitForTreeWork?(root: Agent): Promise<boolean>
   interrupt?(target: string, reason: unknown): void
   /** Browser-authored prompt to a direct continuable child: resolves with
    *  the accepted message's inbox id. The rc.2 host removed parentSessionId

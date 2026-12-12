@@ -265,6 +265,47 @@ try {
   check('a restarted process reads the saved rows', restarted.ids, ['live'])
   check('without enumerating the backend', restarted.calls, 0)
 
+  // A cancelled child can wake its idle parent after the archive was committed.
+  const ctx = new Context()
+  const archiveOwner = createChannelOwner()
+  const order = []
+  const parent = { session: { id: 'parent' }, whenIdle: async () => { order.push('idle') } }
+  const propose = agent => ctx.waterfall('agent/pre-step', { agent }, async () => ({ kind: 'allow' }))
+  const registry = {
+    archivedSessionIds: [],
+    async archiveSession(id) { this.archivedSessionIds.push(id) },
+    async unarchiveSession() { this.archivedSessionIds.length = 0 },
+  }
+  ctx.provide('workspaceRegistry', registry)
+  ctx.provide('subagents', {
+    async waitForTreeWork(root) {
+      assert.equal(root, parent)
+      order.push((await propose(root)).kind)
+      return true
+    },
+  })
+  try {
+    const { sessionArchive } = createSessionMetadataActions(ctx, {
+      owner: archiveOwner,
+      binding: { capture: () => ({ agent: parent }), isCurrent: () => true },
+      emit() {},
+      async newSession() { order.push('new'); return true },
+    })
+    const archived = await sessionArchive.archive('parent', true)
+    check('a late settlement cannot run a model step on the archived parent', (await propose(parent)).kind, 'reject')
+    check('the cancelled child settles before parent idle and navigation', order, ['reject', 'idle', 'new'])
+    check('the archived parent was replaced', archived.current, 'switched')
+    check('a different session can still run', (await propose({ session: { id: 'other' } })).kind, 'allow')
+    await sessionArchive.unarchive('parent')
+    check('unarchiving allows the original agent to run', (await propose(parent)).kind, 'allow')
+    await registry.archiveSession('parent')
+    archiveOwner.dispose()
+    check('the channel releases the pre-step listener', (await propose(parent)).kind, 'allow')
+  } finally {
+    archiveOwner.dispose()
+    await ctx.fiber.dispose()
+  }
+
   console.log(`verify-session-list-snapshot: ${checks} checks passed`)
 } finally {
   owner?.dispose()

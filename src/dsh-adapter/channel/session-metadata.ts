@@ -6,6 +6,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import type { WorkspaceActiveSessionError, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
 import type { SessionArchiveResult } from '../../adapter/ports/channel-ui.js'
 import type { JobsRuntime } from '../jobs.js'
+import type { SubagentsServiceView } from './subagent-projection.js'
 import { clearResumeTarget, forgetSession, readResumeTarget, touchSession, writeResumeTarget } from '../../sessionHistory.js'
 import { t } from '../../i18n.js'
 import { appendSessionTitle, deleteSessionLog, userTitleData } from '../compat/index.js'
@@ -299,6 +300,12 @@ export function createSessionMetadataActions(ctx: Context, deps: {
   }
 
   const registry = ctx.get('workspaceRegistry') as WorkspaceRegistry | undefined
+  // Standalone DSH has no Web session controller. A late child settlement
+  // can still wake a resident Agent after the registry commits the archive.
+  if (typeof registry?.archiveSession === 'function') {
+    deps.owner.own(ctx.on('agent/pre-step', ({ agent }, next) =>
+      archivedSessionIds(ctx).includes(agent.session.id) ? Promise.resolve({ kind: 'reject' as const }) : next()))
+  }
   const changeArchive = async (write: () => Promise<void>): Promise<void> => {
     deps.owner.assertActive()
     await write()
@@ -340,11 +347,16 @@ export function createSessionMetadataActions(ctx: Context, deps: {
         if (!deps.owner.current()) return { kind: 'archived' }
         if (readResumeTarget() === sessionId) clearResumeTarget()
         if (!isAttached || !current(capture)) return { kind: 'archived' }
-        // The Host requests cancellation before returning. The native
-        // Agent must settle before /new can release its attached writer.
-        if (stopActivity) await capture.agent.whenIdle()
-        if (!current(capture)) return { kind: 'archived' }
         try {
+          if (stopActivity) {
+            // Child cancellation is asynchronous. Join its settlement
+            // before checking parent idle so the wake cannot race /new.
+            const subagents = ctx.get('subagents', false) as SubagentsServiceView | undefined
+            await subagents?.waitForTreeWork?.(capture.agent)
+            if (!current(capture)) return { kind: 'archived' }
+            await capture.agent.whenIdle()
+            if (!current(capture)) return { kind: 'archived' }
+          }
           const switched = await deps.newSession()
           return { kind: 'archived', current: switched ? 'switched' : 'attached' }
         } catch (error) {
