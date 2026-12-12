@@ -1,6 +1,6 @@
 # DSH GUI 与社区 TUI 的接续能力
 
-2026-12-11。在 GUI 与终端之间切换后，用户能否找到同一对象、查看状态、继续操作并在另一端看到结果，是本次比对的验收标准。
+2026-12-11 至 2026-12-13。在 GUI 与终端之间切换后，用户能否找到同一对象、查看状态、继续操作并在另一端看到结果，是本次比对的验收标准。
 
 ## 比对基准
 
@@ -13,20 +13,31 @@
 
 本次重新取得了 GUI 任务页、窄屏 TUI 和 130 列 PTY 面板选择器的证据。下表标为「前轮实测」的结果来自同一任务之前的运行记录，临时会话已清理。组件清单逐行取自本机 GUI 发布包，标记了组合条件，见[清单](gui-components.tsv)。组件声明和源码入口只证明设计与接线。
 
+### 组件回归与实际操作
+
+2026-12-13 从安装的 `0.2.2-rc.5` AppImage 内 `@deepseek-ai/dsh-web-app/cordis.patch.yml` 提取 56 个 `dsh-client-ui-*` 声明，按发布包行号更新[清单](gui-components.tsv)。与旧版 52 项相比，新增文件操作、右键菜单、账户通知、文件拖放和 Agent Team，移除了 `deepseek-model-label-1017` 临时徽标。
+
+| 验证范围 | 结果与边界 |
+| --- | --- |
+| GUI 组件 | 两批 Vitest 报告覆盖 581 个不同文件，合计 10,063 个用例全部通过。清单的用例数按组件目录统计，交互栏只记录实际操作。 |
+| 宿主功能 | 13 个包、110 个文件。首轮 2,451/2,457 通过。插件管理的 6 项 Git 测试超过 5 秒，移除测试进程代理变量、把单例超时调到 30 秒后，原文件 173/173 通过。 |
+| 调度、浏览器和键盘 | 41 个文件、915 个用例通过，与上两组存在交集。 |
+| 实机 | Linux computer-use 观察 Fedora 44 上的 Desktop 与 Ptyxis。按钮通过 AT-SPI 操作，聊天输入使用隔离 Electron 的本机调试入口和测试 PTY。使用合成凭据、模拟时钟或本地 HTTP 的条目在各节单列。 |
+
 ## 按用户操作比对
 
 | GUI 工作流 | 社区 TUI 实际覆盖 | 证据与剩余验收 |
 | --- | --- | --- |
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
 | 图片、文本文件、工具结果和轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。本地短文本文件用真实模型双向回读，修复分支将文件正文移出 Desktop 用户气泡。[文本文件复测](#会话内文本文件引用)。 |
-| 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，修复分支也通过了 TUI 接管与双端结算。 |
-| 自动化任务 | `/schedules` 已在混合 Host 上验收，也可让独立 TUI 连接正在运行的 Desktop。双端可管理同一 ID，手动创建、定时及立即投递均已实测。 | [同一 Host 的任务管理](#同一-host-的任务管理) · [独立 TUI 连接 Desktop](#独立-tui-连接-desktop-调度)。标准预设的模型调度工具转发待验。 |
-| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
-| 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
-| 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
+| 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI 遇到 Desktop 持有的会话会提示释放后重试，释放后可继续原 ID。[占用复测](#占用与损坏日志复测)。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，修复分支也通过了 TUI 接管与双端结算。 |
+| 自动化任务 | `/schedules` 已在混合 Host 上验收，也可让独立 TUI 连接正在运行的 Desktop。双端可管理同一 ID，手动创建、定时及立即投递均已实测。 | [同一 Host 的任务管理](#同一-host-的任务管理) · [独立 TUI 连接 Desktop](#独立-tui-连接-desktop-调度)。[模型工具与改绑](#模型工具与改绑)。 |
+| 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时输出及反向停止见 [PR #19](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/19)。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
+| 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。修复版 TUI 拒绝打开归档记录，并可停止活动后归档当前会话。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。[归档 PR #25](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/25)。 |
+| 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。[按轮查看改动](#按轮查看改动与导出)。 |
 | 会话内交互终端、浏览器 | Desktop → `dsh-tui terminal` → Desktop 已验证可接续同一活体 PTY（PR #34）。配套 Desktop 构建与 `dsh-tui browser` 实测可接续原标签和表单，切换会话后可重新选中原页（PR #41）。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
-| Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
-| 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
+| Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。修复版 TUI 可以从父会话的 Transcript 打开成员输入、回复和错误，也可按子会话 ID 独立恢复。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
+| 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。同一宿主的 TUI 可批准或退回计划，独立进程接管未决问卷未验证。 |
 | 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
 | 逐消息反馈与会话外部应用 | 反馈实现分支已验证 TUI 提交差评 → Desktop 读回并改为好评 → TUI 读回评级、分类及说明并撤销 → Desktop 读回撤销。Desktop 的 `Open in` 与独立及混合 profile 的 TUI `/open-in` 均列出 Files、Cursor、VS Code、Ghostty，并以 Files 打开会话工作目录。 | [反馈双端实测](evidence/rc5-message-feedback-cross-surface.txt) · [反馈 PR #10](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/10) · [外部应用实测](evidence/rc5-goal-feedback-open-in.txt) · [外部应用 PR #11](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/11) |
 
@@ -109,7 +120,7 @@
 | 功能 | 实测结果 |
 | --- | --- |
 | Agent preset | Desktop 的预设页和新会话菜单显示 Standard、PTC、Minimal、Creator。Minimal 详情列出 `read_image`、自动压缩和 `/compact`。AppImage 内的 `minimal.patch.yml` 配置了图像读取和 `command-compact`。TUI 基线只显示 ID。[PR #36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36) 的修复版显示四项名称和说明，可在空白会话切换 Standard 和 Minimal。偏好文件读回 `minimal`，执行 `/compact` 返回 `Nothing to compact`。另在 Desktop 创建的 Standard 会话中追加真实模型回合后执行 `/compact`，重开后验证摘要和续聊，见下文。 |
-| 插件入口 | 左侧 More 的 `Browse other plugins` 打开 Plugins 页面。`Create your plugin` 在无工作区时提示选择工作区，登记工作区后进入 Creator，并放入 `Create a DSH plugin with a left sidebar entry.` 草稿，未发送消息。会话其他位置的 More 入口及 TUI 对应操作待验。 |
+| 插件入口 | 左侧 More 的 `Browse other plugins` 打开 Plugins 页面。`Create your plugin` 在无工作区时提示选择工作区，登记工作区后进入 Creator，并放入 `Create a DSH plugin with a left sidebar entry.` 草稿，未发送消息。会话视图和右侧工具的 More 也可进入插件页，Creator 分别填入 `Create a DSH conversation view plugin.` 和 `Create a DSH plugin with a right sidebar entry.`，均停在草稿。 |
 | 会话日志开关 | Desktop Settings → General 与 [PR #38](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38) 的 TUI `/settings` → General → Session log 均可关闭上传，各自隔离 profile 写入 `session-log-deepseek.config.enabled: false`。TUI 重启读回关闭，并保留原有 `maxBytes: 8192`。同一 TUI Host 使用合成会话调用 AppImage 内置的官方请求构建器，界面切换关、开、关时，`dsh_session_log` 依次缺席、出现（1 个事件）、缺席。另用本机 HTTP 服务校验开关及送达回执，见下文。 |
 | 首页动画与未登录入口 | Desktop 点击首页空白处出现鲸鱼点阵，稍后画布像素读回为空。Desktop 侧栏有 `Sign in`，TUI 初次引导显示尚无订阅账号并提供登录选择与跳过。已登录账号详情、授权与退出待验。 |
 
@@ -136,6 +147,25 @@
 | --- | --- | --- |
 | 打开一次 `present` 交付的两个文件 | 分别点击预览，`report.pdf` 第 1 页显示 `Delivery A - 731`，`review.xlsx` 的 A1 显示 `Delivery B - 462`。[PDF](evidence/gui-pdf.png) · [表格](evidence/gui-sheet.png) | `Present(2 files)` 保留两行。在各自文件行选择 `Open file`，GNOME Papers 的正文和 LibreOffice Calc 的 A1 均读到相同标记。[Calc 窗口](evidence/tui-sheet.png) · [终端实录](evidence/workflow-and-files.txt) |
 | 查看第四轮对两个文件的修改 | 在「已编辑 2 个文件」列表中选择 `beta.txt`，侧栏选中该文件并显示 `beta before` → `beta after`，计数 `+1 -1`。[GUI 改动视图](evidence/gui-diff.png) | `Edit alpha.txt`、`Edit beta.txt` 两张卡分别显示各自的删除行和新增行，与两份文件落盘内容一致。[终端实录](evidence/workflow-and-files.txt) |
+
+### 按轮查看改动与导出
+
+- TUI 的 `/changes` 按回合和文件列出改动。真实会话第二轮的 `qa-mint.txt`、`qa-plum.txt` 各有一行增删，进入详情再返回能保留所选行。中文 inline、英文 fullscreen 从 56 列收窄到 42 列均可操作。另用 15 万行补丁验证大文件展开。[文件列表](evidence/tui-turn-files.png) · [改动详情](evidence/tui-turn-detail.png) · [PR #48](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/48)
+- Desktop 导出含子会话、图片和纯日志的三份 ZIP。两个 TUI 构建分别用 `/export zip` 导出同一组三份会话。九份 ZIP 的 CRC 和条目名均通过检查，三份子日志和图片逐字节相同。Desktop 的主日志是 TUI 主日志的完整前缀，恢复时增加一次 `session/end-seed`，行数分别从 337、51、70 变为 338、52、71。两次 TUI 主日志哈希逐份一致。重名保留两份文件，权限 0600。`/export` 仍能导出 Markdown。[PR #53](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/53)
+- Fedora Wayland 的 `wl-copy` 子进程原先继承 stderr，导致图片预览回归完成断言后仍不退出。修复后独立夹具在选区所有者存活时退出，检查了文件描述符和 UTF-8 原文。[PR #49](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/49)
+
+### 图片附件、拖放与模型能力
+
+同一张 48 × 48、3,095 字节的 PNG 在 Electron 的 Node 模式下触发 `sharp` 崩溃。Linux 安装包改用自带的独立 Node 启动宿主，实测下载、另存为和会话引用的 SHA-256 均为 `1f71b06b7f158169d097f2f14a2d12680a9d15e98790989089ec33d9e989aa45`。右键复制图片后，2,304 个像素的透明度和预乘颜色全部一致，12 个半透明像素的原始 RGB 有量化差异。文件菜单复制路径正确，Nautilus 打开预期目录，文件高亮未确认。
+
+| 输入路径 | 结果 |
+| --- | --- |
+| Magpie 的 Workbuddy | `session-628221d6-bc88-4ae5-b070-6f6d4720e6b7` 第 60、61 号事件记录了 `read_image` 调用和错误。该路由拒绝图像，移除附件后可以继续文本对话。 |
+| 本地支持图片的适配器 | TUI 恢复历史图片并续聊，适配器收到一张图。Desktop 将历史图片拖回输入框再发送，收到两份同哈希引用，侧栏与浮窗可查看图片。 |
+| 外部窗口与 Desktop 双向拖放 | 在隔离 X11 桌面上，从独立 GTK 3 窗口拖入 `qa-drag.png`，Desktop 显示拖入提示和一张缩略图。会话 `session-9a4e6d0e-a1f6-4a05-8adf-8da9c8eb1e4c` 第 8 号消息带图，第 16 号回复为 `QA-DRAG-COUNT-1`。把会话里的图片拖回 GTK 接收区，收到同名文件。原件、Desktop 存储的附件和 GTK 读回的文件均为 3,095 字节，逐字节相同。[拖入](evidence/desktop-external-drop.png) · [拖出](evidence/desktop-external-drag.png) |
+| 实际工具与本地适配器 | `64465229-cbe2-4d2b-86b9-10e49158890d` 第 17、19 号事件调用 `read_image` 并读回同尺寸和哈希，第 22 号回复为 `QA-VISION-RESULT-1`。Desktop 标题末尾的 0 来自单独的自动命名请求。[TUI](evidence/tui-read-image.png) · [Desktop 展开工具后](evidence/desktop-read-image.png) |
+
+在 Fedora GNOME 上，Linux computer-use 确认两个窗口均为原生 Wayland。把同一会话第 8 号消息中的图片拖到 GTK 接收区，文件名、字节数和 SHA-256 与 X11 测试一致。再从 GTK 拖入 Desktop 发送，第 25 号消息和第 8 号消息引用相同哈希的附件。适配器在上下文中读到两张图，第 28 号回复为 `QA-DRAG-COUNT-2`。[Wayland 两轮对话](evidence/desktop-wayland-drag.png)
 
 ## 会话内文本文件引用
 
@@ -165,7 +195,7 @@
 
 2026-12-11 至 2026-12-12，在 Fedora 44 上用 Desktop `0.2.2-rc.5` 运行两阶段夹具，Checker 在产生回复前故意报错。Desktop 的 Workflow 卡显示 Reader 成功、Checker 失败。从页首进入 Checker 后，可见 `RC5_MEMBER_FAIL` 和 `RC5 checker fixture failed`。退出 Desktop 后，社区 TUI 按父会话 ID 恢复。`Ctrl+A` 的 Reader 转录显示 `RC5_READER_ACK`。Checker 的 `Transcript` 和 `v` 主视图均为空，独立恢复同一 Checker 后，输入和错误都可见。[PTY 实录与 V4 事件](evidence/rc5-workflow-goal-archive.txt)
 
-对同一组持久化记录运行实际 `readChildTranscriptPage` 和翻译器，用内存 range handle 记录读取结果。Checker 的 19 条事件全部读到，`user/message` 和失败的 `turn/end` 分别转换为 `user.message` 和 `turn.end`。当前子会话详情只保留助手消息、工具调用和工具结果，因此页面收到 0 条事件。作为对照，Reader 分页保留 1 条助手消息。现有子转录回归的 65 项断言通过，其中包含这三类事件的过滤契约。[子会话读取与过滤](../../src/dsh-adapter/channel/subagent-transcript.ts) · [现有回归](../../scripts/verify-dsh-child-transcript.ts)
+对同一组持久化记录运行实际 `readChildTranscriptPage` 和翻译器，用内存 range handle 记录读取结果。Checker 的 19 条事件全部读到，`user/message` 和失败的 `turn/end` 分别转换为 `user.message` 和 `turn.end`。基线版子会话详情只保留助手消息、工具调用和工具结果，因此页面收到 0 条事件。作为对照，Reader 分页保留 1 条助手消息。现有子转录回归的 65 项断言通过，其中包含这三类事件的过滤契约。[子会话读取与过滤](../../src/dsh-adapter/channel/subagent-transcript.ts) · [现有回归](../../scripts/verify-dsh-child-transcript.ts)
 
 ## Fedora AppImage 验收
 
@@ -181,6 +211,12 @@
 
 本地构建产物为 `DeepSeek-Harness-0.2.1-rc.2-linux-x86_64-local.AppImage`，SHA-256 为 `bbf42823e46a0cd2451fa93613c83611ed20c82a86591ae4bdb5703ef3016f52`。发布签名、自动更新及官方账号登录待验。
 
+### 最终安装品
+
+Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `35ef63b36ad67e9074bc966c29c6041750bee195`，SHA-256 `edf9dbf220dd530de6ba7a69a06e665f00fcd8233344b869d6aa19fabfee41f5`。打包目录与只读挂载各校验 31,444 个宿主文件。应用启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
+
+本地 rc.5 分支依次包含活动浏览器接续 `dcae520400`、PNG 处理 `0145f89515` 和调度库单写入者 `35ef63b36a`。对应的三个 Desktop 草稿以私有仓库 `0.2.1-alpha.2` 为基线，分别见 [Desktop PR #1](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/1)、[Desktop PR #2](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/2) 和 [Desktop PR #3](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/3)。文中的交互记录来自各项修复加入后的实测，最后加入的 Cordis 类型目录另经挂载校验和双宿主重启复测。
+
 ### 同版 AppImage 复测
 
 2026-12-11，使用上游 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）的 Desktop、私有 Host 和同版 npm 运行时，复用前一次打包的 Electron 壳和锁定的 Linux 运行时。通过 AppDir 与 `appimagetool` 生成 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。直接执行后，Electron 来自只读 FUSE 挂载，挂载内的 `verifyDesktopRuntime` 核对了全部 31,383 个 Host 文件。协议版本为 4，SHA-256 为 `9a7d634721e060f4ebbbed5801b56553c8aef1f6c2cc45a59206db9f227453a6`。
@@ -189,7 +225,7 @@
 | --- | --- |
 | Desktop 实际聊天 | 通过 Magpie 调用 `workbuddy/deepseek-v4.1-flash`，收到 `FEDORA_RC5_MAGPIE_731`。Linux computer-use 取证与 V4 日志第 18 号 `assistant/message` 一致。[桌面截图](evidence/fedora-rc5-appimage-reply.png) |
 | Desktop 手动建任务 | 在 Automation tasks 手动创建一次性任务 `FEDORA_RC5_TASK_462`，规则页显示北京时间 2026-12-11 23:38，隔离任务库保存同一计划。[桌面任务截图](evidence/fedora-rc5-appimage-schedule.png) |
-| Desktop → TUI | 桌面退出并释放 Host 端口后，TUI 用 `session-c1e90e1c-57fb-4da0-ae6e-b30ab6d33155` 恢复对话并显示桌面回复。临时挂载官方调度插件的 TUI 使用 `schedule_view` 读取 `schedule-b2c17578-70d4-43f5-8d5b-02c39bbdaaae`，同一 V4 日志第 33、34 号事件保存工具调用和任务标题。输入 portal 超时后用测试 PTY 提交指令。验证截至工具结果，任务投递和桌面回读本轮结果待验。[TUI 恢复截图](evidence/fedora-rc5-tui-resume.png) |
+| Desktop → TUI | 桌面退出并释放 Host 端口后，TUI 用 `session-c1e90e1c-57fb-4da0-ae6e-b30ab6d33155` 恢复对话并显示桌面回复。临时挂载官方调度插件的 TUI 使用 `schedule_view` 读取 `schedule-b2c17578-70d4-43f5-8d5b-02c39bbdaaae`，同一 V4 日志第 33、34 号事件保存工具调用和任务标题。输入 portal 超时后用测试 PTY 提交指令。该 ID 只核对至工具回执。后续独立任务的投递和读回见[调度接续](#独立-tui-连接-desktop-调度)。[TUI 恢复截图](evidence/fedora-rc5-tui-resume.png) |
 
 #### Fedora 应用菜单与 Workflow 执行器
 
@@ -250,7 +286,7 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | TUI 启动作业，Web 查看并停止 | Web 展开该作业，读取到实时输出 `PARITY_JOB_OUTPUT_RC5`，确认停止后同 ID 在 TUI `/jobs` 显示 `killed`。TUI 面板显示 21 B 及等待镜像输出的提示。 |
 | TUI → Desktop 回读 | 退出 TUI 并确认混合 Host 端口释放。重新打开同版 AppImage，在原会话读到 TUI 新增的回复 `PARITY_TUI_APPROVED_RC5`、计划标题和作业停止结果。 |
 
-同一 Host 中，审批和计划的操作按钮出现在 Web，TUI 呈现等待状态。双端竞答、TUI 独立处理审批和计划、TUI 查看实时作业内容及从 TUI 停止 Web 启动的作业仍待验。
+上述记录为基线。修复版的双端竞答见下节，作业反向停止见 [PR #19](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/19)。
 
 ### 混合宿主的待决请求竞答
 
@@ -285,7 +321,18 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 审批仍待决时从启动入口恢复 | `--resume` 状态码为 1，先报告 `is already owned by an active write handle`，随后错误要求修复日志。恢复前后会话日志 SHA-256 一致，已持久化会话数量不变。 |
 | 审批仍待决时从菜单恢复 | 在 `/resume` 选原会话，显示 `Another DSH process is writing this session` 和释放后重试说明，选中条目保持。原日志哈希仍一致，Desktop 仍显示同一审批卡，标记文件不存在。 |
 | 拒绝后释放，从菜单重试 | 在 Desktop 点击 Reject，V4 第 39、40 号事件为同一审批 ID 的请求和 `rejected` 结果。退出 Desktop 的测试 Host 进程并确认端口关闭，保留桌面外壳以供 TUI 使用其运行时挂载。在同一菜单条目按 Enter 打开原会话，读到 `SANDBOX_ESCALATION_REJECTED`。TUI 继续发送短请求，同一 V4 日志的第 58 号事件为 `RESUME_AFTER_REJECTION_462`，标记文件仍不存在。 |
-| 无写入者的损坏对照 | 在另一隔离 `DSH_HOME` 把副本首个帧的 magic 替换为无效值，原日志通过 `zstd -t`。同版 `--resume` 对副本以状态 1 退出，原始原因是 `corrupt Zstandard session log: invalid frame magic at byte 0`。损坏记录的菜单路径待验。 |
+| 无写入者的损坏对照 | 在另一隔离 `DSH_HOME` 把副本首个帧的 magic 替换为无效值，原日志通过 `zstd -t`。同版 `--resume` 对副本以状态 1 退出，原始原因是 `corrupt Zstandard session log: invalid frame magic at byte 0`。已有菜单条目的复测见下节。 |
+
+### 占用与损坏日志复测
+
+2026-12-12 在 Desktop `0.2.2-rc.5` 的只读会话 `session-268cf3a5-8cd7-4430-8415-a2108fdd677d` 请求创建一个空标记文件。真实模型经 Magpie 使用 `workbuddy/deepseek-v4.1-flash`。[修复 PR #45](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/45)
+
+| 场景 | 结果 |
+| --- | --- |
+| 等待审批 | 中英文 `--resume` 及 `/resume` 均显示占用和重试提示。56 列启动帧保留完整 ID，长标题不再挤掉菜单提示。持久化会话数为 10，目标日志 SHA-256 始终为 `e5413e17d3795f2c01d34c8535be5b20e4f1c6505c4c8086a650d99f2665e1c4`。桌面审批仍待决。 |
+| 释放和重试 | Desktop 点击 Reject。第 24、25 号事件记录同一审批的请求与拒绝，标记文件不存在。退出 Desktop 后在原菜单条目按 Enter，读到 `SANDBOX_ESCALATION_REJECTED`。第 44 号助手消息为 `QA-RESUMED-771`。TUI 再次启动及 Desktop 重开均可读回。 |
+| 真正的损坏 | 仅修改隔离副本的首帧。启动路径和列表加载后才损坏的菜单条目都保留 `invalid frame magic at byte 0`。在启动前已损坏的文件会被会话列表过滤。 |
+| 兼容线 | `0.2.1-rc.2` 用两个独立 HOME 的 TUI 打开同一份隔离副本。持有期间直接启动返回 1，交互入口显示原 ID，释放后可重新读回两条标记。 |
 
 ### 同版技能与输入引用
 
@@ -296,7 +343,7 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 界面发现与调用项目技能 | TUI `/skills` 显示 `/parity-rune` 和 `project` 来源，选择只把技能插入草稿。输入 `TUI_ARG_462` 并发送后，模型返回 `PARITY_SKILL_BODY_731 TUI_ARG_462`。Desktop 恢复源会话，输入 `/par` 能筛出同一技能，点击插入后带 `DESKTOP_ARG_584` 提交。V4 第 15、35 号事件均含同一技能正文，第 21、38 号回复分别保留两端参数。 |
 | Desktop 文件及会话补全 | 在新会话输入 `@Parity` 同时看到 `Files & folders` 中的 `parity-reference.txt` 和 `Sessions` 中的 `Parity Skill Source`。从菜单插入两项后提交，目标会话 V4 第 11 号事件将源 ID `077995c1-43b7-4f8a-8249-845733ace828` 保存为 `session-reference`，截取至源事件 40。模型读到文件标记 `PARITY_REFERENCE_FILE_593`，并从引用快照取出 `DESKTOP_ARG_584`。 |
 | TUI 回读与默认候选 | 同 ID 恢复 Desktop 的目标会话能回读模型结果与文件工具记录。输入同样的 `@Parity` 时，默认社区 profile 只显示三个文件或目录候选，没有 `Parity Skill Source` 会话项。[会话候选跟踪 #6](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/6) |
-| TUI 宿主服务对照 | 仅在测试用 TUI profile 挂载 Desktop 使用的 `dsh-session-reference`。在另一条新会话直接输入宿主生成的 `@[label](dsh-session:…)` 引用后，V4 第 9 号事件记录相同源 ID 与同一截取序号，模型第 18 号事件返回 `DESKTOP_ARG_584`。默认 TUI 的候选和插入入口仍待对齐。 |
+| TUI 宿主服务对照 | 仅在测试用 TUI profile 挂载 Desktop 使用的 `dsh-session-reference`。在另一条新会话直接输入宿主生成的 `@[label](dsh-session:…)` 引用后，V4 第 9 号事件记录相同源 ID 与同一截取序号，模型第 18 号事件返回 `DESKTOP_ARG_584`。会话候选和插入入口见 [PR #7](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/7)。 |
 
 ### 同版流式中断与双向回读
 
@@ -324,14 +371,25 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 
 | 组合 | 实验结果 |
 | --- | --- |
-| 社区 TUI `0.2.2-rc.5`，临时 patch 挂载官方 `dsh-schedule` | 该版本只需补宿主调度服务，已有标准 preset 即暴露 `schedule_create`、`schedule_list`、`schedule_view`、`schedule_edit`。创建需要 `rrule` 与 `target`。使用一次性 RRULE 创建成功，随后列表可读到同一任务。默认社区 profile 仍缺调度管理。 |
+| 社区 TUI `0.2.2-rc.5`，临时 patch 挂载官方 `dsh-schedule` | 该版本只需补宿主调度服务，已有标准 preset 即暴露 `schedule_create`、`schedule_list`、`schedule_view`、`schedule_edit`。创建需要 `rrule` 与 `target`。使用一次性 RRULE 创建成功，随后列表可读到同一任务。基线版社区 profile 缺少调度管理。修复后可在面板操作或连接 Desktop。 |
 | Desktop `0.2.1-rc.2` 读取 `0.2.2-rc.5` 写入的任务库 | 显示 `Could not load tasks`，任务文件哈希一致。旧版模型工具使用 `schedule_update`、`schedule_delete`，两端的任务存储不应混用。[旧版 Desktop 实际错误](evidence/desktop-old-schedule-store.png) |
 | 同版 Web GUI `0.2.2-rc.5` 与挂载官方调度的 TUI | TUI 创建 → Web GUI 查到相同 ID 并编辑标题和指令 → TUI 用 `schedule_view` 读回新值，按该记录的 `updatedAt` 用 `schedule_edit` 删除。持久化任务库已移除该 ID。每次交接先退出上一宿主。[Web GUI 回读](evidence/web-rc5-schedule-handoff.png) · [任务 ID 与结果](evidence/magpie-primary-handoff.txt) |
-| 两个 `0.2.2-rc.5` Host 同时运行 | TUI 创建任务后，持久化目录已存在新任务，已运行的 Web Host 再打开「已开启」仍显示空列表。两份 Desktop 复现了任务覆盖。并发投递次数待验。 |
+| 两个 `0.2.2-rc.5` Host 同时运行 | TUI 创建任务后，持久化目录已存在新任务，已运行的 Web Host 再打开「已开启」仍显示空列表。两份 Desktop 复现了任务覆盖。同一个提醒也会投递两次，修复后的双进程对照见下节。 |
 
 ### 两个 Desktop Host 共享任务库
 
-2026-12-11，两份 `0.2.2-rc.5` AppImage 进程使用独立 Electron 数据目录、同一隔离 `DSH_HOME`。两端先打开空任务目录。A 创建 `PARITY_DUAL_A` 后，持久化文件只有 `schedule-0a496050-32bd-4542-bddc-74ea2f89d6d4`，B 仍显示空列表。B 创建 `PARITY_DUAL_B` 后，文件只有 `schedule-78ee6776-b615-4c91-b501-b89d6ff4335a`，A 仍显示已被覆盖的 A 任务。两个写操作均由 GUI 显示成功。上游 JSON 的单文件存储在打开时读取一次，写入时从本 Host 的缓存重新发布整份文件。两端并行投递仍待验。[Host A](evidence/fedora-rc5-parallel-host-a.png) · [Host B](evidence/fedora-rc5-parallel-host-b.png)
+2026-12-11，两份 `0.2.2-rc.5` AppImage 进程使用独立 Electron 数据目录、同一隔离 `DSH_HOME`。两端先打开空任务目录。A 创建 `PARITY_DUAL_A` 后，持久化文件只有 `schedule-0a496050-32bd-4542-bddc-74ea2f89d6d4`，B 仍显示空列表。B 创建 `PARITY_DUAL_B` 后，文件只有 `schedule-78ee6776-b615-4c91-b501-b89d6ff4335a`，A 仍显示已被覆盖的 A 任务。两个写操作均由 GUI 显示成功。上游 JSON 的单文件存储在打开时读取一次，写入时从本 Host 的缓存重新发布整份文件。[Host A](evidence/fedora-rc5-parallel-host-a.png) · [Host B](evidence/fedora-rc5-parallel-host-b.png)
+
+2026-12-13，两个真实 AppImage 使用不同的 `--user-data-dir`，共享同一个隔离任务库。测试插件通过公开的 `ctx.schedule` 创建仅投递一次的 `at` 任务，目标为新会话，本地模型固定回复 `QA-CLOCK-OK`。比对每个宿主的生命周期、任务库与全部目标会话。[调度修复](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/3)
+
+| 场景 | 实测结果 |
+| --- | --- |
+| 旧包单宿主 | `schedule-8b6eb8cc-bffd-45a3-97d1-83f8ef942074` 产生一条投递和一次回复。 |
+| 旧包双宿主 | `schedule-f5a64c47-3a4b-40de-9eac-2a285917e9c2` 到期后产生两份不同会话，各有第 9 号投递和第 15 号回复，磁盘只剩一条回执。 |
+| 修复包双宿主 | 第二个宿主载入服务时返回 `unit-in-use`。`schedule-a0d0bf29-26b6-44f2-801f-698456edb600` 仅生成 `session-ca7604b8-34c2-4df7-9785-829b0281b683`。消息 `17cac770-19c3-46ed-94cb-2fc9f3268fe6` 和唯一回执一致，仍是第 9、15 号事件。全部退出后重开，状态为 `ended`，消息数和记录均一致。 |
+| 强制结束持锁进程 | 安装包的 JSON 后端使用 0600 的 `schedule.lock`。另一个目录可独立打开。持锁子进程收到 `SIGKILL` 后，接管进程在同一 inode 重新取得锁并读回 `ended`。 |
+
+Linux 和 macOS 的 JSON 后端在读取任务前取得写入权。所有写入端都需要支持此锁。实机覆盖 Linux，其他平台与其他后端仍需自行确认单写入者。两个源码分支分别通过 938 和 978 项存储与调度测试。
 
 ### 同一 Host 的任务管理
 
@@ -357,14 +415,84 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | 定时、重复和重启 | TUI 创建的单次任务在 Desktop 重启后投递一次，V4 回复 `PARITY_AUTO_DELIVERY_462`。每日任务首轮投递后，下一次时间推进到 2026-12-13 15:05:08（北京时间），V4 回复 `PARITY_DAILY_DELIVERY_746`。再次重启后，两条任务均保留同一条回执和同一个投递消息 ID。每日任务的暂停与恢复已实测。 |
 | 断开和恢复 | 停止 Desktop 宿主后，TUI 刷新显示连接错误。宿主重启后，同一个 TUI 进程可重新读取和操作任务。 |
 
-每日任务的第二次实际投递及模型调度工具转发待验证。[PR #40](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/40)
+每日任务第二天的实际墙钟投递仍待验证。[PR #40](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/40)
 
-## 处理顺序
+第 114、115 号事件记录了 Workbuddy 在独立 TUI 中创建 `QA-OWNER-648` 的调用和结果。任务 `schedule-2ea33681-6745-406a-b483-5b59ff73aeb8` 关联 `f252d7ab-64b2-41b8-97da-4bb58dc8f106`，TUI 显示 2027-12-24 01:00 UTC，Desktop 显示北京时间 09:00。TUI 打开删除确认后，Desktop 暂停任务，旧确认被拒绝。按 `r` 重读为 `Paused`，取消删除后任务仍在，重新确认后两端列表和存储均为空。[Desktop](evidence/desktop-schedule-owner.png) · [TUI](evidence/tui-schedule-owner.png) · [旧确认被拒绝](evidence/tui-schedule-conflict.png)
 
-1. 调度接续。补齐操作入口、四项工具和同一份宿主数据，再做双向验收。
-2. 会话占用提示。修正已证实会误导用户的异常说明，验收释放后的同 ID 重试。
-3. 混合 Host 已验证 TUI 发起、Web 刷新后结算。继续验证双端可操作时的竞争结算，以及 TUI 独立模式的审批、计划审核。
-4. 同版复测已定位子会话详情丢失输入和错误的过滤规则。对齐失败成员转录及独立 TUI 的归档限制，分别沿用宿主的持久化事件和归档事实。
+#### 双向创建与同会话投递
+
+2026-12-13 在最终 AppImage 和独立 TUI 之间使用新建的隔离目录及本地固定回复模型。Linux computer-use 操作 Desktop，表单文本经本机调试接口输入并读回。两条任务共用目标 `session-8596938d-a054-4839-b1c0-1e31f9003d85`，两次立即执行的历史各有一条回执。
+
+| 创建端和任务 ID | 另一端的操作 | 持久化结果 |
+| --- | --- | --- |
+| Desktop `schedule-94bbf47c-892d-46ee-8af0-612466f39697` | TUI 将 `ORIGINAL-830` 改成 `ONLY-CLOCK-508-EDITED-830`。Desktop 读回新指令，仍为北京时间 2026-12-13 05:37，TUI 保留 `Asia/Shanghai` 和 `COUNT=1`。TUI 按 `x` 确认立即执行。 | 回执 `e1070bde-be57-4837-a033-c4821d7c7155` 匹配第 9 号用户消息，第 15 号回复为 `QA-CLOCK-OK`。 |
+| TUI `schedule-3b7a9e58-5300-493b-8d8c-94bc11d2a73e` | TUI 按 `n` 指定上述会话。Desktop 显示 `ONLY-CLOCK-508-REVERSE-831`、原会话名称和北京时间 2027-01-01 09:00。Desktop 选择 `Run now`，TUI 按 `h` 读回记录。 | 回执 `32897eb9-4df9-4111-8dbb-9c6bf5e4e16e` 匹配第 25 号用户消息，第 26 号回复为 `QA-CLOCK-OK`。 |
+
+TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第一条。再删第一条，Desktop、TUI 和存储目录均为空，原会话仍保留两条回复。
+
+80 列无头终端另用模拟服务覆盖删除竞态。目标会话已移除时，打开失败的原因和原任务详情同时可见。确认期间另一端删除任务，提交仅使用原 ID 一次。第一次按 `r` 回列表并提示任务已删除，再按 `r` 显示空目录。Linux 套接字检查拒绝权限 0755 的父目录，接受 0700 的父目录，实际监听套接字为 0600。连接不到宿主时返回连接错误。
+
+### 模型工具与改绑
+
+[PR #43](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/43) 在 #40 上复用同一 Desktop 调度服务。Standard 会话 `f252d7ab-64b2-41b8-97da-4bb58dc8f106` 的 V4 第 12 号请求包含四项调度工具。真实模型列出任务、创建 `schedule-c68aec93-0652-46c3-944e-f6bf5ba5d2de`、查看、编辑并删除。Desktop 读到 `QA1221-edited` 和发起会话，最终列表总数为 0。第 83、85 号事件对无效规则和分页参数均返回 `invalid_rule`。
+
+- 将 `schedule-0ebcd62d-fd24-4aaf-80c8-4adff404beec` 改绑到既有的 Pinecone 会话，Desktop 显示相同关联。改为首次新建复用，再次保存后 JSON 字节一致。改为每次新建时保留目录，56 列 inline 同样通过改绑和删除。
+- PTC 会话 `a92620a9-775e-4cdd-9422-cf112b866947` 的第 47 号事件从 `run_code` 调用 `tools.schedule_list({})`，第 50 号事件返回零项。Cordis 请求头包含四项调度工具。Minimal 只提供 `bash`、`read_image` 和 `working_directory`。
+- 使用实际调度服务、持久化 JSON、受控时钟和模拟目标，连续两个日期各有一条回执，第三次启动后仍为两条。真实模型完成了首日投递。
+
+## 修复分支复核
+
+| 操作 | 已验证 |
+| --- | --- |
+| 会话与文件引用 | 两端第 9 号事件都引用 `session-98db5b93-82ab-45ab-b7f6-6d9fe73201c4`，快照截至第 20 号事件。TUI 同时附加文本文件，真实模型返回 `PARITY_SESSION_731 PARITY_FILE_846`。Desktop 重启读回。见 [#7](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/7)。 |
+| Workflow 回看 | 以确定性失败夹具校验子会话，56 列全屏与 58 列 inline 均读到输入和错误，成功成员保留输入及回复。见 [#13](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/13)。 |
+| 敏感字段显示 | 使用两段合成 URI 密码和本地模型，Desktop 与 TUI 默认遮挡、独立显示及再次隐藏。56 列全屏和 inline 实测，队列预览保持遮挡，V4 用户消息保留原文。见 [#15](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/15)。 |
+| 停止与归档 | TUI 停止 Web 启动的作业，Web 读回 `SIGTERM`。另一会话停止后台作业后，第 140 号事件为 `killed`。前台活动第 154 号事件为 `aborted`，归档后创建新会话，Desktop 取消归档后读回原 ID。见 [#19](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/19) 和 [#25](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/25)。 |
+| Minimal 压缩 | `5f135a41-a3fa-4472-aadb-2a12b0a11743` 的短上下文因摘要更长被拒绝。补长后第 28、29、31 号事件为同一次压缩的开始、摘要与结束。重开后显示折叠摘要，模型回忆出 `pinecone, PC-8723`。见 [#36](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36)。 |
+| 主题 | 在 `/theme` 选择 light，读取隔离偏好文件，重启后在 Ptyxis 核对选中项并切回 dark。 |
+
+### 归档时停止子代理和任务
+
+在同一份独立 TUI profile 中启用官方调度服务，使用真实 Workbuddy 父会话 `f252d7ab-64b2-41b8-97da-4bb58dc8f106`。`/resume` 的 `Ctrl+D` 确认页同时列出运行中的子代理和定时任务，取消确认后任务仍在。[实际确认页](evidence/tui-archive-active.png) · [PR #55](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/55)
+
+- 修复前，子代理 `30927df9-9792-4f94-a67d-44faf538fb3d` 的第 21 号事件由父代理取消。41 毫秒后父会话收到结束通知，第 155 号事件来源为 `subagent-settled`，第 156 号事件又生成了一次模型回复。界面停在已归档的会话。
+- 修复后，子代理 `2e3ccb82-b380-41e1-bcab-0c65dd6111da` 第 21 号事件同样由父代理取消。`QA-ARCHIVE-829` 从存储移除，子进程退出。父会话第 190 至 192 号事件以 `blocked` 结束，期间没有 `step/start` 或助手回复，TUI 自动打开新会话。
+- 最终 AppImage 在 `Archived only` 中读到原会话。用 Desktop 取消归档，再从 TUI 恢复原 ID。第 200 号回复为 `QA-RESTORED-829`，第 202 号事件为 `completed`。
+
+### 组合实测
+
+2026-12-13 本地组合 27 个社区代码 PR，并手工处理交叉改动。各 PR 仍是独立草稿，以下测试使用组合后的临时副本。实机交互在各功能加入后分阶段进行。
+
+| 功能 | 参与验证的改动 |
+| --- | --- |
+| 自动化任务 | [#3 任务面板](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/3)、[#40 连接 Desktop](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/40)、[#43 模型工具和投递目标](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/43) |
+| 会话管理 | [#17 识别归档](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/17)、[#23 归档空闲会话](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/23)、[#25 停止活动并归档](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/25)、[#45 占用与重试](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/45)、[#55 归档后拦截子代理唤醒](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/55) |
+| 消息与文件 | [#7 会话引用](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/7)、[#10 消息反馈](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/10)、[#15 敏感字段遮挡](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/15)、[#32 文件快照](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/32)、[#48 按轮查看改动](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/48)、[#53 导出 ZIP](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/53) |
+| 协作与决策 | [#13 工作流成员](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/13)、[#19 后台作业](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/19)、[#21 窄屏计划评审](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/21)、[#30 共享待决请求](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/30) |
+| 桌面集成 | [#11 外部应用](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/11)、[#34 活动终端](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/34)、[#41 活动浏览器](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/41)、[#49 Linux 剪贴板退出](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/49) |
+| 插件与设置 | [#5 索引安装与版本管理](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/5)、[#28 新会话快捷键](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/28)、[#36 内置预设](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/36)、[#38 日志上传设置](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/38)、[#52 会话 Cordis 插件](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/52) |
+
+最终组合版通过 `compile:src`、59 项会话列表快照检查、107 项构建检查、245 项 `channel-ui`、82 项 `session-workspace` 和 `smoke`。`verify:package` 核对 2,825 个文件和 45 个入口。打包器报告 `effort.changed` 的重复 `case`，在基线 `src/channel/projection.ts` 第 1432、1613 行也能查到。`channel-ui` 使用 `FORCE_HYPERLINK=0` 和模拟 SSH 环境。`session-workspace` 首轮的模拟 SSH 触发了本机打开应用的限制，移除 `SSH_CONNECTION` 后重跑整组通过。
+
+以下交互使用 `0.2.2-rc.5` Host 和 Magpie 的 `workbuddy/deepseek-v4.1-flash`，父会话为 `2ef2d1cb-e9d1-40d7-b733-1d42d08fc198`。
+
+- 两个子会话 `cdd70ac6-6e47-4bcd-8b7f-5b1624ee1038` 和 `7525e399-6196-484c-8836-c6bb9597eba8` 开始时间相差 17 ms，执行重叠 1,825 ms。TUI 的 `Ctrl+A` 可查看成员输入和回复。`/team on` 后显示两个成员，Desktop 的 `2 subagents` 菜单读到 `mint-17` 和 `plum-29`。
+- 第 55、56 号事件发起两次读取，第 57、58 号事件返回结果。第 62、64 号事件分别编辑 `qa-mint.txt` 和 `qa-plum.txt`，实际文件从 v1 变成 v2。TUI 逐卡显示增删，Desktop 展开该轮 `Edited files` 后两份文件均显示 `+1 -1`。
+- 第 77 号事件调用 `web_fetch`，第 78 号事件收到 HTTP 200。两个界面均读到 `QA-WEB-771 Example Domain`。
+- 团队任务 `QA-TASK-119` 的 `task-1` 从 `pending`、`in_progress` 到 `completed`，修订从 1 到 3。第 232、233 号事件向测试成员发消息，后续读到 `QA-MINT-PONG-419`。第 288 至 301 号事件派生并等待 `aqua-711`，Desktop 可见三名成员。
+- 第 138 至 180 号事件完成目录、搜索、写入、回读和交付，`qa-proof.txt` 为 13 字节。第 192 至 215 号事件将后台作业从 `running` 停到 `killed`。第 253 至 276 号事件将目标从 `active` 改到 `complete`。第 310 至 313 号事件的工作流返回 42。第 326、327 号事件记录问卷选择 `Ochre`。
+
+### Workbuddy 工具回执
+
+按 V4 的 `request/context` 筛出 17 份仅使用 `magpie-local/workbuddy/deepseek-v4.1-flash` 的会话。合并 `request/header` 中的工具名，得到 40 项。逐项按 `callId` 和 `toolCallId` 配对并检查结果内容，39 项有成功回执，`read_image` 有错误回执。该数字表示已观察到的工具种类。抽取样本时排除了继承父会话历史的重复记录。[工具名、预设、会话 ID、事件序号和结果](evidence/workbuddy-tools.tsv)
+
+- `11d24c0f-33de-4138-a2af-557e69b02d10` 第 18、19 号事件由真实模型调用 `web_search`。本地固定搜索服务返回 `QA-LOCAL-INDEX-927`。第 23、26 号事件的 Bash 输出超过 8,192 字节，完整文件为 12,001 字节。第 29 号回复在两端一致。
+- `486c048d-2d52-4044-96ec-f5b6257e1604` 第 45、46 号事件载入工作区技能，读到 `QA-SKILL-BODY-382`，第 65、66 号事件查询本地测试元数据提供者，读到 `QA-INSPECT-READ-537`。
+- Desktop 和独立 TUI 分别在测试会话中将同一 Cordis 插件从就绪改为运行、停止并移除。TUI 的 `/cordis` 取消移除保留停止状态，确认后清单为空。含客户端代码的插件由 GUI 启动。截图背景保留了早期未注册搜索服务时的回复。[Desktop](evidence/desktop-cordis-running.png) · [TUI](evidence/tui-cordis-running.png) · [PR #52](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/52)
+
+### 尚未实测的外部操作
+
+官方账号登录、退出和登录态通知只覆盖未登录入口或组件测试。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。外部搜索服务以及每日任务的第二次真实墙钟投递未验证。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
 
 ## 复核方式
 

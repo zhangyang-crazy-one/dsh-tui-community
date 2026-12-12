@@ -1,0 +1,41 @@
+工具	预设	会话 ID	调用序号	结果序号	isError	实测结果
+ask_user_question	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	326	327	false	选择第二项 Ochre，用户回复写入问卷结果
+bash	standard	11d24c0f-33de-4138-a2af-557e69b02d10	23	26	false	输出触发 8192 字节限制，另存的完整标准输出实测 12001 字节
+cordis_inspect_list	cordis	486c048d-2d52-4044-96ec-f5b6257e1604	60	61	false	列出本地测试提供者 qa-metadata
+cordis_inspect_query	cordis	486c048d-2d52-4044-96ec-f5b6257e1604	65	66	false	读取本地测试提供者的 status 标记
+create_goal	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	258	260	false	建立 QA-GOAL-518，状态 active，修订 1
+edit	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	64	65	false	qa-plum.txt 从 v1 更新为 v2，磁盘内容与编辑卡相符
+get_goal	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	275	276	false	读回 QA-GOAL-518，状态 complete，修订 2
+glob	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	149	151	false	同时列出 qa-mint.txt 和 qa-plum.txt
+grep	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	150	152	false	命中 qa-mint.txt 第 1 行的 QA mint v2
+job_kill	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	208	209	false	提交取消请求，后续列表确认为 killed
+job_list	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	214	215	false	作业 bash-9f9cdb9469fc4870 从 running 变为 killed
+job_output	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	203	204	false	无新增输出，读取时仍在运行
+list_agents	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	227	228	false	读回 lead、mint-17 和 plum-29
+list_subagent_models	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	94	96	false	列出 Magpie Workbuddy 路由
+load_workspace_dependencies	standard	session-628221d6-bc88-4ae5-b070-6f6d4720e6b7	46	47	false	返回工作区 Python 和 Node 运行时路径
+plugin_manager	standard	9ce35e09-484f-41cd-9c72-3979f48f2de3	20	23	false	读取插件状态，include 条目为 active
+present	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	172	174	false	交付工作区的 qa-proof.txt
+read	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	167	168	false	回读 qa-proof.txt 第 1 行
+read_image	standard	session-628221d6-bc88-4ae5-b070-6f6d4720e6b7	60	61	true	Workbuddy 路由拒绝图像输入。支持图片的本地测试适配器另验
+run_code	ptc	a92620a9-775e-4cdd-9422-cf112b866947	47	50	false	PTC 执行 schedule_list 返回 total 0、shown 0
+schedule_create	standard	f252d7ab-64b2-41b8-97da-4bb58dc8f106	23	24	false	新建 QA1221-actor，保存任务 ID
+schedule_edit	standard	f252d7ab-64b2-41b8-97da-4bb58dc8f106	33	34	false	同一 ID 改名为 QA1221-edited，第 46→47 号事件删除
+schedule_list	standard	f252d7ab-64b2-41b8-97da-4bb58dc8f106	51	52	false	删除后重新查询，total 和 shown 均为 0
+schedule_view	standard	f252d7ab-64b2-41b8-97da-4bb58dc8f106	28	29	false	读回任务 ID、原名称和带时区的规则
+send_message	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	232	233	false	投递给测试子代理 mint-17，后续读到 QA-MINT-PONG-419
+skill	cordis	486c048d-2d52-4044-96ec-f5b6257e1604	45	46	false	调用项目测试技能 qa-session-chip，读到正文标记
+subagent	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	18	21	false	启动 mint-17。同轮第 19→23 号事件启动 plum-29
+subagent_fork	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	288	290	false	派生 aqua-711，第 301 号助手事件含 QA-AQUA-711
+team_task_create	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	100	102	false	创建共享任务 task-1，状态 pending
+team_task_get	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	106	107	false	读回 QA-TASK-119 和修订 1
+team_task_list	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	123	125	false	读回已完成的 task-1，修订 3
+team_task_update	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	111	113	false	修订 2 进入 in_progress，第 117→119 号事件转为 completed
+todo_write	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	178	180	false	五项均完成，待办和进行中均为 0
+update_goal	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	269	271	false	同一目标进入 complete，修订 2
+wait_agent	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	295	296	false	等待 aqua-711 返回，timedOut 为 false
+web_fetch	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	77	78	false	真实 HTTP 200，页面标题 Example Domain
+web_search	standard	11d24c0f-33de-4138-a2af-557e69b02d10	18	19	false	真实模型查询 PROBE-442，本地搜索夹具返回 QA-LOCAL-INDEX-927
+workflow	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	310	313	false	工作流成功，返回标记与 sum 42
+working_directory	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	144	145	false	返回隔离工作区根目录
+write	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	162	163	false	创建 qa-proof.txt，磁盘核对为 QA-PROOF-752 加换行，共 13 字节
