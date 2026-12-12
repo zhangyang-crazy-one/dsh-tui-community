@@ -88,7 +88,7 @@ dsh-tui   # 或短别名 dst
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
 
 在 DSH 的 `/resume` 中，按 `Ctrl+Y` 或点击筛选，切换未归档、全部和仅归档会话。在归档行按 `Ctrl+U` 或点击**取消归档**，再按 Enter 打开。
-选中闲置会话，按 `Ctrl+D` 并确认即可归档。DSH 保留原对话记录。
+在会话列表中按 `Ctrl+D` 可归档选中的会话。宿主发现运行中的工作时，会另请确认是否停止并归档。归档当前会话后会打开新会话，DSH 保留原对话记录。
 
 完整命令、Mermaid / LaTeX / Kitty 图像渲染、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
 
