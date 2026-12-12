@@ -79,6 +79,19 @@
 
 活动浏览器接续仍待接入。浏览器 guest 由 Electron 进程持有，现有公开 Host 协议缺少发现和操作原标签的接口。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
 
+#### 活动浏览器的渲染和输入边界
+
+2026-12-12，使用 Fedora 44、原始 Desktop `0.2.2-rc.5` AppImage 和本地两页夹具复测。会话 A 的日志和 Desktop 窗口都显示 Magpie `workbuddy/deepseek-v4.1-flash` 的回复 `BROWSER_SESSION_A_319`。独立 Ptyxis 运行临时 CDP 探针，Linux computer-use 观察两个真实窗口。
+
+| 操作 | 已验证的结果 |
+| --- | --- |
+| Desktop 切到会话 B | A 的 guest `3` 仍存在，Chromium 保留两条历史和 `DESKTOP_DRAFT_319`。外层 Sidebar 把它放在 `display: none` 的容器内，webview 布局尺寸为 `0 × 0`。直接发输入得到成功响应，表单值保持原样。开启 Chromium 焦点模拟后可以写入字符，截图请求仍超时。 |
+| 从终端继续 A | 系统焦点保持在 Ptyxis。通过探针重新选中 Desktop 的会话 A 后，同一个 guest `3` 恢复为 `575 × 685`，截图返回非空 PNG 数据。探针点击表单并追加 `TERMINAL_DRAFT_742`，切回 Desktop 后原标签显示完整表单值。 |
+| 后退、前进和标签隔离 | guest `3` 的 Chromium 历史按原条目 ID 前进、后退，服务器未收到重载请求，表单值保留。独立的 guest `4` 另做真实链接点击和 Desktop 原生 Back、Forward，工具栏状态随导航更新，guest `3` 的内容保持。 |
+| 刷新 Desktop 渲染进程 | 旧 guest `3` 和 `4` 均销毁，Sidebar 显示 `Restore page`。恢复原地址后获得 guest `5`，表单为空，历史只有当前页。 |
+
+接入实现可沿用 Sidebar 已有的会话打开与 `focus(tabId)` 接缝。Electron 目前只按工作区存储分区登记 guest 租约，按会话发现需要由 Browser tab 挂载时登记会话 ID、标签 ID 和当前租约。开始控制时可先选中该标签并等待 viewport 就绪，再采集画面或提交输入。返回 Desktop 的导航应走现有 Electron 路径。本轮 CDP 探针提供可行性证据，正式 TUI 入口和生命周期契约待实现。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
+
 ## 预设、插件入口与会话日志设置
 
 2026-12-12，在 Fedora 44 使用 Desktop `0.2.2-rc.5` AppImage 和社区 dsh-TUI `0.20.2`。TUI 使用同一 AppImage 内置的 `dsh`，两端均使用隔离 profile。Linux computer-use 观察 Desktop 与 80 列 Ptyxis。文件夹选择器键盘输入遇到桌面 portal 超时，测试工作区通过隔离 Desktop 的 `workspace/create` 接口登记。其余 Desktop 操作使用窗口点击，TUI 命令从测试 PTY 输入。
