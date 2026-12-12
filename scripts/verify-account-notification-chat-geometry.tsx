@@ -119,6 +119,79 @@ for(const fullscreen of [false,true])for(const initialColumns of [80,36]){
   assert.equal(events.filter(event=>event==='dismissed').length,dismissedBeforeClose+1,'final close adds exactly one dismissed report')
   assert.equal(events.filter(event=>event==='cta_clicked').length,0)
   save('closed')
+  if (scenario.short) {
+    const start = events.length
+    const offer = {
+      ...notice,
+      body: 'Open this account',
+      actions: [{ label: '查看账号', style: 'primary', target: { type: 'app_route', name: 'account' } }],
+      ...(initialColumns === 36 ? { data: {
+        campaign: 'dsh_login_bonus', amount: '6.00', currency: 'CNY', expiresAt: '2099-01-01T00:00:00Z',
+      } } : {}),
+    }
+    let reads = 0
+    const signedIn = {
+      ...account,
+      getNotifications: async () => ({ nextPollAfterSeconds: 600, notifications: [offer] }),
+      getProfile: async () => {
+        reads++
+        return { status: 'ready', value: { name: 'QA Orchid', contact: '13****09' } }
+      },
+      getBalance: async () => ({
+        status: 'ready', value: [{ currency: 'USD', balance: '12.345' }],
+        bonusWallets: [{ currency: 'CNY', balance: '4.20' }],
+      }),
+    }
+    await coupons.refresh(signedIn)
+    assert.ok(await settled(() => screen().includes('查看账号') && events.length > start), 'account action is visible')
+    assert.equal(reads, 0, 'receiving a notification does not fetch personal information')
+    stdin.write('\x1b[200~a\x1b[201~')
+    stdin.write('\x01')
+    stdin.write('a')
+    assert.ok(await settled(() => screen().includes('QA Orchid') && screen().includes('USD 12.345')), 'account details open')
+    assert.ok(screen().includes('13****09') && screen().includes('CNY 4.20'))
+    assert.equal(reads, 1)
+    save('account-details')
+    stdin.write('\x1b')
+    assert.ok(await settled(() => screen().includes('查看账号') && !screen().includes('QA Orchid')), 'Esc returns to the same offer')
+    assert.deepEqual(events.slice(start), ['displayed', 'cta_clicked'])
+    stdin.write('\r')
+    assert.ok(await settled(() => coupons.getSnapshot() === null))
+    assert.deepEqual(events.slice(start), ['displayed', 'cta_clicked', 'dismissed'])
+
+    let finishBalance!: () => void
+    const delayed = {
+      ...signedIn,
+      getBalance: () => new Promise(resolve => {
+        finishBalance = () => resolve({ status: 'ready', value: [{ currency: 'USD', balance: '888' }], bonusWallets: [] })
+      }),
+    }
+    await coupons.refresh(delayed)
+    assert.ok(await settled(() => screen().includes('查看账号')))
+    const previous = coupons.getSnapshot()
+    stdin.write('A')
+    assert.ok(await settled(() => screen().includes('QA Orchid') && screen().includes('查询中')))
+    coupons.clear()
+    const replacement = {
+      ...signedIn,
+      getProfile: async () => { throw new Error('private failure') },
+      getBalance: async () => ({ status: 'ready', value: [{ currency: 'CNY', balance: '5.01' }], bonusWallets: [] }),
+    }
+    await coupons.refresh(replacement)
+    assert.ok(await settled(() => screen().includes('查看账号') && !screen().includes('QA Orchid')))
+    const beforeClick = events.length
+    assert.equal(coupons.openAccount(previous), undefined, 'old offer cannot act on the replacement account')
+    stdin.write('a')
+    assert.ok(await settled(() => screen().includes('CNY 5.01') && screen().includes('暂时无法读取')))
+    finishBalance()
+    emit()
+    assert.ok(await settled(() => committedVersion === channel.version && renderedVersion === channel.version))
+    assert.ok(screen().includes('暂无余额记录') && screen().includes('CNY 5.01'))
+    assert.ok(!screen().includes('888') && !screen().includes('private failure'))
+    assert.deepEqual(events.slice(beforeClick), ['cta_clicked'])
+    coupons.clear()
+    assert.ok(await settled(() => !screen().includes('账号详情')))
+  }
   if(!fullscreen&&!scenario.short){
    coupons.clear();emit();let expectedVersion=channel.version
    assert.equal(await settled(()=>committedVersion===expectedVersion&&renderedVersion===expectedVersion),true)

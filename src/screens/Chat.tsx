@@ -8002,7 +8002,8 @@ export function Chat({
         />
       )}
       {couponVisible && coupon !== null && (
-        <WhaleCouponPrompt notice={coupon} onShown={markCouponShown} onClose={closeCoupon} />
+        <WhaleCouponPrompt notice={coupon} onShown={markCouponShown} onClose={closeCoupon}
+          onOpenAccount={bonusNotices?.openAccount} />
       )}
     </Box>
   )
