@@ -21,7 +21,7 @@ GUI 组合文件行号	组件	组合条件	交互验收范围
 330	@deepseek-ai/dsh-client-ui-approval	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：修复版 TUI 在 Web 断开后允许一次；Web 可拒绝并撤下 TUI 审批卡；两次均只落一条决定，见 PR #30
 333	@deepseek-ai/dsh-client-ui-chat	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：真实模型发送、回复和恢复；两端流式中断、同 ID 继续发送和双向回读
 337	@deepseek-ai/dsh-client-ui-brand-official	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
-340	@deepseek-ai/dsh-client-ui-attachment	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PNG 恢复保留模型图像块；本地 TXT 双向读回并通过 Magpie 返回正文，Desktop 气泡显示 TUI 附件标签（Issue #31）。其他附件待验
+340	@deepseek-ai/dsh-client-ui-attachment	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：PNG 恢复保留模型图像块；本地 TXT 双向读回并通过 Magpie 返回正文，Desktop 从修复分支读回时在 Chat 显示引用，可在 Trajectory 查看选行快照（PR #32）。其他附件待验
 344	@deepseek-ai/dsh-client-ui-tool	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：读取、编辑、交付卡及结果；其余工具待验
 347	@deepseek-ai/dsh-client-ui-cordis	按发布包声明挂载，实际激活由依赖和 profile 决定	未验证
 353	@deepseek-ai/dsh-client-ui-deliverables	按发布包声明挂载，实际激活由依赖和 profile 决定	已验证：同次交付的 PDF、XLSX 可从两端打开

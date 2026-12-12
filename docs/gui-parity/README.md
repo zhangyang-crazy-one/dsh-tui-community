@@ -18,7 +18,7 @@
 | GUI 工作流 | 社区 TUI 实际覆盖 | 证据与剩余验收 |
 | --- | --- | --- |
 | 继续聊天和查看历史 | 已验证。前轮 GUI 建会话 → 社区版续聊 → 自研版续聊 → GUI 再续聊，四个输入标记落入同一份 V4 日志。 | 前提为原写入者已释放会话；需保留跨版本恢复回归。 |
-| 图片、文本文件、工具结果和轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。本地短文本文件用真实模型双向回读，Desktop 回读 TUI 输入时显示正文和标签。[文本文件复测](#会话内文本文件引用)。 |
+| 图片、文本文件、工具结果和轨迹 | 已验证。GUI 上传 PNG，社区 TUI 的下一次模型请求仍有 image 块；GUI 拒绝的 Bash 调用和结果可回看。`/trace` 显示 5 轮、35 行和一次失败。 | 前轮实测。本地短文本文件用真实模型双向回读，修复分支将文件正文移出 Desktop 用户气泡。[文本文件复测](#会话内文本文件引用)。 |
 | 等待中的审批 | 同版 Desktop 实测拒绝。混合 Host 上由 TUI 发起的审批可在 Web 刷新后允许一次，TUI 收到结果。独立 TUI Host 遇到已被 Desktop 持有的会话时正确退出，但启动提示误报为日志损坏。 | [审批、计划和会话接续](#同版审批计划和会话接续)。[同一宿主的竞答](#混合宿主的待决请求竞答)已验证两个 Web 页只结算一次，修复分支也通过了 TUI 接管与双端结算。 |
 | 自动化任务 | 社区基线把 `/schedules` 作为消息提交，标准预设缺四项调度工具。当前实现复用同一混合 Host 已有的调度服务，`/schedules` 可查询、改规则和指令、查看投递及确认删除。 | [同一 Host 的任务管理](#同一-host-的任务管理)。两个独立 Desktop Host 写同一任务库会覆盖数据，默认独立 TUI 的调度启用仍待解决。 |
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
@@ -100,6 +100,8 @@
 | Desktop 选择本地 `.txt` | 在输入区显示 `parity-note.txt` 引用。V4 #8 保存绝对 `@` 路径。#17 至 #18 的 `read` 读取位于工作区外的隔离文本文件，#22 的 Magpie 回复为 `DSH_FILE_ATTACHMENT_PARITY_573`。 |
 | TUI 恢复同一会话并提交新文件 | Ptyxis 回读到 Desktop 的工具结果和回复。键入 `@parity-return`，按 Tab 选中工作区文件。V4 #31 同时保存用户文字及 `<attached-file>` 正文。#36 的 Magpie 回复为 `DSH_TUI_FILE_PARITY_RETURN_641`，这次未使用 `read`。 |
 | Desktop 重开原会话 | 读到 TUI 回复和文件引用。用户气泡还显示 `<attached-file>` 标签及正文，和 Desktop 自己提交的路径引用呈现不同。[显示缺口 #31](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/31) |
+
+修复分支（[PR #32](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/32)）在同一 Fedora 44 和 AppImage 上用 Linux computer-use 复测。TUI 提交 `@handoff-snapshot.txt#L2` 后，Magpie 回答选中行的末三位 `716`。删除夹具后 Desktop 的 Chat 显示引用和输入，Trajectory 显示快照。Desktop 从该上下文续聊得到 V4 #41 的 `DESKTOP_RESTORED_716`，TUI 恢复同一会话并读回。最终构建提交新的选行，V4 #50 保存输入，#51 紧随该输入保存独立快照，#57 回复 `943`。再次删除夹具后，Desktop 的 Trajectory 仍读到保存的第 2 行。两个界面全程读取同一会话 `3ff8761f-ffca-4f06-b334-d96c45ce3a95`。
 
 本次验证覆盖本地短文本文件。仍需验收大文件截断、其他附件格式和浏览器端非本地文件上传。
 
