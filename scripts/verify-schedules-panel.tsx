@@ -15,6 +15,7 @@ const nonDshCommands = supportedLocalCommandNames({ dsh: false, has: () => true 
 assert.ok(isUnavailableLocalCommand('schedules', { commands: nonDshCommands }))
 type Task = Awaited<ReturnType<ScheduleDirectory['catalog']>>[number]
 type Edit = Parameters<ScheduleDirectory['edit']>[0]
+type Create = Parameters<ScheduleDirectory['create']>[0]
 const id = 'schedule-fixture' as Task['id']
 const initial: Task = {
   id,
@@ -30,6 +31,8 @@ const initial: Task = {
 }
 let stored: Task | undefined = initial
 const attempts: Edit[] = []
+const created: Create[] = []
+let runs = 0
 const service: ScheduleDirectory = {
   catalog: async () => stored === undefined ? [] : [stored],
   view: async () => stored ?? { id, code: 'schedule_not_found' },
@@ -44,6 +47,15 @@ const service: ScheduleDirectory = {
     }
     stored = { ...stored, prompt: change.patch.prompt ?? stored.prompt }
     return stored
+  },
+  create: async task => {
+    created.push(task)
+    stored = { ...initial, title: task.title, prompt: task.prompt }
+    return stored
+  },
+  run: async () => {
+    runs++
+    return runs === 1 ? stored! : { id, code: 'schedule_execution_pending' }
   },
 }
 
@@ -63,6 +75,14 @@ const app = await render(
 )
 const see = async (text: string): Promise<void> => {
   assert.ok(await settled(() => screenHas(terminal, text)), `${text}\n${viewportLines(terminal).join('\n')}`)
+}
+const nextField = async (label: string): Promise<void> => {
+  stdin.write('\t')
+  assert.ok(await settled(() => {
+    const lines = viewportLines(terminal)
+    const index = lines.findIndex(line => line.trimStart().startsWith(label))
+    return index >= 0 && lines[index + 1]?.trim() === '▏'
+  }), `Expected focus on ${label}\n${viewportLines(terminal).join('\n')}`)
 }
 const key = (value: string) => stdin.write(value)
 
@@ -99,9 +119,46 @@ try {
   await see('No matching tasks.')
   assert.equal(attempts[1]?.action, 'delete')
   assert.equal(attempts[1]?.expectedUpdatedAt, '2099-12-11T15:05:00.000Z')
+  key('n')
+  await see('Tab Next field')
+  console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
+  key('Manual reminder')
+  await see('Manual reminder')
+  await nextField('Task instruction')
+  key('New instruction')
+  await see('New instruction')
+  await nextField('Run time')
+  key('2099-12-12T11:12:00+08:00')
+  await see('2099-12-12T11:12:00+08:00')
+  await nextField('Destination')
+  key('new')
+  await see('new▏')
+  await nextField('New session directory')
+  key('/tmp/work')
+  await see('/tmp/work')
+  key('\r')
+  await see('Schedule rule')
+  assert.deepEqual(created, [{
+    title: 'Manual reminder', prompt: 'New instruction', timing: { kind: 'at', at: '2099-12-12T11:12:00+08:00' },
+    target: { kind: 'new', create: { cwd: '/tmp/work' } },
+  }])
+  key('x')
+  await see('Deliver this task')
+  key('\x1b')
+  await see('Schedule rule')
+  assert.equal(runs, 0)
+  key('x')
+  await see('Deliver this task')
+  key('\r')
+  await see('Delivered to the destination')
+  key('x')
+  await see('Deliver this task')
+  key('\r')
+  await see('delivery interval')
+  assert.equal(runs, 2)
 } finally {
   await app.unmount()
   terminal.dispose()
 }
 
-console.log('PASS: 80-column schedule catalog, stale write, history, cancel, and confirmed delete')
+console.log('PASS: 80-column schedule catalog, stale edit, history, confirmed deletion, manual creation and Run now')

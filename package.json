@@ -78,6 +78,10 @@
       "types": "./lib/types/settings-sections.d.ts",
       "import": "./lib/bundle/settings-sections.js"
     },
+    "./schedule-host": {
+      "types": "./lib/types/dsh-adapter/schedule-connection/host.d.ts",
+      "import": "./lib/bundle/dsh-adapter/schedule-connection/host.js"
+    },
     "./scenes": {
       "types": "./lib/types/scenes.d.ts",
       "import": "./lib/bundle/scenes.js"

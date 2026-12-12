@@ -6,6 +6,26 @@
 
 Fullscreen text selection belongs to its starting pane (chat, sidebar or one diff column). Dragging diagonally across rows, double-clicking words and triple-clicking lines retain that ownership. Copy ignores gutters and joins only that pane’s soft wraps, preserving source newlines. Scrolling the other pane does not move or invalidate the selection. Divider dragging resizes without selecting text.
 
+## Manage Desktop automation tasks
+
+On Linux, `/schedules` in a standalone TUI can connect to the Desktop schedule service. Add this package as a dependency of the Desktop profile. Run `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-schedules"`, add the configuration below to the Desktop profile's `cordis.patch.yml`, set the absolute socket path in that directory, and restart Desktop.
+
+```yaml
+- insert:
+    - id: tui-schedule-host
+      name: '@deepseek-harness-tui/dsh-tui/schedule-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-schedules/desktop.sock
+```
+
+```sh
+DSH_TUI_SCHEDULE_SOCKET="$XDG_RUNTIME_DIR/dsh-tui-schedules/desktop.sock" dsh-tui --backend dsh
+```
+
+Open `/schedules` to view, edit, or delete tasks and see delivery history. Press `n` in the list to create a task and `Tab` to move between fields. Enter an ISO datetime with a time zone for a one-time task, or `DTSTART` and `RRULE` for a recurring task. In task details, press `x` to confirm immediate delivery or `r` to refresh. The Desktop host handles delivery. With the same `DSH_HOME`, the TUI can open an existing destination session once Desktop releases its write handle.
+
+With no socket configured, `/schedules` uses the schedule service of the current host. If the configured Desktop connection fails, the panel displays an error.
+
 ## Input and global shortcuts
 
 | Key | Behavior |
