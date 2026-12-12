@@ -24,7 +24,7 @@
 | 后台作业、目标、子代理 | TUI 启动后台作业，Web 查看实时输出并停止，TUI `/jobs` 收到 `killed`。目标已验证跨端恢复、编辑、继续、暂停和清除，继续目标会启动 Magpie 模型回合。`Ctrl+A` 可从父会话进入失败子代理的详情。 | TUI 实时作业输出与反向停止待验。[后台作业记录](evidence/rc5-interaction-handoff.txt) · [目标与归档](#同版目标与归档) · [宽屏实录](evidence/tui-panels-130.txt) · [窄屏截图](evidence/tui-panel-narrow.png) |
 | 工作区、会话导航 | Desktop 已验证重命名、归档筛选、取消归档及回读。在会话仍归档时，Desktop 阻止打开，独立 TUI 仍可按完整 ID 恢复并追加模型回合。 | [两端工作区互认和改名](#工作区互认排序与文件预览) · [同版归档验收](#同版目标与归档)。TUI 归档行为待对齐。 |
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。TUI 的按轮汇总跳转入口待验。 |
-| 会话内交互终端、浏览器 | Desktop 在会话侧栏打开 bash、得到计算结果，切换标签后仍可回看；内置浏览器能在两个本地页面间导航、后退。默认 Web profile 禁用浏览器，Desktop 默认启用。 | [Desktop 浏览器](evidence/fedora-appimage-browser.png) · [交互终端与双端对话](evidence/fedora-appimage-handoff.png)。社区 TUI 重连同一个活动 PTY 或浏览器标签仍待验。 |
+| 会话内交互终端、浏览器 | 已验证 Desktop 的浏览器导航、地址恢复和同宿主 PTY 重连。关闭 Desktop 宿主后，独立 TUI 能恢复聊天；原 Bash 已退出，TUI 无浏览器接续入口。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。社区 TUI 的父会话详情显示成功成员回复，但失败成员详情为空。按失败子会话完整 ID 恢复，可读到输入和错误原文。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
 | 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。TUI 独立审核计划、跨进程未决问卷仍待验。 |
 | 插件、设置和快捷键 | Desktop 和 TUI 都完成了本地插件安装、启用、停用和卸载。插件索引实现分支与 Desktop 从同一索引安装指定版本，并通过 Git 固定提交更新与失败回滚实测。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回)。Desktop 本地目录卸载仍留有链接。TUI 在本轮 Git 更新后需重启才加载新版代码。 |
@@ -50,6 +50,20 @@
 | 预览和跨端回读 | Desktop 在 Alpha 会话通过 `Workspace files` 展开 `src/deep/check.txt`，预览显示 `PARITY_FILE_TREE_ALPHA_731`。切到 Beta 会话，文件面板根目录切换到 Beta，打开同名文件得到 `PARITY_FILE_TREE_BETA_462`。TUI 从 `/home` 恢复同一 Beta 会话，用 `@check` 选中 `check.txt` 后送出。V4 的第 28 至 29 号事件记录 `read` 调用和同一文件内容，第 32 号事件是 Magpie 回复。再次启动 Desktop，文件预览、聊天和 Trajectory 都显示同一标记。 |
 
 初次并行启动两个 TUI 时，结束后登记表只剩 Alpha。Beta 的首个会话日志仍在，Desktop 将其列为 `Ungrouped`，TUI 在登记 Beta 后按工作目录列出了它。串行重启 Beta 后登记表包含两条。本次只记录这一轮的现象。
+
+### 活动终端与浏览器接续
+
+2026-12-12 在 Fedora 44 测试 Desktop `0.2.2-rc.5` AppImage 与同版宿主上的社区 TUI `0.20.2`。Linux computer-use 观察 Desktop 和 Ptyxis 窗口，文本经隔离 Electron 调试接口与测试 PTY 提交。两端使用 Magpie 的 `workbuddy/deepseek-v4.1-flash` 和同一隔离会话 `session-79cf52d9-6e59-45c1-858a-966ee4db6b46`。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| Desktop 启动终端与浏览器 | Bash PID `2180724` 回显 `GUI_PTY_814`。浏览器先后打开本地测试页 `SIDEBAR_FIRST_562`、`SIDEBAR_SECOND_715`，第二页可后退；Desktop 把最后访问的地址保存在同会话的客户端记录。 |
+| Desktop 在线时尝试 TUI 接续 | 独立 TUI 按 `DSH_TUI_RESUME_SESSION` 启动，被活跃写入者拒绝，退出码 1。Bash 仍在。 |
+| Desktop 退出后 TUI 续聊 | 原 Bash PID 和 Desktop 测试端口均消失。TUI 恢复原 ID，读到 `SIDEBAR_CHAT_562`，续聊得到 `SIDEBAR_TUI_263`。两条回复对应同一 V4 日志 #18 和 #32。121 列全屏窗口可打开面板选择器，输入 `/panel terminal` 和 `/panel browser` 均未出现资源接续入口。 |
+| 回到 Desktop | 按原 ID 读到 TUI 的回复。原终端标签显示 `This terminal no longer exists`。浏览器显示保存的第二页标题和地址，点 `Restore page` 后本地夹具收到新的 `/second` 请求，新页面的 Back 按钮禁用。 |
+| 只刷新 Desktop 界面 | 在同一宿主新开 Bash，PID `2225486`。刷新渲染页面后能看到原输出，执行后续命令得到 `RELOAD_POST:RETAIN_PTY_411:2225486`，验证 shell 和环境未重建。 |
+
+要接续同一活体 PTY 或浏览器标签，TUI 需要通过原宿主访问会话资源。当前独立 TUI 和 Desktop 进程轮流恢复只完成了聊天接续。[功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26)
 
 ## 多文件交付与改动
 
