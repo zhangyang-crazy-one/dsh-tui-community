@@ -790,6 +790,8 @@ in the review panel (the dedicated decision layout for `intent: plan-review`):
 
 ## Tool approval
 
+When the TUI and Web share a DSH Host with the forwarded-event service, both can answer a pending tool approval, questionnaire or plan review. The Host accepts the first decision and closes the other prompt.
+
 When the permission layer issues an `approval/request`, the approval panel shows the tool
 name and previews the paired tool call's command and reason. Very short terminals use a
 compact layout with the full preview in a fixed-height area. The panel temporarily owns

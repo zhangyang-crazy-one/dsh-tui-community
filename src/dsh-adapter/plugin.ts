@@ -53,6 +53,7 @@ import { QuestionStore, bindQuestionStore } from './questions.js'
 import type { QuestionItem, QuestionRequest } from '../channel/questions.js'
 import { prepareQuestionAnswerer } from './questions-answerer.js'
 import { observeQuestionWaits } from './question-wait-notice.js'
+import { mountSharedInteractions } from './shared-interactions.js'
 import { adapterRuntimeFor } from '../adapter/kernel/runtime-context.js'
 import { ApprovalStore, bindApprovalStore, reasonOf } from './approvals.js'
 import { PermissionStore } from '../channel/permissions.js'
@@ -2078,11 +2079,6 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     })
   }
   bindToastSink()
-  if (questionSeams?.registration.kind === 'waterfall') {
-    // Ownership follows the mutable channel; registration cleanup belongs to
-    // this Cordis fiber.
-    questionSeams.registration.register(channel)
-  }
   // Fullscreen layout decision: the settings user layer (edited through the
   // /settings screen) overrides cordis.yml when set. The settings injection
   // below resolves it synchronously when the host settings service is up —
@@ -2970,29 +2966,38 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
   // A non-DSH backend answers its own permission prompts: the DSH answerer
   // is not registered for it.
   // The in-process DSH kernel installs it in `attachDsh`.
-  const mountDshApprovals = (dshCtx: Context): void => {
-    if (dshCtx.get('approval') !== undefined && backendStart === undefined) {
-      dshCtx.on('approval/request', (req, next) => {
-        // Park first: the ask must reach the panel even if announcing it fails.
-        const parked = approvalStore.park(req).catch(() => next())
-        // Only the attached session's ask belongs to this window: a background
-        // session or a subagent carries its own agent id, so it still parks for
-        // the panel and its needs-input badge but must not raise a toast here.
-        const agentId = String(req.agent.id)
-        const notice = dshApprovalNotice(
-          { agentId, toolName: req.toolName, reason: reasonOf(req) },
-          { attachedAgentId: channel.agentId, title: rawChannel.sessionTitle, backendId: rawChannel.sessionRef.backendId },
-        )
-        if (notice !== undefined) {
-          try {
-            announceApproval(notice, () => approvalStore.hasParkedRequest(req))
-          } catch (error) {
-            const detail = error instanceof Error ? error.message : String(error)
-            logForDebugging(`approval notification failed (${detail})`)
-          }
-        }
-        return parked
+  const parkDshApproval = (req: Parameters<ApprovalStore['park']>[0]) => {
+    const parked = approvalStore.park(req)
+    // Background asks still park but only the attached session raises a toast.
+    const notice = dshApprovalNotice(
+      { agentId: String(req.agent.id), toolName: req.toolName, reason: reasonOf(req) },
+      { attachedAgentId: channel.agentId, title: rawChannel.sessionTitle, backendId: rawChannel.sessionRef.backendId },
+    )
+    if (notice !== undefined) {
+      try {
+        announceApproval(notice, () => approvalStore.hasParkedRequest(req))
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        logForDebugging(`approval notification failed (${detail})`)
+      }
+    }
+    return parked
+  }
+  const mountDshAnswers = (dshCtx: Context, registration: ReturnType<typeof prepareQuestionAnswerer> | undefined): void => {
+    const shared = !shadow && backendStart === undefined && registration?.kind === 'waterfall'
+      ? mountSharedInteractions(dshCtx, {
+        agentFor: id => dshAgentOn(dshCtx, id),
+        get agentId() { return channel.agentId },
+        approve: parkDshApproval,
+        ask: request => questionStore.ask(request),
       })
+      : undefined
+    if (registration?.kind === 'waterfall') {
+      registration.register(channel, shared)
+      if (!shadow && backendStart === undefined) observeQuestionWaits(dshCtx, uiMount, questionStore, approvalStore)
+    }
+    if (dshCtx.get('approval') !== undefined && backendStart === undefined) {
+      dshCtx.on('approval/request', (req, next) => shared?.() ? next() : parkDshApproval(req).catch(() => next()))
       // Badge-flip push (P-4): React does not know the session log appended —
       // a source-badge verdict that only flips inside getSnapshot() surfaces
       // solely when something else re-renders. Feed the session firehose to
@@ -3005,12 +3010,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
       dshCtx.effect(() => () => approvalStore.settleAll('cancelled'))
     }
   }
-  if (!dshInEntry) {
-    mountDshApprovals(ctx)
-    if (!shadow && backendStart === undefined && questionSeams?.registration.kind === 'waterfall') {
-      observeQuestionWaits(ctx, uiMount, questionStore, approvalStore)
-    }
-  }
+  if (!dshInEntry) mountDshAnswers(ctx, questionSeams?.registration)
   // The agent view reads parked ask ids for its "needs input" state.
   rawChannel.bindApprovalStore(approvalStore)
   // A child waiting on a questionnaire is unsettled too, so its parent row
@@ -3839,11 +3839,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
         await installPresets(dshCtx)
         const seams = mountDshQuestionSeams(dshCtx)
         if (seams.notice !== undefined) notifyChannel(seams.notice, { color: 'error' })
-        if (seams.registration.kind === 'waterfall') {
-          seams.registration.register(channel)
-          if (!shadow && backendStart === undefined) observeQuestionWaits(dshCtx, uiMount, questionStore, approvalStore)
-        }
-        mountDshApprovals(dshCtx)
+        mountDshAnswers(dshCtx, seams.registration)
         refreshHostServices()
       },
       readConfig: (rowRuntimeConfig) => { rowFacts.config = configValues<Config>(rowRuntimeConfig as RuntimeConfig<Config>) },

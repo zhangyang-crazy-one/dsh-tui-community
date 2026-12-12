@@ -87,6 +87,8 @@ dsh-tui   # 或短别名 dst
 | `/model` `/kernel` `/resume` `/team` `/settings` | 模型与推理强度 · 切内核 · 统一会话管理 · Agent Teams · 设置 |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
 
+TUI 与 Web 使用同一个 DSH 宿主时，两端都可以处理同一条审批、问卷或计划评审。
+
 完整命令、Mermaid / LaTeX / Kitty 图像渲染、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
 
 ## 插件生态
