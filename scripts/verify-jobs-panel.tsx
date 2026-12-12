@@ -21,7 +21,7 @@ process.env.DSH_TUI_LANG = 'en'
 process.env.FORCE_COLOR = '3'
 
 // 家目录隔离：channel 构造路径会 touch 用户目录，先切临时目录再 import。
-const { mkdtempSync, mkdirSync } = await import('node:fs')
+const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
 const { tmpdir } = await import('node:os')
 const { join: joinPath } = await import('node:path')
 const isolatedHome = mkdtempSync(joinPath(tmpdir(), 'dshtui-jobs-panel-'))
@@ -328,18 +328,18 @@ const NOW = Date.now()
   ))
 
   check('B5 jobControl.kill 调用注册表并带 owner', channel.jobControl.kill('pwsh-1') === true && fake.kills.join(',') === 'pwsh-1', fake.kills.join(','))
-  await sleep(150) // 固定窗:探针 终态任务 kill 后观察窗内不得发出 steer
   check('B5 终态任务 kill 不触发 steer', initial.steered.length === 0, initial.steered.join('|'))
 
-  // 存活任务被用户 kill → steer 通知模型（kill 会抑制 harness 完成通知）。
-  fake.register({ id: 'bash-3', kind: 'bash', label: 'sleep 100', status: 'running', startedAt: NOW })
+  const liveJob = { id: 'bash-3', kind: 'bash', label: 'sleep 100', status: 'running' as const, startedAt: NOW }
+  fake.register(liveJob)
   check('B8 存活任务注册', await settled(() => channel.backgroundJobs.some(job => job.id === 'bash-3')))
-  check('B8 存活 kill 返回 true', channel.jobControl.kill('bash-3') === true)
-  check(
-    'B8 kill 后 steer 送达模型（含任务 id）',
-    await settled(() => initial.steered.some(text => text.includes('bash-3'))),
-    initial.steered.join('|'),
-  )
+  check('B8 停止请求送达注册表', channel.jobControl.kill('bash-3') === true && fake.kills.at(-1) === 'bash-3')
+  fake.update({ ...liveJob, status: 'killed', detail: 'signal: SIGTERM', finishedAt: NOW + 1000 })
+  check('B8 由注册表结算驱动停止状态和提示', await settled(() =>
+    channel.backgroundJobs.some(job => job.id === 'bash-3' && job.status === 'killed')
+      && channel.notifications.some(item => item.text.includes('bash-3')),
+  ))
+  check('B8 停止任务不向模型提交用户插话', initial.steered.length === 0, initial.steered.join('|'))
 
   // 启动 ack（started background job <id>）先于注册到达：命令暂存，注册后挂上。
   emit('session/event', initial.session, {
@@ -947,6 +947,28 @@ await withTerminal(
     check('C4 未知 initialFocusId 回退首行', text.includes('❯') && text.includes('pwsh-1'))
   },
 )
+for (const [variant, cols] of [['default', 38], ['default', 52], ['panel', 28], ['panel', 34]] as const) {
+  await withTerminal(
+    () => React.createElement(JobsPanel, {
+      variant,
+      jobs: [
+        runningJob,
+        { ...runningJob, id: 'stopped-job', status: 'killed', finishedAt: NOW },
+        { ...runningJob, id: 'failed-job', status: 'failed', finishedAt: NOW },
+      ],
+      onKill: () => {},
+    }),
+    async screen => {
+      const bothCounts = () => screen().includes('1 stopped') && screen().includes('1 failed')
+      check(`${variant} ${cols}: stopped and failed have separate counts`, await settled(bothCounts) && !screen().includes('2 failed'), screen())
+      if (variant === 'default' && cols === 52 && process.env.DSH_TUI_JOBS_CAPTURE) {
+        writeFileSync(process.env.DSH_TUI_JOBS_CAPTURE, screen())
+      }
+    },
+    cols,
+  )
+}
+
 // G16 — side-panel rows put each command under its fixed id/status header.
 console.log('--- G16: panel commands wrap below the job header ---')
 {

@@ -832,7 +832,7 @@ Claude 后端的审批来自 CLI：CLI 给出建议时多一个「始终允许�
 - `/context`、`/status`、`/cost`。
 - `/balance`：DeepSeek 官方余额，摘要行 + hover 明细，点击刷新。
 - `/config`、`/doctor`、`/init`、`/agents`。
-- `/jobs`：后台任务面板，状态/时长/退出码，`k` 停止；分栏开启且宽度足够时改为打开右栏面板，窄屏 / inline 回退整屏。
+- `/jobs`：后台任务面板，状态/时长/退出码，连按两次 `k` 停止。已停止与失败单独计数。分栏开启且宽度足够时改为打开右栏面板，窄屏 / inline 回退整屏。
 - `/settings`。
 
 **模型与显示**

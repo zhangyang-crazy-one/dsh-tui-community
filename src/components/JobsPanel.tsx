@@ -70,7 +70,7 @@ function statusInfo(status: BackgroundJobStatus): { glyph: string; label: string
     case 'failed':
       return { glyph: minimalUi ? '×' : '●', label: t('jobs-status-failed'), color: minimalUi ? undefined : 'error' }
     case 'killed':
-      return { glyph: minimalUi ? '×' : '●', label: t('jobs-status-killed'), color: minimalUi ? undefined : 'error' }
+      return { glyph: minimalUi ? '×' : '●', label: t('jobs-status-killed'), color: minimalUi ? undefined : 'warning' }
     case 'stopping':
       return { glyph: minimalUi ? '·' : '●', label: t('jobs-status-stopping'), color: minimalUi ? undefined : 'warning' }
     default:
@@ -534,7 +534,8 @@ export function JobsPanel({ jobs, onClose, onKill, onSendToChat, initialFocusId,
     ? resolveJobsRowColumns(terminalColumns)
     : { showProgress: progressEligible, showDuration: true, showStatus: true, idWidth: 9, statusWidth: 9, labelWrap: true }
   const completed = jobs.filter(job => job.status === 'completed').length
-  const failed = jobs.filter(job => job.status === 'failed' || job.status === 'killed').length
+  const failed = jobs.filter(job => job.status === 'failed').length
+  const stopped = jobs.filter(job => job.status === 'killed').length
 
   if (panelMode) {
     // Panel layout aligned with TodoPanelAdapter: no outer padding beyond
@@ -543,15 +544,27 @@ export function JobsPanel({ jobs, onClose, onKill, onSendToChat, initialFocusId,
     // line kept but tightened for narrow widths.
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={1} paddingTop={0} flexGrow={1} ref={clockRef}>
-        <Box flexDirection="row" gap={1} marginTop={0} marginBottom={1}>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1} marginTop={0} marginBottom={1}>
           <Text>
             <Text color="accent">{running}</Text>
             <Text dimColor> {t('jobs-panel-count-running')}</Text>
           </Text>
-          {(terminalColumns >= 34 || failed > 0) && (
+          {failed > 0 && (
             <Text>
-              <Text color={failed > 0 ? 'error' : 'success'}>{failed > 0 ? failed : completed}</Text>
-              <Text dimColor> {failed > 0 ? t('jobs-panel-count-failed') : t('jobs-panel-count-completed')}</Text>
+              <Text color="error">{failed}</Text>
+              <Text dimColor> {t('jobs-panel-count-failed')}</Text>
+            </Text>
+          )}
+          {stopped > 0 && (
+            <Text>
+              <Text color="warning">{stopped}</Text>
+              <Text dimColor> {t('jobs-panel-count-stopped')}</Text>
+            </Text>
+          )}
+          {terminalColumns >= 34 && failed === 0 && stopped === 0 && (
+            <Text>
+              <Text color="success">{completed}</Text>
+              <Text dimColor> {t('jobs-panel-count-completed')}</Text>
             </Text>
           )}
         </Box>
@@ -587,22 +600,29 @@ export function JobsPanel({ jobs, onClose, onKill, onSendToChat, initialFocusId,
     <Box flexDirection="column" paddingX={2} paddingY={1} ref={clockRef}>
       <Divider color="accent" title={t('jobs-panel-title')} />
 
-      <Box flexDirection="row" gap={3} marginTop={1} marginBottom={1}>
-        <Text>
-          <Text color="accent">{running}</Text>
-          <Text dimColor> {t('jobs-panel-count-running')}</Text>
-        </Text>
-        <Text>
-          <Text color="success">{completed}</Text>
-          <Text dimColor> {t('jobs-panel-count-completed')}</Text>
-        </Text>
-        {failed > 0 && (
+      <Box flexDirection="row" alignItems="flex-start" columnGap={1} marginTop={1} marginBottom={1}>
+        <Box flexGrow={1} flexDirection="row" flexWrap="wrap" columnGap={terminalColumns < 64 ? 1 : 3}>
           <Text>
-            <Text color="error">{failed}</Text>
-            <Text dimColor> {t('jobs-panel-count-failed')}</Text>
+            <Text color="accent">{running}</Text>
+            <Text dimColor> {t('jobs-panel-count-running')}</Text>
           </Text>
-        )}
-        <Box flexGrow={1} />
+          <Text>
+            <Text color="success">{completed}</Text>
+            <Text dimColor> {t('jobs-panel-count-completed')}</Text>
+          </Text>
+          {failed > 0 && (
+            <Text>
+              <Text color="error">{failed}</Text>
+              <Text dimColor> {t('jobs-panel-count-failed')}</Text>
+            </Text>
+          )}
+          {stopped > 0 && (
+            <Text>
+              <Text color="warning">{stopped}</Text>
+              <Text dimColor> {t('jobs-panel-count-stopped')}</Text>
+            </Text>
+          )}
+        </Box>
         <ExitButton onClick={() => onClose?.()} />
       </Box>
 
