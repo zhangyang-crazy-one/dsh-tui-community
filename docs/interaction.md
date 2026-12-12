@@ -6,6 +6,26 @@
 
 全屏文本选区属于起始栏（聊天、侧栏或 diff 的一侧）。跨行对角拖选、双击选词和三击选行保持同一归属。复制跳过装饰列，只拼接该栏软换行，保留原文硬换行。另一栏滚动不移动或失效当前选区；分隔线拖动只调整宽度。
 
+## 管理 Desktop 自动化任务
+
+在 Linux 上，独立 TUI 的 `/schedules` 可以连接 Desktop 的调度服务。将本包加入 Desktop profile 的依赖。运行 `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-schedules"`，在 Desktop profile 的 `cordis.patch.yml` 加入下列配置，填入该目录下的绝对 socket 路径，再重启 Desktop。
+
+```yaml
+- insert:
+    - id: tui-schedule-host
+      name: '@deepseek-harness-tui/dsh-tui/schedule-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-schedules/desktop.sock
+```
+
+```sh
+DSH_TUI_SCHEDULE_SOCKET="$XDG_RUNTIME_DIR/dsh-tui-schedules/desktop.sock" dsh-tui --backend dsh
+```
+
+打开 `/schedules` 查看、编辑和删除任务，或查看投递历史。列表中按 `n` 手动创建任务，用 `Tab` 切换字段。一次性任务填写带时区的 ISO 日期时间，重复任务填写 `DTSTART` 和 `RRULE`。详情页按 `x` 确认立即投递，`r` 刷新列表或当前任务。投递由 Desktop 宿主执行。两端使用同一个 `DSH_HOME` 时，Desktop 释放写入权后，TUI 可以打开已有的投递目标会话。
+
+未配置 socket 时，`/schedules` 使用当前宿主提供的调度服务。已配置的 Desktop 连接失败时，面板显示错误。
+
 ## 输入与全局快捷键
 
 | 按键 | 行为 |

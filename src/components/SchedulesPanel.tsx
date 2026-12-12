@@ -11,11 +11,16 @@ import { isPlainReturnInput } from '../utils/modifiers.js'
 type Task = Awaited<ReturnType<ScheduleDirectory['catalog']>>[number]
 type HistoryPage = Extract<Awaited<ReturnType<ScheduleDirectory['history']>>, { records: unknown }>
 type EditRequest = Parameters<ScheduleDirectory['edit']>[0]
+type CreateRequest = Parameters<ScheduleDirectory['create']>[0]
 type EditChange = Omit<Extract<EditRequest, { action: 'update' }>, 'id' | 'expectedUpdatedAt'>
 type EditField = 'title' | 'prompt' | 'rrule'
+const createFields = ['title', 'prompt', 'when', 'destination', 'cwd'] as const
+type CreateField = typeof createFields[number]
+type CreateDraft = Record<CreateField, string>
 type View =
   | { kind: 'list' }
-  | { kind: 'detail' | 'delete'; task: Task }
+  | { kind: 'detail' | 'delete' | 'run'; task: Task }
+  | { kind: 'create'; field: CreateField; draft: CreateDraft }
   | { kind: 'history'; task: Task; page: HistoryPage }
   | { kind: 'edit'; task: Task; field: EditField; draft: string }
 
@@ -30,6 +35,9 @@ const fieldLabels = {
   title: 'schedules-name',
   prompt: 'schedules-prompt',
   rrule: 'schedules-rule',
+  when: 'schedules-when',
+  destination: 'schedules-destination',
+  cwd: 'schedules-cwd',
 } as const
 
 function backspace(text: string): string {
@@ -40,6 +48,19 @@ function backspace(text: string): string {
 function updateField(field: EditField, draft: string): EditChange {
   const patch = field === 'rrule' ? { timing: { kind: 'rrule' as const, rrule: draft } } : { [field]: draft }
   return { action: 'update', patch }
+}
+
+function createRequest(draft: CreateDraft): CreateRequest {
+  const when = draft.when.trim()
+  const timing: CreateRequest['timing'] = /^(?:DTSTART|RRULE)[:;]/iu.test(when)
+    ? { kind: 'rrule', rrule: when }
+    : { kind: 'at', at: when }
+  const cwd = draft.cwd.trim()
+  const destination = draft.destination.trim()
+  const target: CreateRequest['target'] = !destination || destination === 'reuse' || destination === 'new'
+    ? { kind: destination === 'new' ? 'new' : 'new_once', create: cwd ? { cwd } : {} }
+    : { kind: 'session', sessionId: destination as Extract<Task['target'], { kind: 'session' }>['sessionId'] }
+  return { title: draft.title.trim(), prompt: draft.prompt.trim(), timing, target }
 }
 
 export function SchedulesPanel({ service, close, openSession }: {
@@ -127,32 +148,69 @@ export function SchedulesPanel({ service, close, openSession }: {
     const enter = isPlainReturnInput(input, key)
     const printable = key.isPasted || (!key.ctrl && !key.meta && !key.super && !key.return && !key.tab)
     const plain = !key.isPasted && !key.ctrl && !key.meta && !key.super
-    const task = view.kind === 'list' ? matches[selected] : view.task
+    const task = view.kind === 'list' ? matches[selected] : view.kind === 'create' ? undefined : view.task
     const target = task !== undefined && task.target.kind !== 'new' ? task.target.sessionId : undefined
 
     if (key.escape && !key.isPasted) {
       setNotice('')
       if (searching) setSearching(false)
       else if (view.kind === 'list') close()
-      else if (view.kind === 'detail') setView({ kind: 'list' })
+      else if (view.kind === 'detail' || view.kind === 'create') setView({ kind: 'list' })
       else setView({ kind: 'detail', task: view.task })
       return
     }
     if (service === undefined) return
 
-    if (view.kind === 'edit') {
-      if (enter) edit(view.task, updateField(view.field, view.draft))
-      else if (key.ctrl && input === 'u') setView({ ...view, draft: '' })
-      else if (key.backspace || key.delete) setView({ ...view, draft: backspace(view.draft) })
-      else if (key.return && key.shift && view.field !== 'title') setView({ ...view, draft: view.draft + '\n' })
+    if (view.kind === 'edit' || view.kind === 'create') {
+      if (enter) {
+        if (view.kind === 'edit') {
+          edit(view.task, updateField(view.field, view.draft))
+        } else {
+          const data = createRequest(view.draft)
+          void request(async client => {
+            const task = await client.create(data)
+            setView({ kind: 'detail', task })
+            setTasks(await client.catalog())
+          })
+        }
+        return
+      }
+      if (view.kind === 'create' && key.tab) {
+        const index = createFields.indexOf(view.field)
+        const next = (index + createFields.length + (key.shift ? -1 : 1)) % createFields.length
+        setView({ ...view, field: createFields[next]! })
+        return
+      }
+      const draft = view.kind === 'create' ? view.draft[view.field] : view.draft
+      const multiline = view.field === 'prompt' || view.field === 'rrule' || view.field === 'when'
+      let edited: string
+      if (key.ctrl && input === 'u') edited = ''
+      else if (key.backspace || key.delete) edited = backspace(draft)
+      else if (key.return && key.shift && multiline) edited = draft + '\n'
       else if (printable && input) {
         const text = sanitizePastedText(input)
-        setView({ ...view, draft: view.draft + (view.field === 'title' ? text.replace(/\n/gu, ' ') : text) })
-      }
+        edited = draft + (multiline ? text : text.replace(/\n/gu, ' '))
+      } else return
+      if (view.kind === 'create') setView({ ...view, draft: { ...view.draft, [view.field]: edited } })
+      else setView({ ...view, draft: edited })
       return
     }
     if (view.kind === 'delete') {
       if (enter) edit(view.task, { action: 'delete' })
+      return
+    }
+    if (view.kind === 'run') {
+      const task = view.task
+      if (enter) void request(async client => {
+        const result = await client.run({ id: task.id })
+        if ('code' in result) {
+          setNotice(t(result.code === 'schedule_not_found' ? 'schedules-missing' : 'schedules-run-pending'))
+          return
+        }
+        setView({ kind: 'detail', task: result })
+        setTasks(await client.catalog())
+        setNotice(t('schedules-run-delivered'))
+      })
       return
     }
     if (searching) {
@@ -170,7 +228,9 @@ export function SchedulesPanel({ service, close, openSession }: {
         setFocus(0)
       } else if (plain && input === '/') setSearching(true)
       else if (plain && input === 'r') void request(async client => setTasks(await client.catalog()))
-      else if (plain && input === 'n') setNotice(t('schedules-create'))
+      else if (plain && input === 'n') setView({
+        kind: 'create', field: 'title', draft: { title: '', prompt: '', when: '', destination: '', cwd: '' },
+      })
       else if (enter && task !== undefined) detail(task)
       return
     }
@@ -184,6 +244,7 @@ export function SchedulesPanel({ service, close, openSession }: {
     if (input === 'r') detail(entry)
     else if (input === 'h') history(entry)
     else if (input === 'd') setView({ kind: 'delete', task: entry })
+    else if (input === 'x') setView({ kind: 'run', task: entry })
     else if (input === 'p') edit(entry, { action: 'update', patch: { active: entry.status !== 'active' } })
     else if (input === 's' && target !== undefined) {
       void request(async () => {
@@ -200,7 +261,7 @@ export function SchedulesPanel({ service, close, openSession }: {
 
   const display = (text: string) => cleanScalarText(text, Math.max(1, columns - 4))
   const displayLines = (text: string) => sanitizePastedText(text)
-  const task = view.kind === 'list' ? undefined : view.task
+  const task = view.kind === 'list' || view.kind === 'create' ? undefined : view.task
   const target = task === undefined || task.target.kind === 'new' ? undefined : task.target.sessionId
   return (
     <Box flexDirection="column" height={rows} paddingX={1}>
@@ -239,7 +300,14 @@ export function SchedulesPanel({ service, close, openSession }: {
                 <Text>{displayLines(view.draft)}▏</Text>
               </>
             )}
+            {view.kind === 'create' && createFields.map(field => (
+              <Box key={field} flexDirection="column">
+                <Text bold={field === view.field}>{t(fieldLabels[field])}</Text>
+                <Text>{displayLines(view.draft[field])}{field === view.field ? '▏' : ''}</Text>
+              </Box>
+            ))}
             {view.kind === 'delete' && <Text color="warning">{t('schedules-delete')}</Text>}
+            {view.kind === 'run' && <Text color="warning">{t('schedules-run')}</Text>}
             {view.kind === 'history' && (
               <>
                 <Text>{t('schedules-history')}</Text>
@@ -267,7 +335,9 @@ export function SchedulesPanel({ service, close, openSession }: {
               : view.kind === 'detail' ? 'schedules-detail-keys'
                 : view.kind === 'edit' ? 'schedules-edit-keys'
                   : view.kind === 'delete' ? 'schedules-delete-keys'
-                    : 'schedules-exit')}
+                    : view.kind === 'create' ? 'schedules-create-keys'
+                      : view.kind === 'run' ? 'schedules-run-keys'
+                        : 'schedules-exit')}
       </Text>
     </Box>
   )

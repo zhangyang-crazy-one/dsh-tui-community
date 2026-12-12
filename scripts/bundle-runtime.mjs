@@ -38,6 +38,7 @@ const ENTRY_POINTS = [
   'src/preset-patch.ts',
   'src/dsh-adapter/model-selection-settings.ts',
   'src/settings-sections.ts',
+  'src/dsh-adapter/schedule-connection/host.ts',
   'src/scenes.ts',
   'src/panels.ts',
   'src/extensions.ts',
