@@ -2198,6 +2198,7 @@ const dict = {
   'jobs-panel-count-running': { zh: '运行中', en: 'running' },
   'jobs-panel-count-completed': { zh: '已完成', en: 'completed' },
   'jobs-panel-count-failed': { zh: '失败', en: 'failed' },
+  'jobs-panel-count-stopped': { zh: '已停止', en: 'stopped' },
   'jobs-panel-empty': { zh: '当前会话暂无后台任务', en: 'No background jobs in the current session' },
   'jobs-panel-empty-hint': { zh: '后台运行的命令（run_in_background）会出现在这里', en: 'Commands the agent runs in the background appear here' },
   'jobs-panel-hint': { zh: '↑/↓ 选择 · e 展开/收起 · k 两次停止 · Esc 关闭', en: '↑/↓ select · e expand/fold · press k twice to stop · Esc close' },
@@ -2234,7 +2235,6 @@ const dict = {
   'jobs-toast-killed': { zh: '后台任务已停止：{{label}}（{{id}} · 用时 {{duration}}）', en: 'Background job killed: {{label}} ({{id}} · {{duration}})' },
   'jobs-kill-failed': { zh: '无法停止任务 {{id}}（任务不存在或任务服务未挂载）', en: 'Could not kill job {{id}} (unknown job or jobs service not mounted)' },
   'jobs-detail-unknown': { zh: '状态未知', en: 'status unknown' },
-  'jobs-steer-killed': { zh: '我通过 /jobs 面板停止了后台任务 {{id}}（{{label}}）', en: 'I killed background job {{id}} ({{label}}) via the /jobs panel' },
   // 连续任务卡成组（JobGroupHeader）：一批 run_in_background 连着落下时，
   // 组头一行汇总整组、组内不再互相空行；全组落定后整组折叠成这一行。
   'jobs-group-title': { zh: '后台任务 ×{{count}}', en: 'background jobs ×{{count}}' },

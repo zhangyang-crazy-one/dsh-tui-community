@@ -199,7 +199,7 @@ export function attachDshExtensions(
   // Job projection owns registry callbacks and transcript rows. The optional
   // service attachment has no authority after its injected lifetime ends.
   const jobProjection = createJobProjection(() => state, {
-    owner, notify: (...args) => notify(...args), rowIds, agent: () => binding.agent, steer: text => channelCommands(state).steer(text),
+    owner, notify: (...args) => notify(...args), rowIds, agent: () => binding.agent,
     history: () => dshNative().rawHistory(),
   })
 

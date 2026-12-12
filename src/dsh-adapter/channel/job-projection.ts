@@ -18,7 +18,6 @@ export function createJobProjection(
     notify(text: string, options?: { color?: 'success' | 'error' | 'warning'; timeoutMs?: number }): unknown
     rowIds: { value: number }
     agent(): Agent
-    steer(text: string): void
     /** The bound session's durable log, for seeding the hold ledger when a
      *  binding takes over a session that already has a call in flight. */
     history?(): readonly unknown[]
@@ -139,17 +138,14 @@ export function createJobProjection(
     kill(id) {
       const jobs = jobsRuntime
       if (!jobs?.kill) return false
-      const job = store.get(id)
       try {
         // The kernel fence compares job.owner.id === caller, so the caller
         // MUST be the session id string — the Agent object matches nothing
         // and every owned-job kill would throw "another session".
+        // The Host delivers the job settlement to the model.
         jobs.kill(id, sessionCaller(), 'dsh-tui /jobs panel')
       } catch {
         return false
-      }
-      if (job !== undefined && (job.status === 'running' || job.status === 'stopping')) {
-        deps.steer(t('jobs-steer-killed', { id, label: job.label }))
       }
       return true
     },
