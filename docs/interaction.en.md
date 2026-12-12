@@ -258,6 +258,7 @@ Type `@` at **any position** of the message to open file completion.
 - Completion and the attachment produced on send share the same expansion: a `~/` path the menu can list resolves through the same home path.
 - `Esc` closes only the current `@` token's menu; async refreshes keep your selected candidate.
 - Text files and directory listings are attached as text; PNG, JPEG, WebP, and GIF files are sent as durable Harness image blocks.
+- For DSH sessions, the text snapshot is saved as model context. When Desktop opens the session, Chat shows the reference and your text. Trajectory shows the snapshot.
 - Reads use the active workspace filesystem, including provider-owned workspaces.
 
 ### Pasted files and staged image tokens

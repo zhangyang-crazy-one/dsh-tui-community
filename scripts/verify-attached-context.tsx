@@ -468,21 +468,38 @@ console.log('--- C/D: composer render ---')
     whenIdle: () => Promise.resolve(),
   }, { model: 'm0', cwd: workspace, provider: 'p0', activity: false })
   const attachedFile = blocks => blocks.find(block => block.type === 'text' && block.text.startsWith('<attached-file '))
+  const admit = messages => ctx.waterfall('agent/pre-step', { messages }, async () => ({ kind: 'enter', messages }))
   try {
     channel.submit('看一下 @~/Downloads/note.txt')
-    // 模型侧必须拿到可解析的路径（fs 工具不展开 `~`）；正文块仍是用户原串。
-    check('E1 真实提交：@~/… 展开到 HOME 并真的附加（模型侧是展开后的绝对路径）',
+    check('E1 用户消息只包含输入，供 Desktop 显示',
       await settled(() => sent.length === 1
-        && sent[0].content[0].text === '看一下 @~/Downloads/note.txt'
-        && attachedFile(sent[0].content)?.text.startsWith(`<attached-file path="${homeNote}">\nhome note body`) === true),
+        && sent[0].content.length === 1
+        && sent[0].content[0].text === '看一下 @~/Downloads/note.txt'),
       sent.length === 1 ? JSON.stringify(sent[0].content) : 'no delivery')
+    const rejected = await ctx.waterfall('agent/pre-step', { messages: [sent[0]] }, async () => ({ kind: 'reject' }))
+    check('E1 拒绝的步骤不消耗文件快照', rejected.kind === 'reject')
+    nodeFs.writeFileSync(homeNote, 'edited after submit\n')
+    const firstStep = await admit([sent[0]])
+    const snapshot = firstStep.messages.at(-1)
+    check('E1 同一步骤附加发送时的内容与展开后的路径',
+      firstStep.messages.length === 2 && firstStep.messages[0] === sent[0]
+      && snapshot.source.kind === 'dsh-tui-file-reference' && snapshot.source.promptMessageId === sent[0].id
+      && attachedFile(snapshot.content)?.text.startsWith(`<attached-file path="${homeNote}">\nhome note body`) === true)
+    check('E1 接受后不会重复附加', (await admit([sent[0]])).messages.length === 1)
+
     // `~\` 前缀与 `~/` 等价；前缀声明了 home 路径之后，后半段的反斜杠也按分隔符
     // 归一（`expandHomePrefix`），所以全反斜杠形态在任何平台都落到同一个文件。
-    channel.submit('再看 @~\\Downloads\\note.txt')
-    check('E2 真实提交：@~\\ 前缀与 @~/ 等价（模型侧同样拿到展开路径）',
-      await settled(() => sent.length === 2
-        && attachedFile(sent[1].content)?.text.startsWith(`<attached-file path="${homeNote}">`) === true),
-      sent.length === 2 ? JSON.stringify(sent[1].content) : 'no second delivery')
+    nodeFs.writeFileSync(homeNote, 'outside range\nselected line\n')
+    channel.submit('再看 @~\\Downloads\\note.txt#L2')
+    check('E2 选行引用在用户消息中保留原样',
+      await settled(() => sent.length === 2 && sent[1].content.length === 1
+        && sent[1].content[0].text === '再看 @~\\Downloads\\note.txt#L2'))
+    const unrelated = await admit([sent[0]])
+    check('E2 其他输入的步骤不会拿到选行快照', unrelated.messages.length === 1)
+    const secondStep = await admit([sent[1], sent[0]])
+    check('E2 @~\\ 展开到 HOME，模型上下文只带选中的行',
+      secondStep.messages.length === 3 && secondStep.messages[0] === sent[1] && secondStep.messages[2] === sent[0]
+      && attachedFile(secondStep.messages[1].content)?.text === `<attached-file path="${homeNote}" lines="2">\nselected line\n</attached-file>`)
     // 两个展开器必须同口径（issue #1706 的附件一半就是只改了其中一个）：同一输入、
     // 同一 fs，附加 / 缺失与模型侧块逐字一致。
     const typed = '对照 @~/Downloads/note.txt @~/Downloads/nothere.txt'
