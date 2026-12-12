@@ -86,10 +86,11 @@ class FakeStdin extends PassThrough {
   unref() { return this }
 }
 
-function makeTerm(rows = ROWS) {
-  const term = new XTerm({ cols: COLS, rows, scrollback: 1000, allowProposedApi: true })
+function makeTerm(rows = ROWS, columns = COLS) {
+  const term = new XTerm({ cols: columns, rows, scrollback: 1000, allowProposedApi: true })
   const stdout = new FakeStdout(term) as FakeStdout & NodeJS.WriteStream
   stdout.rows = rows
+  stdout.columns = columns
   const stdin = new FakeStdin() as FakeStdin & NodeJS.ReadStream
   const stderr = new FakeStderr() as FakeStderr & NodeJS.WriteStream
   const screen = () => viewportLines(term, rows).join('\n')
@@ -327,6 +328,72 @@ function dump(label: string, shot: string) {
   check('chat: Enter still submits clean Approve',
     JSON.stringify(payload) === JSON.stringify({ answers: [{ id: 'plan-review', selected: ['Approve'] }] }),
     JSON.stringify(payload))
+
+  await app.unmount()
+  term.dispose()
+}
+
+// ── 4. Narrow terminal with default page margins and English options ──
+{
+  const { setLang } = await import('../src/i18n.js')
+  const { PageMargin } = await import('../src/components/PageMargin.js')
+  setLang('en')
+  const { term, stdout, stdin, stderr, screen } = makeTerm(22, 56)
+  const store = new QuestionStore()
+  const app = await render(
+    React.createElement(AlternateScreen, {
+      children: React.createElement(PageMargin, {
+        children: React.createElement(Chat, {
+          channel: makeChannel([]),
+          questionStore: store,
+          onExit() {},
+        }),
+      }),
+    }),
+    { stdout, stdin, stderr, exitOnCtrlC: false, patchConsole: false },
+  )
+  await settle(() => screen().trim().length > 0)
+  const narrowQuestion = {
+    ...question,
+    detail: `# ${HEAD}\n\n${planDetail}`,
+    options: [
+      question.options[0]!,
+      { label: 'Keep planning', description: 'Stay in plan mode; feedback goes back to the model.' },
+    ],
+  }
+  const ask = () => store.ask({ questions: [{ id: 'plan-review', ...narrowQuestion }] } as never)
+  const review = ask()
+  await settled(() => screen().includes(HEAD))
+  const initial = screen()
+  const reviewVisible = initial.includes(HEAD) && initial.includes('1. Approve')
+    && initial.includes('2. Keep planning') && initial.includes('Tell the model what to change')
+    && initial.includes('Enter submit')
+  check('narrow: plan and decision controls share the viewport', reviewVisible)
+  if (!reviewVisible) dump('NARROW INITIAL', initial)
+
+  wheelAt(stdin, term, 'down', 3)
+  await settled(() => screen().includes('Step 3'))
+  const scrolled = screen()
+  check('narrow: wheel reveals later plan steps with decisions still visible',
+    !scrolled.includes(HEAD) && scrolled.includes('Step 3')
+    && scrolled.includes('1. Approve') && scrolled.includes('2. Keep planning'))
+
+  stdin.write('Revise the first step')
+  await settle(() => screen().includes('Revise the first step'))
+  stdin.write('\r')
+  check('narrow: feedback submits a decline with the typed text',
+    JSON.stringify(await review) === JSON.stringify({
+      answers: [{ id: 'plan-review', selected: ['Keep planning'], custom: 'Revise the first step' }],
+    }))
+
+  await settle(() => !screen().includes('Plan review'))
+  const revised = ask()
+  await settle(() => screen().includes('1. Approve'))
+  stdin.write('\r')
+  check('narrow: revised plan can be approved without feedback',
+    JSON.stringify(await revised) === JSON.stringify({
+      answers: [{ id: 'plan-review', selected: ['Approve'] }],
+    }))
 
   await app.unmount()
   term.dispose()
