@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type SpawnOptions } from 'node:child_process'
 import { extname } from 'node:path'
 
 const MAX_CAPTURE_BYTES = 64 * 1024
@@ -14,6 +14,8 @@ export interface ExecFileNoThrowResult {
  * working directory. */
 export interface ExecFileNoThrowOptions {
   input?: string
+  /** Ignore output for write-only tools whose background owner may inherit stdio. */
+  ignoreOutput?: boolean
   timeout?: number
   useCwd?: boolean
   cwd?: string
@@ -36,11 +38,12 @@ function quoteWindowsArg(value: string): string {
 
 function spawnCommand(file: string, args: readonly string[], options?: ExecFileNoThrowOptions) {
   const isWindowsScript = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(extname(file))
-  if (!isWindowsScript) return spawn(file, args, { timeout: options?.timeout, cwd: options?.cwd })
+  const spawnOptions: SpawnOptions = { timeout: options?.timeout, cwd: options?.cwd }
+  if (options?.ignoreOutput) spawnOptions.stdio = ['pipe', 'ignore', 'ignore']
+  if (!isWindowsScript) return spawn(file, args, spawnOptions)
   const command = `"${[file, ...args].map(quoteWindowsArg).join(' ')}"`
   return spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', command], {
-    timeout: options?.timeout,
-    cwd: options?.cwd,
+    ...spawnOptions,
     windowsHide: true,
     windowsVerbatimArguments: true,
   })

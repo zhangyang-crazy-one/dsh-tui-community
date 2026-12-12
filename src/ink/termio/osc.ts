@@ -218,7 +218,9 @@ let linuxCopy: 'wl-copy' | 'xclip' | 'xsel' | null | undefined
  * Fire-and-forget: failures are silent since OSC 52 may have succeeded.
  */
 function copyNative(text: string): void {
-  const opts = { input: text, useCwd: false, timeout: 2000 }
+  // A daemonized clipboard owner can keep stderr open until another app
+  // copies. Only the launcher's exit code determines which writer to use.
+  const opts = { input: text, useCwd: false, timeout: 2000, ignoreOutput: process.platform === 'linux' }
   switch (process.platform) {
     case 'darwin':
       void execFileNoThrow('pbcopy', [], opts)
