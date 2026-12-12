@@ -67,6 +67,7 @@ import { autoPresetConfirmed, createPermissionModeActions } from './mode-permiss
 import { createPermissionModeRoster } from './mode-roster.js'
 import { legacyPermissionPresetSnapshot, permissionPresetSnapshotFromService, unavailablePermissionPresetSnapshot } from './permissions.js'
 import type { PermissionPresetSnapshot } from './types.js'
+import { exportSessionZip } from '../session-zip.js'
 import { createReportActions } from './reports.js'
 import { pluginManagerOf } from '../plugin-manager.js'
 import { createRewindPromptAction } from './session-actions.js'
@@ -486,6 +487,11 @@ export function attachDshExtensions(
   const { viewOptions: skillViewOptions, registryFor: skillRegistryFor, sharedRegistryFor: sharedSkillRegistryFor, refreshCommands: refreshCommandList, refreshSkillCommands } = skillCatalog
   // Each helper captures binding/cwd at invocation, rather than receiving a
   // root-state bag. Its late completions are rejected by owner + binding.
+  const saveSessionZip = () => {
+    const capture = binding.capture()
+    return exportSessionZip(ctx, capture.agent.session.id, state.cwd, owner.signal,
+      () => owner.current() && binding.isCurrent(capture))
+  }
   const reportActions = createReportActions(ctx, {
     owner,
     capture: () => binding.capture(),
@@ -869,6 +875,7 @@ export function attachDshExtensions(
       () => externalCommands.invoke(name, rawInput, images)),
     mcpStatus: reportActions.mcpStatus,
     exportSession: reportActions.exportSession,
+    exportSessionZip: saveSessionZip,
     initWorkspace: reportActions.initWorkspace,
     doctorInfo: reportActions.doctorInfo,
     pluginsInfo: reportActions.pluginsInfo,

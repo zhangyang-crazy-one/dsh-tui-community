@@ -72,7 +72,7 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
   { name: 'rewind', description: 'Return the session to an earlier message' },
   { name: 'tree', description: 'Browse the session family tree (rewind / fork / adopt)' },
   { name: 'fork', description: 'Fork the current session into a resumable copy' },
-  { name: 'export', description: 'Save the session as a Markdown file' },
+  { name: 'export', description: 'Export Markdown or use /export zip for a DSH session archive' },
   { name: 'btw', description: 'Ask a quick side question without interrupting the conversation' },
   { name: 'trace', description: 'Show the session event trace timeline' },
   { name: 'agentview', description: 'Open the agent view (all sessions)' },

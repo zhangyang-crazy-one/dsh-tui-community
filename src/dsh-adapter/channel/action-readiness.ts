@@ -70,6 +70,7 @@ export type ChannelActionDelegates = Pick<ChannelState,
   | 'pushLocal'
   | 'mcpStatus'
   | 'exportSession'
+  | 'exportSessionZip'
   | 'initWorkspace'
   | 'doctorInfo'
   | 'pluginsInfo'
@@ -157,6 +158,7 @@ export function createChannelActionMethods(
     pushLocal: (title, lines, options) => getReadyActions().pushLocal(title, lines, options),
     mcpStatus: () => getReadyActions().mcpStatus(),
     exportSession: () => getReadyActions().exportSession(),
+    exportSessionZip: () => getReadyActions().exportSessionZip(),
     initWorkspace: () => getReadyActions().initWorkspace(),
     doctorInfo: () => getReadyActions().doctorInfo(),
     pluginsInfo: args => getReadyActions().pluginsInfo(args),
@@ -291,6 +293,7 @@ export function createUnavailableActionDelegates(
     // The report lines are the explicit answer for these three reports.
     mcpStatus: () => unavailableLines('mcp'),
     exportSession: () => refuse('export', null),
+    exportSessionZip: async () => refuse('export', null),
     initWorkspace: () => refuse('init', null),
     doctorInfo: () => unavailableLines('doctor'),
     pluginsInfo: () => Promise.resolve(unavailableLines('plugin')),

@@ -4288,6 +4288,17 @@ export function Chat({
         return true
       }
       case 'export': {
+        if (rawInput.trim() === 'zip') {
+          const generation = channel.agentBindingGeneration
+          const report = (target: string | null | undefined) => {
+            if (generation !== channel.agentBindingGeneration) return
+            if (target) channel.notify(t('export-saved', { target }))
+            else channel.notify(t(target === undefined ? 'export-zip-unavailable' : 'export-zip-failed'),
+              { color: 'error', timeoutMs: 8000 })
+          }
+          void channel.exportSessionZip().then(report, () => report(null))
+          return true
+        }
         const target = channel.exportSession()
         channel.notify(
           target === null

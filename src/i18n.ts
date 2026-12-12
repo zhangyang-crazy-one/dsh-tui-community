@@ -713,6 +713,8 @@ const dict = {
   'doctor-user-config': { zh: '用户配置  {{path}}', en: 'User config  {{path}}' },
   'doctor-launch-hint': { zh: '启动方式  dsh-tui.cmd / dsh --profile dsh-tui', en: 'Launch      dsh-tui.cmd / dsh --profile dsh-tui' },
   'doctor-route-hint': { zh: '模型路由  由 cordis.yml 的 llm-deepseek 段决定（/model 仅提示重启生效）', en: 'Model route  set by the llm-deepseek block in cordis.yml (/model only hints at restart)' },
+  'export-zip-unavailable': { zh: '当前宿主缺少 DSH 日志导出服务，可用 /export 导出 Markdown', en: 'DSH archive export is unavailable on this host. Use /export for Markdown.' },
+  'export-zip-failed': { zh: '导出 ZIP 失败，请检查会话日志与工作目录的写入权限', en: 'ZIP export failed. Check the session log and workspace write access.' },
   'export-failed': { zh: '导出失败（无法写入工作目录）', en: 'Export failed (cannot write to working directory)' },
   // 导出/调试快照都落在会话工作区根：同步盘（Dropbox/网盘）或共享目录
   // 会把含完整对话的文件带出本机，提示语提醒用户及时清理。
@@ -2467,7 +2469,7 @@ const dict = {
   'cmd-desc-rewind': { zh: '回退会话到历史消息' },
   'cmd-desc-tree': { zh: '浏览会话分叉树（回退/分叉/切分支）' },
   'cmd-desc-fork': { zh: '把当前会话分叉为可恢复副本' },
-  'cmd-desc-export': { zh: '导出会话为 Markdown 文件' },
+  'cmd-desc-export': { zh: '导出 Markdown，或用 /export zip 打包 DSH 会话' },
   // Session / environment
   'cmd-desc-context': { zh: '查看已加载的上下文明细' },
   'cmd-desc-status': { zh: '查看会话状态' },

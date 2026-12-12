@@ -1230,7 +1230,7 @@ function firstTextOfContent(content: unknown): string | undefined {
  */
 export function userTitleData(title: string): {
   title: string
-  messageSeqs: number[]
+  messageSeqs: []
   source: { kind: 'user' }
 } {
   return { title, messageSeqs: [], source: { kind: 'user' } }
