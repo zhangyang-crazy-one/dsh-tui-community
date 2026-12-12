@@ -753,6 +753,34 @@ printf '%s\n' "$2" | /usr/bin/sed -e 's|^C:|/mnt/c|' -e 's|\\|/|g'
   console.log('SKIP: stubbed-tool integration tests (Linux only)')
 }
 
+// A Wayland clipboard owner can outlive its launcher. A pipe on either output
+// keeps its caller waiting for the owner to lose the clipboard. Check the
+// actual descriptors on Linux without creating a long-lived clipboard owner.
+if (process.platform === 'linux') {
+  const { spawnSync } = await import('node:child_process')
+  const dir = mkdtempSync(join(tmpdir(), 'verify-copy-'))
+  const receipt = join(dir, 'receipt')
+  try {
+    writeFileSync(join(dir, 'wl-copy'), `#!${process.execPath}
+const fs = require('node:fs')
+const input = fs.readFileSync(0, 'utf8')
+const outputs = [1, 2].map(fd => fs.readlinkSync('/proc/self/fd/' + fd))
+fs.writeFileSync(${JSON.stringify(receipt)}, JSON.stringify({ input, outputs }))
+`, { mode: 0o700 })
+    const entry = new URL('../lib/types/ink/termio/osc.js', import.meta.url)
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { setClipboard } from ${JSON.stringify(entry.href)}
+      process.stdout.write(await setClipboard('复制'))
+    `], { env: { ...process.env, PATH: dir, SSH_CONNECTION: '', TMUX: '' }, encoding: 'utf8' })
+    const copy = JSON.parse(readFileSync(receipt, 'utf8'))
+    check('Linux copy writes stdin and still returns OSC 52',
+      run.status === 0 && run.stdout.includes('52;c;' + Buffer.from('复制').toString('base64')) && copy.input === '复制', run.stderr)
+    check('clipboard owner inherits no output pipes', copy.outputs.every(path => path === '/dev/null'), copy.outputs.join(', '))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // execFileNoThrow chunk-boundary safety net (pure, all platforms): two
 // writes separated by a macrotask arrive as two chunks; decoding must
 // happen once over the concatenated bytes.
