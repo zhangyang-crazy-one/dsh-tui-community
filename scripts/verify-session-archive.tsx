@@ -98,7 +98,7 @@ try {
       check(verb + ': action hint uses the actual removal semantics', await screen.appears(archive ? 'Ctrl+D archive' : 'Ctrl+D delete'))
       screen.write('\u0004')
       check(verb + ': confirmation uses the catalog action', await screen.appears(verb + ' session stored conversation?'))
-      check(verb + ': confirmation accurately states transcript retention', screen.text().includes(archive ? 'native transcript is kept' : 'transcript is removed from disk'))
+      check(verb + ': confirmation accurately states transcript retention', screen.text().includes(archive ? 'Transcript kept.' : 'transcript is removed from disk'))
       screen.write('\u001b')
       check(verb + ': cancelling confirmation keeps focus without reaching the catalog',
         await settled(() => !screen.text().includes(verb + ' session stored conversation?') && focused('stored conversation')) && screen.calls === 0)

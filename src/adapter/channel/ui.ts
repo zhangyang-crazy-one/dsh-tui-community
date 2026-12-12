@@ -102,7 +102,10 @@ export function createChannelUi(channel: ChannelUi, mode: AdapterMode, lease: Ch
         }
         if (key === 'sessionArchive') {
           const archive = channel.sessionArchive
-          return archive === undefined ? undefined : methods(archive, { unarchive: 'mutate' })
+          if (archive === undefined) return undefined
+          return archive.archive === undefined
+            ? methods<Pick<typeof archive, 'unarchive'>>(archive, { unarchive: 'mutate' })
+            : methods(archive, { archive: 'mutate', unarchive: 'mutate' })
         }
         if (key === 'jobControl') {
           const control = channel.jobControl as ChannelUi['jobControl'] | undefined
