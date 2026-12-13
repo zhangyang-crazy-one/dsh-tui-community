@@ -37,7 +37,7 @@
 | 文件树、文档预览、交付物 | 已验证同一份 PDF 和 XLSX 可以在 GUI 侧栏预览，也可以从恢复后的 TUI 交付卡逐个用系统应用打开。GUI 从本轮列表选文件看 diff；TUI 在各 `Edit` 卡内显示对应 diff。 | [跨端文件预览和回读](#工作区互认排序与文件预览) · [多文件交付与改动](#多文件交付与改动)。[按轮查看改动](#按轮查看改动与导出)。 |
 | 会话内交互终端、浏览器 | Desktop → `dsh-tui terminal` → Desktop 已验证可接续同一活体 PTY（PR #34）。配套 Desktop 构建与 `dsh-tui browser` 实测可接续原标签和表单，切换会话后可重新选中原页（PR #41）。 | [接续实测](#活动终端与浏览器接续) · [功能跟踪 #26](https://github.com/zhangyang-crazy-one/dsh-tui-community/issues/26) |
 | Workflow 分阶段追踪 | 同版 Desktop 能展开两个阶段并从页首进入失败子会话。修复版 TUI 可以从父会话的 Transcript 打开成员输入、回复和错误，也可按子会话 ID 独立恢复。 | [Workflow 成员回看](#workflow-成员回看) · [同版复测](#同版-workflow-复测)。 |
-| 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。同一宿主的 TUI 可批准或退回计划，独立进程接管未决问卷未验证。 |
+| 模型、权限、提问、计划 | Desktop 切换到 Magpie 后完成真实请求，TUI 恢复同一会话并继续使用该模型。Desktop 新会话使用设置的只读权限，既有会话仍显示工作区写入。混合 Host 的 TUI 可提交计划并接收 Web 的决定。 | [模型与设置](#同版模型切换与设置写回) · [审批、计划和会话接续](#同版审批计划和会话接续)。同一宿主的 TUI 可批准或退回计划。两个独立宿主共享会话时，TUI 持有问卷，Desktop 显示问题，原端提交后另一端刷新读回。[实测和中断对照](#独立宿主查看正在作答的问卷)。 |
 | 插件、设置和快捷键 | 两端安装、启用、停用并卸载本地插件。新进程导入验证了卸载结果。npm 和 Git 的更新都在同一进程释放旧版并加载新版，错误版本触发回滚。 | [插件生命周期与索引](#同版插件生命周期与索引) · [模型与设置](#同版模型切换与设置写回) · [快捷键实测](#同版快捷键设置)。本地链接清理和虚拟存储链接刷新需要配套的宿主修复。 |
 | 逐消息反馈与会话外部应用 | 反馈实现分支已验证 TUI 提交差评 → Desktop 读回并改为好评 → TUI 读回评级、分类及说明并撤销 → Desktop 读回撤销。Desktop 的 `Open in` 与独立及混合 profile 的 TUI `/open-in` 均列出 Files、Cursor、VS Code、Ghostty，并以 Files 打开会话工作目录。 | [反馈双端实测](evidence/rc5-message-feedback-cross-surface.txt) · [反馈 PR #10](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/10) · [外部应用实测](evidence/rc5-goal-feedback-open-in.txt) · [外部应用 PR #11](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/11) |
 
@@ -230,7 +230,7 @@ Desktop 置顶 Beta 后，Alpha 端执行 `/workspace rename Concurrent Alpha`�
 
 ### 最终安装品
 
-Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `de7056672cb57675d05b3886218ab4ccaab960e7`，文件大小 356,755,960 字节，SHA-256 `f123bd473f840abfae03483461cdc8e64ea20aa662994dac22a986b9489251d8`。打包目录与只读挂载各校验 31,444 个宿主文件，36 个更新文件与构建结果一致。上一轮安装后重启，Git 和 npm 两个测试插件均以 `2.0.0` 运行。本轮安装后重启验证了两个工作区的改名、会话归属和置顶。启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
+Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `f48d010967aafd6d7196e9f6efbbae84da324d38`，文件大小 356,755,960 字节，SHA-256 `6d9144eba1e4f9938cc3cdf8f67f22bf85bfba9d1ac628f6a697491ea9456415`。打包目录与只读挂载各校验 31,444 个宿主文件，本轮 8 个更新文件均属于 `dsh-session-query`，与构建结果一致。前两轮重启分别验证 Git 和 npm 插件的 `2.0.0` 版本，以及两个工作区的改名、会话归属和置顶。本轮从正式路径重启后，已回答和被中断的问卷分别保留 `completed` 和 `interrupted`，每个调用都只有一条工具结果。启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
 
 以下改动依次加入本地 rc.5。对应草稿都以私有仓库 `0.2.1-alpha.2` 为基线，实机记录取自加入相应修复后的版本。
 
@@ -242,6 +242,7 @@ Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness
 | 卸载本地插件时清理原链接 | `c25830c041` | [宿主 PR #4](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/4) |
 | 更新插件时解析虚拟存储中的新目录 | `cc10338d8b` | [宿主 PR #5](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/5) |
 | 多宿主共享工作区时保留目录、成员和置顶 | `de7056672c` | [宿主 PR #6](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/6) |
+| 查看另一端正在执行的会话时保留实际事件和游标 | `f48d010967` | [宿主 PR #7](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/7) |
 
 ### 同版 AppImage 复测
 
@@ -314,6 +315,18 @@ Discover 由可选的 `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂�
 | TUI → Desktop 回读 | 退出 TUI 并确认混合 Host 端口释放。重新打开同版 AppImage，在原会话读到 TUI 新增的回复 `PARITY_TUI_APPROVED_RC5`、计划标题和作业停止结果。 |
 
 上述记录为基线。修复版的双端竞答见下节，作业反向停止见 [PR #19](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/19)。
+
+### 独立宿主查看正在作答的问卷
+
+2026-12-13，在 Fedora 44 上用 Linux computer-use 查看两个独立宿主的窗口。Ptyxis 中的社区 TUI 通过 Magpie 的 `workbuddy/deepseek-v4.1-flash` 发起 `ask_user_question`。Desktop 从相同的隔离 `DSH_HOME` 打开会话。以 TUI 的 `session.lock`、V4 记录、Desktop 中的文字和最终恢复结果交叉核对。
+
+| 场景 | 事件与界面 |
+| --- | --- |
+| 旧包打开活动问卷 | 会话 `36b45744-88c2-4146-b5e8-4e2551cfebae` 的最后一条记录是第 18 号工具调用。TUI 持锁等待，Desktop 却显示 `Task stopped` 并提示进程已退出。原 TUI 仍能提交 `IRIS_554`，第 19 号是工具结果。 |
+| 修复包打开活动问卷 | 会话 `283547f9-0039-4507-897a-229053d7ca62` 同样停在第 18 号。Desktop 显示 `Waiting for your action` 和与 TUI 相同的问题，展开后可见工具参数。在持锁的 TUI 选择 `IRIS_554`。第 19、22、24 号分别是工具结果、模型回复和 `completed`。Desktop 在刷新前仍显示等待，刷新后能读到答案和回复。 |
+| 写入进程确实退出 | 隔离会话 `f6559c18-7548-46a4-8712-9ce5b55999ec` 在第 18 号调用后强制结束 TUI。Desktop 恢复会话时依次记录第 19 号工具结果、第 20 号步骤结束、第 21 号 `interrupted`，并显示 `Task stopped`。 |
+
+[宿主 PR #7](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/7) 让订阅首帧、历史页和投影使用同一段已存事件。此前，读取端会在内存中给未结束的轮次补一条中断记录，占用写入者下一个序号。修复后由取得写入权的 Agent 负责中断恢复，独立的检索仍可在内存中补全记录。查询、索引、会话控制器和恢复回归在私有分支通过 49 个文件、1,176 项，在 rc.5 通过 58 个文件、1,360 项。
 
 ### 混合宿主的待决请求竞答
 
@@ -442,7 +455,21 @@ Linux 和 macOS 的 JSON 后端在读取任务前取得写入权。所有写入�
 | 定时、重复和重启 | TUI 创建的单次任务在 Desktop 重启后投递一次，V4 回复 `PARITY_AUTO_DELIVERY_462`。每日任务首轮投递后，下一次时间推进到 2026-12-13 15:05:08（北京时间），V4 回复 `PARITY_DAILY_DELIVERY_746`。再次重启后，两条任务均保留同一条回执和同一个投递消息 ID。每日任务的暂停与恢复已实测。 |
 | 断开和恢复 | 停止 Desktop 宿主后，TUI 刷新显示连接错误。宿主重启后，同一个 TUI 进程可重新读取和操作任务。 |
 
-每日任务第二天的实际墙钟投递仍待验证。[PR #40](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/40)
+#### 真实跨日投递与重启
+
+2026-12-13 用[社区 PR #40](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/40) 的 `/schedules` 创建任务 `schedule-596fa35b-b4da-42c6-b7ec-bca1a8d5a85d`，以 `reuse` 投递到同一会话 `session-7f61c091-b574-4cfc-a237-4ab4b2423c01`。任务使用 `America/Noronha`，系统使用北京时间。规则限定两次，跨过当地午夜，相隔 8 分钟。
+
+```text
+DTSTART;TZID=America/Noronha:20261212T235210
+RRULE:FREQ=DAILY;BYHOUR=0,23;BYMINUTE=0,52;BYSETPOS=1,-1;COUNT=2
+```
+
+| 任务当地实际投递时间 | 消息 ID | 同一会话中的 V4 事件 |
+| --- | --- | --- |
+| 2026-12-12 23:52:10.090 UTC−02 | `487abb6e-4335-4c74-af43-db03f393715d` | 第 9 号投递，第 13 号 `initial`，第 15 号回复 |
+| 2026-12-13 00:00:10.119 UTC−02 | `9a402cd3-8912-4462-878d-557d56512905` | 第 23 号投递，第 25 号 `resume`，第 26 号回复 |
+
+第一次投递后正常退出并重启 Desktop。TUI 刷新后仍只有一条回执，下一次为北京时间 10:00:10。第二次到期后状态为 `Ended`，Desktop 的 Records 和 TUI 的 History 各显示两条。两轮均由 Magpie 的 Workbuddy 回复 `NORONHA_WALLCLOCK_731`。相隔 24 小时的每日投递另用受控时钟验证。
 
 第 114、115 号事件记录了 Workbuddy 在独立 TUI 中创建 `QA-OWNER-648` 的调用和结果。任务 `schedule-2ea33681-6745-406a-b483-5b59ff73aeb8` 关联 `f252d7ab-64b2-41b8-97da-4bb58dc8f106`，TUI 显示 2027-12-24 01:00 UTC，Desktop 显示北京时间 09:00。TUI 打开删除确认后，Desktop 暂停任务，旧确认被拒绝。按 `r` 重读为 `Paused`，取消删除后任务仍在，重新确认后两端列表和存储均为空。[Desktop](evidence/desktop-schedule-owner.png) · [TUI](evidence/tui-schedule-owner.png) · [旧确认被拒绝](evidence/tui-schedule-conflict.png)
 
@@ -557,7 +584,7 @@ Export 下载 33,344 字节的 ZIP，CRC 校验通过，主会话和子会话的
 
 ### 尚未实测的外部操作
 
-官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。官方搜索后端以及每日任务的第二次真实墙钟投递未验证。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
+官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。官方搜索后端未验证。真实跨日投递使用相隔 8 分钟的两次计划，原先每天同一时刻的规则只实测了首日投递。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
 
 ## 复核方式
 

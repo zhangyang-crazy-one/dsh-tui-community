@@ -39,7 +39,7 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 419	@deepseek-ai/dsh-client-ui-reference	随 profile 及依赖激活	35	已验证。两端发送同源会话快照，TUI 同轮附加文本文件，模型正确返回两处标记。Desktop 重启后读回引用和回复。见 PR #7。
 424	@deepseek-ai/dsh-client-ui-secret-mask	随 profile 及依赖激活	58	已验证。合成 URI 密码在两端默认遮挡、逐项显示和隐藏。56 列 inline 和 fullscreen 通过。队列预览遮挡，V4 保留原文。见 PR #15。
 429	@deepseek-ai/dsh-client-ui-jobs	随 profile 及依赖激活	68	已验证：混合 Host 双向启动、实时输出与停止，Desktop 展开并停止作业（PR #19）
-434	@deepseek-ai/dsh-client-ui-schedule	随 profile 及依赖激活	773	已验证。双向管理、规则、目标改绑、旧草稿拒绝、投递、历史、重启和同库竞争。固定模型双向创建并投递到同一会话。删除目标和并发删除使用无头夹具，跨日使用受控时钟与模拟目标。见社区 PR #3、#40、#43 和 Desktop PR #3。
+434	@deepseek-ai/dsh-client-ui-schedule	随 profile 及依赖激活	773	已验证。双向管理、规则、目标改绑、旧草稿拒绝、投递、历史、重启和同库竞争。真实跨日任务相隔 8 分钟，重启后两次投递到同一会话，Workbuddy 回复两次。间隔 24 小时使用受控时钟。删除目标和并发删除使用无头夹具。见社区 PR #3、#40、#43 和 Desktop PR #3。
 438	@deepseek-ai/dsh-client-ui-goal	随 profile 及依赖激活	56	已验证：Desktop 创建、暂停、继续和清除，TUI 恢复、编辑、继续和暂停，Magpie 实际回合及 V4 事件可核对
 444	@deepseek-ai/dsh-client-ui-message-feedback	随 profile 及依赖激活	96	已验证：PR #10 的 TUI 与 Desktop 对同一消息互读评级，保留分类和说明，撤销后两端回读为未评级
 448	@deepseek-ai/dsh-client-ui-model-selection	随 profile 及依赖激活	91	已验证：Desktop 切到 Magpie，TUI 恢复同一模型并完成续聊；测试模型的上下文容量校验见 README
@@ -53,5 +53,5 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 482	@deepseek-ai/dsh-client-ui-settings-subagent	随 profile 及依赖激活	42	已验证。上限写回并重启读回，两个 Workbuddy 子代理并行完成。maxDepth=1 时子会话显示剩余 0 层。设为 0 后用固定模型触发委派，执行器拒绝，两端显示同一错误。
 485	@deepseek-ai/dsh-client-ui-settings-web-search	随 profile 及依赖激活	113	已验证。web_fetch 实际 HTTP 200。Workbuddy 通过 web_search 分别调用本地固定搜索服务和 Wikipedia OpenSearch，后者返回三个结果，Desktop 可读回。官方搜索后端未验证。
 489	@deepseek-ai/dsh-client-ui-plan	随 profile 及依赖激活	55	已验证：修复版 TUI 批准或退回，Web 批准修订稿，两端同步撤下评审卡，见 PR #30
-492	@deepseek-ai/dsh-client-ui-user-questions	随 profile 及依赖激活	176	已验证：修复版 TUI 与 Web 分别取先，56 列 inline 竞答只落一个结果，见 PR #30
+492	@deepseek-ai/dsh-client-ui-user-questions	随 profile 及依赖激活	176	已验证。TUI 与 Web 分别取先，56 列 inline 竞答只落一个结果。独立宿主由 TUI 作答，Desktop 显示等待，刷新后读回答案。写入者中断后恢复并提示停止。见社区 PR #30、宿主 PR #7。
 495	@deepseek-ai/dsh-client-ui-trajectory	随 profile 及依赖激活	299	已验证：Desktop 展示问卷调用与结果，TUI 前轮 /trace 回看
