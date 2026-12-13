@@ -60,7 +60,24 @@
 | 工作区树和手动排序 | Desktop 选择 `Workspace Tree` 与 `Manual` 后，用鼠标把 `Parity Alpha` 拖到 `beta` 之前。重启同一隔离配置，两者仍依此次序显示。 |
 | 预览和跨端回读 | Desktop 在 Alpha 会话通过 `Workspace files` 展开 `src/deep/check.txt`，预览显示 `PARITY_FILE_TREE_ALPHA_731`。切到 Beta 会话，文件面板根目录切换到 Beta，打开同名文件得到 `PARITY_FILE_TREE_BETA_462`。TUI 从 `/home` 恢复同一 Beta 会话，用 `@check` 选中 `check.txt` 后送出。V4 的第 28 至 29 号事件记录 `read` 调用和同一文件内容，第 32 号事件是 Magpie 回复。再次启动 Desktop，文件预览、聊天和 Trajectory 都显示同一标记。 |
 
-初次并行启动两个 TUI 时，结束后登记表只剩 Alpha。Beta 的首个会话日志仍在，Desktop 将其列为 `Ungrouped`，TUI 在登记 Beta 后按工作目录列出了它。串行重启 Beta 后登记表包含两条。本次只记录这一轮的现象。
+初次并行启动两个 TUI 时，结束后登记表只剩 Alpha。Beta 的首个会话日志仍在，Desktop 将其列为 `Ungrouped`，TUI 在登记 Beta 后按工作目录列出了它。串行重启 Beta 后登记表包含两条。
+
+### 两个宿主并发登记工作区
+
+2026-12-13 在 Fedora 44 上让两个独立进程先打开同一个空的 `workspace.json`，依次创建 Alpha、Beta，分别关联 `sA`、`sB`，再由 B 置顶 `sB`、A 改名。第三个进程重新打开文件。
+
+| 运行时 | 重开后工作区及会话 | 置顶 |
+| --- | --- | --- |
+| 旧 AppImage | `Alpha 2(sA)` | 空 |
+| 加入[宿主 PR #6](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/6) 的 rc.5 | `Beta(sB)`、`Alpha 2(sA)` | `sB` |
+
+旧版各进程持有自己的快照，每次写入替换整份文件。修复版在每次变更时取得文件锁并重读登记表。共享文件的写入方都要支持该协议，并使用相同的本地文件系统和 PID 命名空间。Desktop 重新订阅或本机再次编辑时读入其他宿主的变化，空闲窗口要等下一次刷新。
+
+用 Linux computer-use 检查两个 Ptyxis 窗口和 Desktop。两个社区 TUI 共享隔离的 `DSH_HOME`，使用独立 profile。Magpie 的 `workbuddy/deepseek-v4.1-flash` 分别读取两个目录下的 `marker.txt`。Desktop 打开 Alpha 会话 `0b72c532-7f14-4fc4-91ad-5215c84a81e3` 和 Beta 会话 `bf7a5e9a-1741-4a4a-82e4-1cc5092682f6`，读到各自的 `WORKSPACE_ALPHA_417` 和 `WORKSPACE_BETA_417`。
+
+Desktop 置顶 Beta 后，Alpha 端执行 `/workspace rename Concurrent Alpha`，Desktop 重连时名称与置顶都正确。另一端改名 `Concurrent Beta`，Desktop 取消置顶时也读到了新名称。再次置顶并从正式安装路径重启，两个名称和 Beta 的置顶都保留。最终包另用空库重跑，两个 TUI 的登记时间相差 27 毫秒，两个目录下各有一条会话。
+
+工作区、控制器、存储和文件锁回归在私有分支通过 268 项，在 rc.5 通过 344 项。Cordis 工具另通过 17 和 18 项。两条线上新增的两条跨宿主回归均先复现旧版故障，再验证修复。
 
 ### 活动终端与浏览器接续
 
@@ -213,7 +230,7 @@
 
 ### 最终安装品
 
-Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `cc10338d8b9cb68408a2a0f310fa2dc7c1e8cb10`，文件大小 356,751,864 字节，SHA-256 `9c6ff585bde5ed0632523fd6903a11cc6fb03b806f2bab68989d67fac49e23af`。打包目录与只读挂载各校验 31,444 个宿主文件。安装后重启，插件详情显示 Git 和 npm 两个测试包均以 `2.0.0` 运行。启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
+Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness-0.2.2-rc.5-linux-x86_64-local.AppImage`。本地构建提交 `de7056672cb57675d05b3886218ab4ccaab960e7`，文件大小 356,755,960 字节，SHA-256 `f123bd473f840abfae03483461cdc8e64ea20aa662994dac22a986b9489251d8`。打包目录与只读挂载各校验 31,444 个宿主文件，36 个更新文件与构建结果一致。上一轮安装后重启，Git 和 npm 两个测试插件均以 `2.0.0` 运行。本轮安装后重启验证了两个工作区的改名、会话归属和置顶。启动器将临时挂载放在当前用户的运行时目录，以便工作区沙箱能加载执行器。活动浏览器接续由 Desktop 宿主显式启用，私有目录权限 0700、套接字权限 0600。
 
 以下改动依次加入本地 rc.5。对应草稿都以私有仓库 `0.2.1-alpha.2` 为基线，实机记录取自加入相应修复后的版本。
 
@@ -224,6 +241,7 @@ Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness
 | 调度库单写入者 | `35ef63b36a` | [Desktop PR #3](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/3) |
 | 卸载本地插件时清理原链接 | `c25830c041` | [宿主 PR #4](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/4) |
 | 更新插件时解析虚拟存储中的新目录 | `cc10338d8b` | [宿主 PR #5](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/5) |
+| 多宿主共享工作区时保留目录、成员和置顶 | `de7056672c` | [宿主 PR #6](https://github.com/zhangyang-crazy-one/deepseek-harness/pull/6) |
 
 ### 同版 AppImage 复测
 
@@ -264,7 +282,7 @@ Fedora 应用菜单的 `deepseek-harness-local.desktop` 指向 `DeepSeek-Harness
 | Desktop 切换模型并编辑 provider | 夹具首轮成功。Magpie 测试配置的 `65536` 上下文被默认压缩预留耗尽，首次切换报 `MODEL_SWITCH_COMPACTION_FAILED`。按 Magpie 模型目录填入 `1000000`，将路由配置置于 Desktop profile 后，Models 页可保存显示名和 Base URL。下一请求走 `workbuddy/deepseek-v4.1-flash`，中继记录 HTTP 200。测试只发送了短请求。 |
 | TUI 恢复模型并回写对话 | TUI 显示 Magpie 为选中模型，下一轮得到 `RC5_TUI_MAGPIE_RESUME_612`，Desktop 重新打开可见。TUI `/model` 能选中夹具，但下一请求报夹具无有效上下文容量。给测试夹具的 `listModels()` 补窗口后仍复现。切回 Magpie 后两端模型栏显示 Magpie。 |
 | Desktop 外观、字号、缺省权限 | Dark、字号 15、`Read Only` 保存后重启读回。新会话发送首条消息后权限仍显示 `Read Only`，原会话保持 `Workspace Write`。 |
-| Desktop 插件页和设置 | 内置清单可展开 `time-context`。Plugins 页显示第三方安装入口，可进入 Shell、Agent loop、Subagent 和 Web search and fetch。前三者的数值覆盖已写回 profile 并在重启后读回。Shell 的 10 秒探针在 `7123 ms` 转后台，随后正常完成。输出上限 `8192 bytes` 只验证了写回和读回。 |
+| Desktop 插件页和设置 | 内置清单可展开 `time-context`。Plugins 页显示第三方安装入口，可进入 Shell、Agent loop、Subagent 和 Web search and fetch。前三者的数值覆盖已写回 profile 并在重启后读回。Shell 的 10 秒探针在 `7123 ms` 转后台，随后正常完成。会话 `11d24c0f-33de-4138-a2af-557e69b02d10` 第 23、26 号事件验证 `8192 bytes` 上限触发截断，完整输出文件为 12,001 字节。 |
 | TUI 本地偏好和插件清单 | `/settings` 保存简体中文和关闭全屏，重启时取消测试用语言环境变量后读回两项。`/plugin list` 显示该 profile 暂无额外安装项，并列出可启用的实验插件。 |
 
 ### 同版插件生命周期与索引
@@ -518,9 +536,28 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 - `486c048d-2d52-4044-96ec-f5b6257e1604` 第 45、46 号事件载入工作区技能，读到 `QA-SKILL-BODY-382`，第 65、66 号事件查询本地测试元数据提供者，读到 `QA-INSPECT-READ-537`。
 - Desktop 和独立 TUI 分别在测试会话中将同一 Cordis 插件从就绪改为运行、停止并移除。TUI 的 `/cordis` 取消移除保留停止状态，确认后清单为空。含客户端代码的插件由 GUI 启动。截图背景保留了早期未注册搜索服务时的回复。[Desktop](evidence/desktop-cordis-running.png) · [TUI](evidence/tui-cordis-running.png) · [PR #52](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/52)
 
+### 并行工具、子代理深度和搜索服务
+
+2026-12-13 复用并发登记时的 Alpha 和 Beta 会话。两端均通过 Magpie 调用 `workbuddy/deepseek-v4.1-flash`，验证时以 V4 调用与结果的先后顺序计数。
+
+| 设置或操作 | 实测结果 |
+| --- | --- |
+| 同一步读三个文件 | Alpha 的 `maxParallelToolCalls=1`，第 44 至 49 号事件依次调用、返回，峰值 1。Beta 使用默认设置，第 34 至 36 号事件发出三次调用，第 37 至 39 号事件才开始返回，峰值 3。请求遇到 HTTP 429 后自动重试，两边均回传三个正确标记，Desktop 可读回。 |
+| 子代理 `maxDepth=1` | Workbuddy 子会话 `1a97488a-b528-4bc0-ad20-0a757a8f673a` 深度为 1，第 9 号事件显示 `remaining levels 0`，第 15 号回复为 `CHILD_DEPTH_LIMIT_417`，没有工具调用。 |
+| 子代理 `maxDepth=0` | 用本地固定模型强制请求一次委派。会话 `e27d13f5-dd54-4ffa-aa1b-f487fbbd2528` 第 17、18 号事件记录真实执行器返回 `subagent depth 1 exceeds maxDepth 0`。TUI 与 Desktop 都可查看错误。 |
+| 外部搜索 | 测试插件通过 `ctx.web.registerSearchProvider` 接入 Wikipedia OpenSearch。Alpha 第 31、32 号事件记录 `web_search` 查询 `Fedora Linux`，HTTP 200，返回三个结果。模型列出前两个地址，Desktop 读到相同回复。 |
+
+### Desktop 命令菜单与 TUI 欢迎页
+
+在安装的 rc.5 上逐项操作 Desktop `/` 菜单的八个命令。File 打开文件选择器后取消，Goal 和 Plan 预填指令，Feedback 打开弹窗后关闭。Permission 列出三种权限并选中 `Workspace Write`，Model 显示 Workbuddy。依次选择 `dsh-doc`、`office`、`office-docx`、`office-pptx`、`office-xlsx`，分别核对输入框预填后清空。
+
+Export 下载 33,344 字节的 ZIP，CRC 校验通过，主会话和子会话的 `session.v4.jsonl` 分别匹配原 ID。Compact 在 Beta 压缩 12 条历史，约 1,012 个 token。第 46、47、48、50、51 号事件依次记录命令、开始、摘要、结束和命令完成。
+
+通过 Linux computer-use 观察真实 Ptyxis 窗口。138×45 的 TUI 欢迎页有像素鲸鱼、`DEEPSEEK HARNESS` 和快捷提示。80×23 与 132×31 的窗口显示大字标题，隐藏鲸鱼，输入框可用。Desktop 首页点击空白处能触发鲸鱼点阵。`local` 和 `official` profile 的品牌插槽与销毁由 3 个文件中的 27 项组件测试覆盖，官方签名构建未单独实测。
+
 ### 尚未实测的外部操作
 
-官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。外部搜索服务以及每日任务的第二次真实墙钟投递未验证。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
+官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。官方搜索后端以及每日任务的第二次真实墙钟投递未验证。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
 
 ## 复核方式
 

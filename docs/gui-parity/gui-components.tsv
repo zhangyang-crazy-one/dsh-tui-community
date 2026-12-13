@@ -9,7 +9,7 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 271	@deepseek-ai/dsh-client-ui-layout	随 profile 及依赖激活	133	已验证：Desktop 左侧栏可折叠，工作区区域随之扩展
 274	@deepseek-ai/dsh-client-ui-renderer	随 profile 及依赖激活	158	已验证：Desktop 回读 TUI 的文件引用、工具结果和模型回复
 277	@deepseek-ai/dsh-client-ui-session	随 profile 及依赖激活	30	已验证。双向恢复、改名、归档、取消归档、占用重试和停止活动。子代理的结束通知在归档后被拦截，恢复后原 ID 可续聊。见 PR #17、#23、#25、#45、#55。
-284	@deepseek-ai/dsh-client-ui-sidebar	随 profile 及依赖激活	117	已验证：工作区树内切换会话、双向改名、手动排序与重启读回；TUI `/home` 同 ID 恢复
+284	@deepseek-ai/dsh-client-ui-sidebar	随 profile 及依赖激活	117	已验证。工作区树切换会话、双向改名、手动排序、TUI `/home` 恢复。Desktop 置顶 Beta，两个 TUI 分别改名，重启后读回两条名称和置顶。
 288	@deepseek-ai/dsh-client-ui-sidebar-right	随 profile 及依赖激活	322	已验证：活动 PTY 通过 dsh-tui terminal 接续（PR #34）；支持本机套接字的 Desktop 可通过 dsh-tui browser 继续操作原页面（PR #41）
 316	@deepseek-ai/dsh-client-ui-sidebar-documentpreview	随 profile 及依赖激活	610	已验证：PDF 第 1 页和 XLSX 单元格
 320	@deepseek-ai/dsh-client-ui-sidebar-browser	disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"	46	已验证：切换会话及标签、隐藏页拒绝输入、reveal 选回原页、草稿及前进后退历史、刷新后恢复为新页面；TUI 入口见 PR #41
@@ -23,16 +23,16 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 350	@deepseek-ai/dsh-client-ui-conversation	随 profile 及依赖激活	914	已验证：文本、历史、双向续聊、真实模型
 353	@deepseek-ai/dsh-client-ui-approval	随 profile 及依赖激活	35	已验证：修复版 TUI 在 Web 断开后允许一次；Web 可拒绝并撤下 TUI 审批卡；两次均只落一条决定，见 PR #30
 359	@deepseek-ai/dsh-client-ui-chat	随 profile 及依赖激活	1016	已验证：真实模型发送、回复和恢复；两端流式中断、同 ID 继续发送和双向回读
-363	@deepseek-ai/dsh-client-ui-brand-official	随 profile 及依赖激活	27	已验证：Desktop 首页空白处点击触发鲸鱼点阵，稍后画布清空；其余品牌构建及 TUI 表现待验
+363	@deepseek-ai/dsh-client-ui-brand-official	随 profile 及依赖激活	27	已验证。Desktop 首页点击触发鲸鱼点阵并清空。TUI 138×45 显示鲸鱼，80×23 和 132×31 保留标题和输入框。local 和 official 品牌插槽由组件测试覆盖，官方签名构建未单独实测。
 366	@deepseek-ai/dsh-client-ui-attachment	随 profile 及依赖激活	52	已验证。TXT 双向回读和选行快照见 PR #32。PNG 下载、另存为、预览及会话恢复通过。Workbuddy 拒绝图片，本地图片适配器接收到相同内容。
 369	@deepseek-ai/dsh-client-ui-file-drag	随 profile 及依赖激活	19	已验证。Desktop 将会话历史中的图片拖回输入区并发送，本地适配器读到两份同哈希图片。在隔离 X11 桌面和原生 Wayland 上与独立 GTK 3 窗口双向拖放 PNG，收发文件名及字节相同。
 373	@deepseek-ai/dsh-client-ui-tool	随 profile 及依赖激活	542	已验证。17 份仅使用 Workbuddy 路由的会话声明 40 项不同工具，逐项找到配对回执。39 项成功，read_image 在该路由返回错误。见 evidence/workbuddy-tools.tsv。
 376	@deepseek-ai/dsh-client-ui-cordis	随 profile 及依赖激活	31	已验证。Desktop 与 /cordis 各自在隔离会话中运行、停止和移除同一测试插件，取消移除保留状态。见 PR #52。
 385	@deepseek-ai/dsh-client-ui-deliverables	随 profile 及依赖激活	178	已验证。两端打开同一组 PDF 和 XLSX，真实模型交付 qa-proof.txt，磁盘内容一致。
-394	@deepseek-ai/dsh-client-ui-workspace	随 profile 及依赖激活	525	已验证：Desktop 切换到 TUI 注册的工作区并新建问卷会话，按归档状态筛选会话；两端工作区改名双向读回
+394	@deepseek-ai/dsh-client-ui-workspace	随 profile 及依赖激活	525	已验证。Desktop 切换到 TUI 注册的工作区、新建问卷会话、按归档状态筛选。宿主 PR #6 修复并发覆盖，两个 TUI 同时启动后各有一条归属，跨端改名与置顶可读回。
 399	@deepseek-ai/dsh-client-ui-workflow-run	随 profile 及依赖激活	40	已验证：同版 AppImage 两阶段和失败成员；在 /tmp 挂载时工作区可写模式无法启动执行器，tmpfs 运行时目录复跑通过
 404	@deepseek-ai/dsh-client-ui-input-trigger	随 profile 及依赖激活	150	已验证：Desktop `/` 筛选技能，`@` 筛选文件和会话；TUI 支持技能选择和文件候选
-407	@deepseek-ai/dsh-client-ui-commands	随 profile 及依赖激活	151	已验证。/schedules、/compact、/changes、/cordis、/export 与 /export zip 走通，ZIP 校验含子代理日志和 PNG。完整命令组合未穷举。
+407	@deepseek-ai/dsh-client-ui-commands	随 profile 及依赖激活	151	已验证。/schedules、/compact、/changes、/cordis、/export 与 /export zip 走通，ZIP 校验含子代理日志和 PNG。逐项操作 Desktop 八个命令和五个技能入口，实测压缩 12 条历史，反馈仅开关弹窗。
 410	@deepseek-ai/dsh-client-ui-skill	随 profile 及依赖激活	47	已验证：两端发现同一项目技能、插入草稿、携带各自参数并取得真实模型回复
 413	@deepseek-ai/dsh-client-ui-agent-team	随 profile 及依赖激活	203	已验证。/team on、成员查询、任务创建与三次修订、向 mint-17 发送消息并收到 QA-MINT-PONG-419，Desktop 显示三名子代理。
 416	@deepseek-ai/dsh-client-ui-subagent	随 profile 及依赖激活	121	已验证。并行执行、成员分支、wait_agent、历史及失败详情。停止并归档时子代理被取消，父会话的后续步骤被拦截。见 PR #13、#55。
@@ -49,9 +49,9 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 464	@deepseek-ai/dsh-client-ui-settings-session-log	随 profile 及依赖激活	6	已验证：Desktop、TUI 开关写回和保留 maxBytes，官方适配器连接本机 HTTP 夹具验证字段开关、400 重试、200 回执和后续增量（PR #38）
 470	@deepseek-ai/dsh-client-ui-settings-plugins	随 profile 及依赖激活	10	已验证：从 Plugins 打开四个内置设置页并返回列表
 476	@deepseek-ai/dsh-client-ui-settings-shell	随 profile 及依赖激活	19	已验证。两个数值写回并重启读回，实测 7123 ms 转后台。8192 字节限制触发截断，完整输出文件为 12001 字节。
-479	@deepseek-ai/dsh-client-ui-settings-agent-loop	随 profile 及依赖激活	11	已验证。并行工具数写回和重启读回，V4 记录两条 read 调用后再收到两条结果。最大并发的边界仅覆盖宿主回归。
-482	@deepseek-ai/dsh-client-ui-settings-subagent	随 profile 及依赖激活	42	已验证。上限写回并重启读回，两个真实子代理使用同一 Workbuddy 模型并行完成。递归上限仅覆盖宿主回归。
-485	@deepseek-ai/dsh-client-ui-settings-web-search	随 profile 及依赖激活	113	已验证。web_fetch 实际 HTTP 200，web_search 经真实 Workbuddy 模型调用本地固定搜索服务，外部搜索服务未验证。
+479	@deepseek-ai/dsh-client-ui-settings-agent-loop	随 profile 及依赖激活	11	已验证。并行工具数写回和重启读回。Workbuddy 在同一步读取三个文件，maxParallelToolCalls=1 时峰值为 1，默认设置下峰值为 3，Desktop 读回两组结果。
+482	@deepseek-ai/dsh-client-ui-settings-subagent	随 profile 及依赖激活	42	已验证。上限写回并重启读回，两个 Workbuddy 子代理并行完成。maxDepth=1 时子会话显示剩余 0 层。设为 0 后用固定模型触发委派，执行器拒绝，两端显示同一错误。
+485	@deepseek-ai/dsh-client-ui-settings-web-search	随 profile 及依赖激活	113	已验证。web_fetch 实际 HTTP 200。Workbuddy 通过 web_search 分别调用本地固定搜索服务和 Wikipedia OpenSearch，后者返回三个结果，Desktop 可读回。官方搜索后端未验证。
 489	@deepseek-ai/dsh-client-ui-plan	随 profile 及依赖激活	55	已验证：修复版 TUI 批准或退回，Web 批准修订稿，两端同步撤下评审卡，见 PR #30
 492	@deepseek-ai/dsh-client-ui-user-questions	随 profile 及依赖激活	176	已验证：修复版 TUI 与 Web 分别取先，56 列 inline 竞答只落一个结果，见 PR #30
 495	@deepseek-ai/dsh-client-ui-trajectory	随 profile 及依赖激活	299	已验证：Desktop 展示问卷调用与结果，TUI 前轮 /trace 回看
