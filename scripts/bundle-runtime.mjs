@@ -29,7 +29,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(repoRoot, 'lib', 'bundle')
 
 const ENTRY_POINTS = [
-  // 15 JS package.json exports
+  // JS package.json exports
   'src/index.ts',
   'src/working-activity.ts',
   'src/oauth.ts',
@@ -45,12 +45,14 @@ const ENTRY_POINTS = [
   'src/api.ts',
   'src/jsx-runtime.ts',
   'src/dsh-adapter/invariant.ts',
-  // 6 internal launcher / host / worker entry points
+  'src/dsh-adapter/terminal-handoff/host.ts',
+  // Internal launcher / host / worker entry points
   'src/dsh-adapter/host-entry.ts',
   'src/dsh-adapter/plugin.ts',
   'src/update.ts',
   'src/dsh-adapter/migrate/entry.ts',
   'src/dsh-adapter/migrate/cli.ts',
+  'src/dsh-adapter/terminal-handoff/cli.ts',
   'src/ink/sixel-worker.ts',
 ]
 

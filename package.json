@@ -106,6 +106,10 @@
       "types": "./lib/types/dsh-adapter/invariant.d.ts",
       "default": "./lib/bundle/dsh-adapter/invariant.js"
     },
+    "./terminal-handoff-host": {
+      "types": "./lib/types/dsh-adapter/terminal-handoff/host.d.ts",
+      "default": "./lib/bundle/dsh-adapter/terminal-handoff/host.js"
+    },
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./settings.json": "./lib/settings.json",
     "./package.json": "./package.json",

@@ -6,6 +6,27 @@
 
 Fullscreen text selection belongs to its starting pane (chat, sidebar or one diff column). Dragging diagonally across rows, double-clicking words and triple-clicking lines retain that ownership. Copy ignores gutters and joins only that pane’s soft wraps, preserving source newlines. Scrolling the other pane does not move or invalidate the selection. Divider dragging resizes without selecting text.
 
+## Continue a live Desktop terminal
+
+On Linux, add a build of this package that includes `terminal-handoff-host` as a package dependency of the Desktop profile. Create a private directory with mode `0700`, for example `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-handoff"`. Add this entry to the Desktop profile's `cordis.patch.yml`, using your own absolute socket path, then restart Desktop.
+
+```yaml
+- insert:
+    - id: tui-terminal-handoff
+      name: '@deepseek-harness-tui/dsh-tui/terminal-handoff-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-handoff/desktop.sock
+```
+
+Start a terminal in Desktop and use **Copy Session ID** from the session menu. List the session's terminals, then attach using the `id` from the list.
+
+```sh
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID --id TERMINAL_ID
+```
+
+The terminal shows the Host's retained screen and takes input control. Press `Ctrl+]` to detach and use **Take control** in Desktop to continue the same shell. Keep the Desktop Host running while switching clients. The socket serves terminal discovery and attachment for the current operating-system user.
+
 ## Input and global shortcuts
 
 | Key | Behavior |
