@@ -414,6 +414,15 @@ case "$STUB_XCLIP" in
   empty)
     echo 'Error: target TARGETS not available' >&2; exit 1
     ;;
+  no-owner)
+    echo 'xclip: Error: There is no owner for the CLIPBOARD selection' >&2; exit 1
+    ;;
+  image)
+    case "$*" in
+      *TARGETS*) printf 'TARGETS\\nimage/png\\n'; exit 0;;
+      *image/png*) printf 'PNG\\211\\252binary'; exit 0;;
+    esac
+    ;;
 esac
 echo "Error: Can't open display" >&2
 exit 1
@@ -579,6 +588,21 @@ printf '%s\n' "$2" | /usr/bin/sed -e 's|^C:|/mnt/c|' -e 's|\\|/|g'
     scenario('xclip-empty', { wl: 'dead', xclip: 'empty', display: true })
     r = await readClipboard()
     check('integration: xclip empty selection → null', r === null, `got ${JSON.stringify(r)}`)
+
+    // Fedora xclip reports an unowned selection differently. Caching the
+    // text-only xsel fallback here would hide the next screenshot.
+    scenario('xclip-no-owner', { wayland: false, display: true, xclip: 'no-owner' })
+    process.env.PATH = xclipOnlyDir
+    check('integration: unowned X11 clipboard is empty', (await readClipboard()) === null)
+    writeFileSync(join(xclipOnlyDir, 'xsel'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    _resetLinuxPasteCache()
+    check('integration: unowned clipboard with xsel installed is empty', (await readClipboard()) === null)
+    process.env.STUB_XCLIP = 'image'
+    r = await readClipboard()
+    check(
+      'integration: X11 paste after an empty selection reads the next PNG',
+      r?.kind === 'image' && readFileSync(r.path).equals(imageExpect),
+    )
 
     // No tools installed at all → 'unavailable'.
     scenario('unavailable', { bare: true })
