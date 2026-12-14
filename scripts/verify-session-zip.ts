@@ -29,7 +29,7 @@ const services = {
     },
   },
   sessionQuery: {
-    traceSession: async () => ({ descendants: [{ session: { header: { id: 'child' } }, descendants: [] }] }),
+    traceSession: async () => ({ descendants: [{ session: { header: { id: 'child', origin: 'subagent' } }, descendants: [] }] }),
   },
   attachments: {},
 }

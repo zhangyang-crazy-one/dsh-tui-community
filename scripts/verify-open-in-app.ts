@@ -6,6 +6,8 @@
  */
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -60,6 +62,18 @@ try {
   const connectionFiber = root.plugin(connection)
   try {
     await connectionFiber
+    // Use the official provider shipped with the Web app on split-auth hosts.
+    if (typeof Reflect.get(root.get('connection')!, 'authenticatedUrl') !== 'function') {
+      const removeEntry = root.on('webserver/entry-url', (_base, entries) => {
+        entries.push({ label: 'other server', url: 'http://127.0.0.1:1/connect', open: true })
+      })
+      await action.openInApp(async () => { throw new Error('no trusted entry') })
+      assert.equal(notices.pop(), t('open-in-unavailable'))
+      removeEntry()
+      const web = createRequire(import.meta.resolve('@deepseek-ai/dsh-web-app'))
+      const token = await import(pathToFileURL(web.resolve('@deepseek-ai/dsh-host-authentication-token')).href)
+      await root.plugin(token)
+    }
     const hostFiber = root.plugin(openInApp, { probeTimeoutMs: 2000, iconTimeoutMs: 2000, launchWatchMs: 1000 })
     try {
       await hostFiber
@@ -72,8 +86,8 @@ try {
         return 'vscode'
       }
       await action.openInApp(choose)
-      assert.equal(await readFile(launched, 'utf8'), workspace)
       assert.equal(notices.at(-1), t('open-in-opened', { app: 'VS Code' }))
+      assert.equal(await readFile(launched, 'utf8'), workspace)
       await rm(launched)
 
       const noticeCount = notices.length
@@ -101,6 +115,7 @@ try {
 } finally {
   owner.dispose()
   await serverFiber.dispose()
+  await root.fiber.dispose()
   await rm(fixture, { recursive: true, force: true })
 }
 console.log('open-in-app: authenticated catalog, exact launch path, session change, cancellation, missing directory passed')

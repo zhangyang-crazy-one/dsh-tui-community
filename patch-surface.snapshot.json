@@ -21,6 +21,7 @@
     "dsh-tui-cordis-host-runner",
     "dsh-tui-webserver",
     "dsh-tui-open-in-connection",
+    "dsh-tui-open-in-authentication",
     "dsh-tui-open-in-app",
     "dsh-tui-auth",
     "dsh-tui",

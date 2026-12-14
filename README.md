@@ -98,10 +98,10 @@ When a DeepSeek notification offers an account action, press `A` or click the ac
 | `dsh-tui terminal` | List or attach to live terminals on an opted-in [Desktop Host](docs/interaction.en.md#continue-a-live-desktop-terminal) |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | Side panel · toggle details · project history search · rewind · all shortcuts |
 | `Shift+↑` · `f` | Select a finalized assistant response, then open message feedback when the DSH host provides it |
-
-Message feedback lets you read the current rating, submit a rating with an optional category and note, or remove it. A DSH profile with `@deepseek-ai/dsh-message-feedback` shares ratings with Desktop through the session log.
 | `Ctrl+A` → `Transcript` | Open a subagent’s recorded prompts, replies, tool activity and turn errors on the DSH backend |
 | `PgUp` / `PgDn` during plan review | Page through the plan |
+
+Message feedback lets you read the current rating, submit a rating with an optional category and note, or remove it. A DSH profile with `@deepseek-ai/dsh-message-feedback` shares ratings with Desktop through the session log.
 
 In DSH's `/resume`, press `Ctrl+Y` or click the archive filter to cycle through active, all, and archived sessions. Use `Ctrl+U` or click **Unarchive** on an archived row, then press Enter to open it.
 Press `Ctrl+D` in the session list to archive the selected session. If the Host reports running work, a second confirmation stops that work and archives the session. Archiving the current session opens a fresh one. DSH keeps the transcript and blocks new model steps on the archived session until you unarchive it, including steps triggered by subagent completion.
