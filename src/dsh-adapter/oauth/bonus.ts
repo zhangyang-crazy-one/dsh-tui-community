@@ -61,6 +61,10 @@ export class WhaleCouponStore {
 
   notificationLocaleChanged(): Promise<void> { return this.notifications.localeChanged() }
 
+  readonly openAccount = (notice: AccountNotificationNotice) => {
+    if (this.getSnapshot() === notice) return this.notifications.openAccount(notice)
+  }
+
   async refresh(value: unknown): Promise<void> {
     const notifications = accountNotificationsOf(value)
     if (notifications !== undefined) { await this.notifications.refresh(notifications); return }

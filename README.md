@@ -29,6 +29,8 @@ dsh-tui   # or short alias: dst
 
 Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update` anytime for a one-shot aligned upgrade. Full setup and troubleshooting: [Getting started](docs/getting-started.en.md).
 
+When a DeepSeek notification offers an account action, press `A` or click the action to view your profile and balances. `Esc` returns to the notice. Press `Esc` again to dismiss it.
+
 > **Windows security note**: the default Windows profile runs with `danger-full-access` and `never` approval. Tighten it before launching near sensitive credentials or untrusted repos — see [Permissions and security boundary](docs/architecture.en.md#permissions-and-security-boundary).
 
 <br>

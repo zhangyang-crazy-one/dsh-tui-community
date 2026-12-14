@@ -1,4 +1,4 @@
-import type { AccountClientMetadata } from '@deepseek-ai/dsh-deepseek-account'
+import type { AccountClientMetadata, AccountDetails, DeepSeekAccount } from '@deepseek-ai/dsh-deepseek-account'
 import { deepSeekClientMetadata } from './deepseek.js'
 
 /** Structural public rc.2 protocol; older hosts do not export its types. */
@@ -23,13 +23,23 @@ interface NotificationContent extends Omit<AccountNotificationNotice, 'kind' | '
   readonly data?: unknown
 }
 
-export interface AccountNotifications {
+export interface AccountNotifications extends Partial<Pick<DeepSeekAccount, 'getProfile' | 'getBalance'>> {
   getNotifications(client: AccountClientMetadata): Promise<{
     readonly nextPollAfterSeconds: number
     readonly notifications: readonly NotificationContent[]
   } | null>
   getNotificationContent(id: string, client: AccountClientMetadata): Promise<NotificationContent | null>
   reportNotificationEvent(id: string, event: 'displayed' | 'cta_clicked' | 'dismissed', client: AccountClientMetadata): Promise<boolean>
+}
+
+/** The Host returns these independently. A failed wallet read must not hide a ready profile. */
+export type NotificationAccount = {
+  readonly [K in keyof AccountDetails]: Promise<AccountDetails[K] | null>
+}
+
+async function readDetail<T>(read: () => Promise<T | null> | undefined): Promise<T | null> {
+  try { return await read() ?? null }
+  catch { return null }
 }
 
 export function accountNotificationsOf(account: unknown): AccountNotifications | undefined {
@@ -184,6 +194,19 @@ export class AccountNotificationStore {
     void this.report(id, 'displayed')
   }
 
+  openAccount(notice: AccountNotificationNotice): NotificationAccount | undefined {
+    this.dropExpired()
+    const account = this.account
+    if (!account || this.getSnapshot() !== notice
+      || !notice.actions.some(({ target }) => target.type === 'app_route' && target.name === 'account')) return
+    const client = deepSeekClientMetadata()
+    void this.report(notice.orderId, 'cta_clicked')
+    return {
+      profile: readDetail(() => account.getProfile?.(client)),
+      balance: readDetail(() => account.getBalance?.(client)),
+    }
+  }
+
   dismiss(id: string): void {
     this.dropExpired()
     if (this.cards[0]?.orderId !== id) return
@@ -204,10 +227,10 @@ export class AccountNotificationStore {
     this.publish(this.cards.slice(1))
   }
 
-  private report(id: string, event: 'displayed' | 'dismissed'): Promise<boolean> {
+  private async report(id: string, event: 'displayed' | 'cta_clicked' | 'dismissed'): Promise<boolean> {
     // Server acceptance controls consumption; a failed report never fabricates success.
-    return this.account?.reportNotificationEvent(id, event, deepSeekClientMetadata())
-      .catch(() => { this.diagnose('report'); return false }) ?? Promise.resolve(false)
+    try { return await this.account?.reportNotificationEvent(id, event, deepSeekClientMetadata()) ?? false }
+    catch { this.diagnose('report'); return false }
   }
 
   private dropExpired(): void { this.publish(this.cards.filter(card => !expired(card))) }
