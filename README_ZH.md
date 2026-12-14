@@ -99,10 +99,10 @@ DeepSeek 通知带有账号操作时，按 `A` 或点击该操作可查看账号
 | `dsh-tui terminal` | 列出或继续使用已启用接续插件的 [Desktop 活动终端](docs/interaction.md#接续-desktop-活动终端) |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
 | `Shift+↑` · `f` | 选中已完成的助手回复，在 DSH 宿主提供服务时打开消息反馈 |
-
-消息反馈可查看当前评级、提交好评或差评，以及撤销评级。提交时可选分类、填写说明。配有 `@deepseek-ai/dsh-message-feedback` 的 DSH profile 与 Desktop 通过会话日志共享评级。
 | `Ctrl+A` → `Transcript` | 在 DSH 后端查看子代理已落盘的输入、回复、工具活动和回合错误 |
 | 计划评审中的 `PgUp` / `PgDn` | 翻阅计划正文 |
+
+消息反馈可查看当前评级、提交好评或差评，以及撤销评级。提交时可选分类、填写说明。配有 `@deepseek-ai/dsh-message-feedback` 的 DSH profile 与 Desktop 通过会话日志共享评级。
 
 在 DSH 的 `/resume` 中，按 `Ctrl+Y` 或点击筛选，切换未归档、全部和仅归档会话。在归档行按 `Ctrl+U` 或点击**取消归档**，再按 Enter 打开。
 在会话列表中按 `Ctrl+D` 可归档选中的会话。宿主发现运行中的工作时，会另请确认是否停止并归档。归档当前会话后会打开新会话，DSH 保留原对话记录。取消归档前，宿主会拦截该会话的新模型请求，包括子代理结束通知触发的请求。
