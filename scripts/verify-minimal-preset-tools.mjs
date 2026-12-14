@@ -219,7 +219,8 @@ const displayChannel = createChannel({
         return [
           { id: 'standard', trust: 'system', name: '标准模式', description: '标准描述' },
           { id: 'ptc', trust: 'system', name: 'PTC 模式', description: 'PTC 描述' },
-          { id: 'minimal', trust: 'system', name: '极简模式', description: '极简描述' },
+          { id: 'minimal', trust: 'system' },
+          { id: 'custom', trust: 'system' },
         ]
       },
       async resolve() { throw new Error('not used') },
@@ -247,8 +248,14 @@ const ptcOption = displayList.find(preset => preset.id === 'ptc')
 assert.equal(ptcOption.name, 'PTC')
 assert.equal(ptcOption.description, 'Everything standard mode offers, with tools exposed through the Code Mode SDK so the model composes multi-step operations in one TypeScript program.')
 assert.equal(displayList.find(preset => preset.id === 'standard').name, 'Standard')
-assert.equal(displayList.find(preset => preset.id === 'minimal').name, 'Minimal')
+const minimalOption = displayList.find(preset => preset.id === 'minimal')
+assert.equal(minimalOption.name, 'Minimal')
+assert.match(minimalOption.description, /compaction depend on the active host/)
+assert.deepEqual(displayList.find(preset => preset.id === 'custom'), { id: 'custom', isDefault: false })
 setLang('zh')
+const zhMinimal = (await displayChannel.listPresets()).find(preset => preset.id === 'minimal')
+assert.equal(zhMinimal.name, '极简模式')
+assert.match(zhMinimal.description, /压缩能力取决于当前宿主/)
 
 const bundledSkills = [{
   name: 'audit',
