@@ -24,15 +24,15 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 353	@deepseek-ai/dsh-client-ui-approval	随 profile 及依赖激活	35	已验证：修复版 TUI 在 Web 断开后允许一次；Web 可拒绝并撤下 TUI 审批卡；两次均只落一条决定，见 PR #30
 359	@deepseek-ai/dsh-client-ui-chat	随 profile 及依赖激活	1016	已验证：真实模型发送、回复和恢复；两端流式中断、同 ID 继续发送和双向回读
 363	@deepseek-ai/dsh-client-ui-brand-official	随 profile 及依赖激活	27	已验证。Desktop 首页点击触发鲸鱼点阵并清空。TUI 138×45 显示鲸鱼，80×23 和 132×31 保留标题和输入框。local 和 official 品牌插槽由组件测试覆盖，官方签名构建未单独实测。
-366	@deepseek-ai/dsh-client-ui-attachment	随 profile 及依赖激活	52	已验证。TXT 双向回读和选行快照见 PR #32。PNG 下载、另存为、预览及会话恢复通过。Workbuddy 拒绝图片，本地图片适配器接收到相同内容。
+366	@deepseek-ai/dsh-client-ui-attachment	随 profile 及依赖激活	52	已验证。TXT 双向回读和选行快照见 PR #32。PNG 下载、另存为、预览及会话恢复通过。在测试配置声明图片输入后，Workbuddy 读图成功，Web 上传的 PNG 经 TUI 导出后与原文件逐字节一致。
 369	@deepseek-ai/dsh-client-ui-file-drag	随 profile 及依赖激活	19	已验证。Desktop 将会话历史中的图片拖回输入区并发送，本地适配器读到两份同哈希图片。在隔离 X11 桌面和原生 Wayland 上与独立 GTK 3 窗口双向拖放 PNG，收发文件名及字节相同。
-373	@deepseek-ai/dsh-client-ui-tool	随 profile 及依赖激活	542	已验证。17 份仅使用 Workbuddy 路由的会话声明 40 项不同工具，逐项找到配对回执。39 项成功，read_image 在该路由返回错误。见 evidence/workbuddy-tools.tsv。
+373	@deepseek-ai/dsh-client-ui-tool	随 profile 及依赖激活	542	已验证。17 份 Workbuddy 会话声明 40 种不同工具。补入 12 月 14 日 Desktop 的 read_image 成功样本后，40 种工具各有一条配对成功记录，涉及 8 个代表会话。见 evidence/workbuddy-tools.tsv。
 376	@deepseek-ai/dsh-client-ui-cordis	随 profile 及依赖激活	31	已验证。Desktop 与 /cordis 各自在隔离会话中运行、停止和移除同一测试插件，取消移除保留状态。见 PR #52。
 385	@deepseek-ai/dsh-client-ui-deliverables	随 profile 及依赖激活	178	已验证。两端打开同一组 PDF 和 XLSX，真实模型交付 qa-proof.txt，磁盘内容一致。
 394	@deepseek-ai/dsh-client-ui-workspace	随 profile 及依赖激活	525	已验证。Desktop 切换到 TUI 注册的工作区、新建问卷会话、按归档状态筛选。宿主 PR #6 修复并发覆盖，两个 TUI 同时启动后各有一条归属，跨端改名与置顶可读回。
 399	@deepseek-ai/dsh-client-ui-workflow-run	随 profile 及依赖激活	40	已验证：同版 AppImage 两阶段和失败成员；在 /tmp 挂载时工作区可写模式无法启动执行器，tmpfs 运行时目录复跑通过
 404	@deepseek-ai/dsh-client-ui-input-trigger	随 profile 及依赖激活	150	已验证：Desktop `/` 筛选技能，`@` 筛选文件和会话；TUI 支持技能选择和文件候选
-407	@deepseek-ai/dsh-client-ui-commands	随 profile 及依赖激活	151	已验证。/schedules、/compact、/changes、/cordis、/export 与 /export zip 走通，ZIP 校验含子代理日志和 PNG。逐项操作 Desktop 八个命令和五个技能入口，实测压缩 12 条历史，反馈仅开关弹窗。
+407	@deepseek-ai/dsh-client-ui-commands	随 profile 及依赖激活	151	已验证。/schedules、/compact、/changes、/cordis、/export 与 /export zip 走通，ZIP 校验含子代理日志和 PNG。逐项操作 Desktop 八个命令和五个技能入口，实测压缩 12 条历史。Desktop 与 TUI 都验证了 /feedback 表单取消与提交，TUI 另测了直接输入文字。
 410	@deepseek-ai/dsh-client-ui-skill	随 profile 及依赖激活	47	已验证：两端发现同一项目技能、插入草稿、携带各自参数并取得真实模型回复
 413	@deepseek-ai/dsh-client-ui-agent-team	随 profile 及依赖激活	203	已验证。/team on、成员查询、任务创建与三次修订、向 mint-17 发送消息并收到 QA-MINT-PONG-419，Desktop 显示三名子代理。
 416	@deepseek-ai/dsh-client-ui-subagent	随 profile 及依赖激活	121	已验证。并行执行、成员分支、wait_agent、历史及失败详情。停止并归档时子代理被取消，父会话的后续步骤被拦截。见 PR #13、#55。
@@ -41,7 +41,7 @@ GUI 组合文件行号	组件	组合条件	rc.5 组件回归通过用例数	交�
 429	@deepseek-ai/dsh-client-ui-jobs	随 profile 及依赖激活	68	已验证：混合 Host 双向启动、实时输出与停止，Desktop 展开并停止作业（PR #19）
 434	@deepseek-ai/dsh-client-ui-schedule	随 profile 及依赖激活	773	已验证。双向管理、规则、目标改绑、旧草稿拒绝、投递、历史、重启和同库竞争。真实跨日任务相隔 8 分钟，重启后两次投递到同一会话，Workbuddy 回复两次。间隔 24 小时使用受控时钟。删除目标和并发删除使用无头夹具。见社区 PR #3、#40、#43 和 Desktop PR #3。
 438	@deepseek-ai/dsh-client-ui-goal	随 profile 及依赖激活	56	已验证：Desktop 创建、暂停、继续和清除，TUI 恢复、编辑、继续和暂停，Magpie 实际回合及 V4 事件可核对
-444	@deepseek-ai/dsh-client-ui-message-feedback	随 profile 及依赖激活	96	已验证：PR #10 的 TUI 与 Desktop 对同一消息互读评级，保留分类和说明，撤销后两端回读为未评级
+444	@deepseek-ai/dsh-client-ui-message-feedback	随 profile 及依赖激活	96	已验证。PR #10 的 TUI 与 Desktop 对同一消息互读评级、分类及说明，撤销后两端均读回未评级。会话反馈覆盖七种分类、跳过分类、空表单和多行备注。第 26、28 号事件为相同分类的 Desktop 与 TUI 反馈，第 35、36 号为单条消息的好评及撤销。
 448	@deepseek-ai/dsh-client-ui-model-selection	随 profile 及依赖激活	91	已验证：Desktop 切到 Magpie，TUI 恢复同一模型并完成续聊；测试模型的上下文容量校验见 README
 451	@deepseek-ai/dsh-client-ui-permission-presets	随 profile 及依赖激活	37	已验证：Desktop 切到只读并拦截写入，TUI 同 ID 恢复后权限菜单保留只读
 456	@deepseek-ai/dsh-client-ui-agent-preset	随 profile 及依赖激活	219	已验证。四项名称和说明、Standard 与 Minimal 压缩和重开。PTC 实调 schedule_list，Cordis 请求头含四项调度工具，Minimal 只暴露三项基础工具。见 PR #36、#43。

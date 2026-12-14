@@ -11,8 +11,9 @@
 | [#59](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/59) · `0b082f36` | 兼容 DSH 0.2 和 0.3 的工作区启动认证。两个宿主上的 `/open-in` 都能列出应用，测试启动器收到了各自的绝对路径。反馈与会话导出回归使用 0.3 的真实投影和子会话来源字段。 |
 | [#61](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/61) · `d52e3b7b` | 在 #59 上修复 Fedora `xclip` 空选择误判。打包后核对相对上游的 157 个改动路径，交付分支与测试输入相同。 |
 | [#63](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/63) · `1e9c33e4` | 在 #61 上隔离升级测试的命令搜索路径。保留系统 Node 旁的全局 `dsh`，127 项断言通过，实测只创建一份升级测试目录，退出后剩余 0 份。含该测试在内的 158 个改动路径与交付分支逐一吻合。 |
+| [#65](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/65) · `ae383dab` | 在 #63 上为 `/feedback` 增加可选分类和多行说明。复核了原有 28 个 PR 的提交清单及 #59、#61、#63 的分支顶端。相对上游的 159 个变更路径与本次交付逐项一致。[会话反馈实测](#会话反馈与消息评分) |
 
-本次在 Fedora 44 使用 Linux computer-use 检查 Desktop、Ptyxis 和 Web 窗口。按键经测试专用 PTY 发送，附件使用单独的 X11 剪贴板。两次打包都从正常 npm 入口启动，默认全局 TUI 另有安装。实际模型为 Magpie `workbuddy/deepseek-v4.1-flash`。图片测试的两个临时宿主配置均按照网关模型清单声明 `input: [text, image]`。
+本次在 Fedora 44 使用 Linux computer-use 检查 Desktop、Ptyxis 和 Web 窗口。按键经测试专用 PTY 发送，附件使用单独的 X11 剪贴板。各次打包都从正常 npm 入口启动，默认全局 TUI 另有安装。实际模型为 Magpie `workbuddy/deepseek-v4.1-flash`。图片测试的两个临时宿主配置均按照网关模型清单声明 `input: [text, image]`。
 
 ### 跨端实测
 
@@ -28,11 +29,27 @@
 | 工作区 PNG | 34 / 35 | 42,111 | `7bb2380dde69dff97e8f7aab19b8859a5a9ae032fd005cf794e5b6638a8cfe8d` |
 | Web 内存上传 | 53 / 54 | 43,960 | `b0ef3667f2ad9a949754c15f718f239a215ce00e6f5296218774220a3b117ca6` |
 
+### 会话反馈与消息评分
+
+在同一份隔离的会话日志 `6aad67ad-e106-4239-8f55-9dba94625118` 中，TUI 和 Desktop 先后使用 AppImage 内的 `0.2.2-rc.5` 宿主。Magpie 的 Workbuddy 只执行了第 6 至 20 号事件间的一个模型回合，回复 `FORM_CONTEXT_845`。随后所有反馈均投向本机回环地址。下表按 V4 事件号计数，宿主可以合并投递多条事件。
+
+| 操作 | 日志与界面核对 |
+| --- | --- |
+| 基线 TUI 输入 `/feedback` | 第 3、4 号是命令和用法错误。带文字时，第 22 至 24 号是命令、`feedback/record` 和成功回执。 |
+| Desktop 打开表单 | 关闭后没有新增反馈。重新打开，选择产品功能及交互并提交，界面显示 `Thanks for your feedback`，第 26 号记录 `product-interaction` 和 `UI_FORM_714`。[Desktop 表单](evidence/desktop-feedback-session.png) |
+| 英文全屏 TUI 提交 | 取消的草稿没有出现在日志或回环收集器中。再次打开，选同一分类，输入 `TUI_FORM_984`、`Ctrl+J` 和 `中文反馈`。连续两次回车只写入第 28 号，读回时保留换行。带文字的命令在第 29 至 31 号返回成功。回环端点收到两端的标记及分类。[多行说明](evidence/tui-feedback-multiline.png) |
+| 中文 51×26 inline TUI 提交 | 第 33 号仅有分类，第 34 号是空对象。第 37 至 42 号覆盖其余六种分类，第 43 号仅有文字。逐一核对七种分类及跳过分类，合计共 13 条 `feedback/record`。[中文分类](evidence/tui-feedback-zh.png) |
+| 选中回复并按 `f` | 第 35 号 `feedback/message-put` 为好评，分类 `task-result`。重新打开后读回两行备注。第 36 号 `feedback/message-delete` 撤销了同一条回复的评级，两条记录的消息 ID 相同。 |
+
 ### 本轮回归范围
 
 TUI 组合版在 Node 24.22.3 上通过 108 项构建检查，打包检查覆盖 2,849 个文件、45 个入口。四组回归分别通过 `session-workspace` 82 项、`channel-ui` 249 项、`input-terminal` 63 项、`render-scroll` 108 项，共 502 项。首轮 `channel-ui` 的 Claude 路径对照要求 Node 位于 `/tmp` 外，换回系统 Node 后整组通过。`verify-btw-panel` 的并行失败在串行及整组复跑中通过。编译另有基线 `effort.changed` 重复分支警告。
 
-#61 重新跑了构建、打包、剪贴板 80 项断言和 `input-terminal`。#63 在系统 Node 旁有全局 `dsh 0.2.1-rc.3` 的环境再跑 `input-terminal`，全部 63 项通过。下文 10,063 项 GUI 用例来自 12 月 13 日的 Desktop 0.2.2-rc.5，12 月 14 日的 0.3 GUI 使用 Web 做跨端实测。
+#61 重新跑了构建、打包、剪贴板 80 项断言和 `input-terminal`。#63 在系统 Node 旁有全局 `dsh 0.2.1-rc.3` 的环境再跑 `input-terminal`，全部 63 项通过。
+
+#65 通过同一套 108 项构建检查、502 项分组回归、冒烟和打包检查。`channel-ui` 首次发现两个手册副本过期，重新生成后 22 个文件与源文档逐字节一致，组内复跑通过。两次打包逐一核对 2,849 个文件，差异仅为两份手册。`input-terminal` 初次运行时临时脚本的 `umask 077` 将权限测试需要的 `0755` 目录建成了 `0700`。恢复本机默认 `0022` 后，63 项串行复测通过。反馈回归使用 0.3 的真实服务，在 100 列 inline 和 56 列全屏验证了重试、撤销权限、同名命令覆盖、过期绑定拒写、评分更新及撤销。
+
+下文 10,063 项 GUI 用例来自 12 月 13 日的 Desktop 0.2.2-rc.5，12 月 14 日的 0.3 GUI 使用 Web 做跨端实测。
 
 ## 比对基准
 
@@ -616,7 +633,7 @@ Export 下载 33,344 字节的 ZIP，CRC 校验通过，主会话和子会话的
 
 ### 尚未实测的外部操作
 
-官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。通用反馈表单只打开和关闭。消息评分及会话日志的本机投递见[跨端实测](#跨端实测)，官方服务接收情况未验证。官方搜索后端未验证。真实跨日投递使用相隔 8 分钟的两次计划，原先每天同一时刻的规则只实测了首日投递。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
+官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。[会话反馈与消息评分](#会话反馈与消息评分)验证了本机投递，官方服务接收情况未验证。官方搜索后端未验证。真实跨日投递使用相隔 8 分钟的两次计划，原先每天同一时刻的规则只实测了首日投递。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
 
 ## 复核方式
 
