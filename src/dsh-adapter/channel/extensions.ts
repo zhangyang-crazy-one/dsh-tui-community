@@ -296,9 +296,6 @@ export function attachDshExtensions(
     },
   })
   state.subagentControl = subagentProjection.control
-  if (adapterRuntime.mode !== 'passive-shadow' && adapterRuntime.mode !== 'replay-shadow') {
-    state.messageFeedbackTarget = row => captureMessageFeedback(ctx, binding, row)
-  }
   state.jobControl = jobProjection.control
   /**
    * The `tui/rewind-prompt` decision event (pi's `session_before_fork`):
@@ -429,6 +426,10 @@ export function attachDshExtensions(
     notify: (...args) => notify(...args),
   })
   const executeRegistryCommand = externalCommands.invokeText
+  if (adapterRuntime.mode !== 'passive-shadow' && adapterRuntime.mode !== 'replay-shadow') {
+    state.messageFeedbackTarget = row => captureMessageFeedback(ctx, binding, row)
+    state.sessionFeedbackTarget = externalCommands.sessionFeedbackTarget
+  }
 
   // Session actions close over these inert placeholders; they are installed
   // below, before the channel starts.

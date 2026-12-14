@@ -460,7 +460,7 @@ dsh-TUI ships no generic skills; `/skills` browses skills DSH discovers, and a d
 |---|---|
 | `/plan` | `[off\|message]` plan mode; `/plan off` exits |
 | `/goal` | set/view the session goal |
-| `/feedback` | submit usage feedback |
+| `/feedback`, `/feedback <text>` | With the native DSH command and `sessionFeedback` service, the bare command opens a session feedback form. Both category and note are optional. Press `Enter` to submit or `Esc` to cancel. A failed submission preserves the draft. Supplying text submits it directly. The host may share session logs when you submit feedback. |
 | `/permission` | view/switch presets from the DSH `permissionPresets` registry (third-party presets in registry order) |
 
 > These commands come from the DSH command registry; this repo only merges them into the menu, completes, and dispatches.
@@ -553,6 +553,7 @@ Keys are in §2.7. Key points:
 
 - `/skills` browses the skill catalog; a direct-call skill joins the command menu as `/name` (dsh-TUI ships no generic skills).
 - `/plan` `/goal` `/feedback` `/permission` come from the DSH registry, merged into the `/` menu.
+- Session feedback and message ratings both accept multiline notes. Paste text or press `Ctrl+J` or `Shift+Enter` (where supported) for a new line. Each line break appears as `↵` while editing. The editor caps input at 8,192 display cells and truncates longer pastes. Message ratings also follow the host’s note byte limit.
 - **Goals/Todos panel appears automatically**: when the model writes a goal/todo, it renders above the input
   (🎯 goal + phase badge + tree todo), no action needed; with a split it moves to the `todo` panel on the right (see §2.8).
   The goal bar keeps a one-line summary: hovering truncated goal text reads the whole objective (the right-column `todo` panel wraps the whole goal instead and scrolls), and a bare `/goal` prints the

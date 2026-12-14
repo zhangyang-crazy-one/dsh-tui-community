@@ -482,6 +482,7 @@ export interface ChannelUi {
   /** Native control operations; unavailable providers safely return false. */
   readonly subagentControl: SubagentControl
   messageFeedbackTarget(row: ChatRow): import('./message-feedback.js').MessageFeedbackTarget | undefined
+  sessionFeedbackTarget(): import('./message-feedback.js').SessionFeedbackTarget | undefined
   /**
    * Background jobs of the current session (`run_in_background` tool work),
    * live-tracked from the harness job registry. Empty when the composition

@@ -291,7 +291,7 @@ const RecapPanel = createLazyView(() => import('../components/RecapPanel.js').th
 const ChangesPanel = createLazyView(() => import('../components/ChangesPanel.js').then(m => m.ChangesPanel))
 const TipsPanel = createLazyView(() => import('../components/TipsPanel.js').then(m => m.TipsPanel))
 const FileActionsPanel = createLazyView(() => import('../components/FileActionsPanel.js').then(m => m.FileActionsPanel))
-const MessageFeedbackPanel = createLazyView(() => import('../components/MessageFeedbackPanel.js').then(m => m.MessageFeedbackPanel))
+const FeedbackPanel = createLazyView(() => import('../components/FeedbackPanel.js').then(m => m.FeedbackPanel))
 const BtwPanelFallback = createLazyView(() => import('../components/BtwPanel.js').then(m => m.BtwPanelFallback))
 const GoalTodoPanel = createLazyView(() => import('../components/GoalTodoPanel.js').then(m => m.GoalTodoPanel))
 const LoadedContextPanel = createLazyView(() => import('../components/LoadedContextPanel.js').then(m => m.LoadedContextPanel))
@@ -4962,6 +4962,13 @@ export function Chat({
         )
         if (external) {
           setHelpOpen(false)
+          if (name === 'feedback' && rawInput.trim() === '' && images.length === 0) {
+            const target = channel.sessionFeedbackTarget?.()
+            if (target !== undefined) {
+              dispatchOverlay({ type: 'open', overlay: { kind: 'feedback', target } })
+              return true
+            }
+          }
           return runExternalCommand(name, rawInput, images, { report: true })
         }
         return false
@@ -5579,7 +5586,7 @@ export function Chat({
       }
       return
     }
-    if (overlay.kind === 'message-feedback') return
+    if (overlay.kind === 'feedback') return
     if (overlay.kind === 'model') {
       if (actionMatches('sidePanel', input, key) || actionMatches('sidePanelZoom', input, key)) {
         if (sidePanel.handleKey(input, key, event)) return
@@ -6370,7 +6377,7 @@ export function Chat({
         const row = channel.rows.find(candidate => candidate.id === activeSelection)
         const target = row === undefined ? undefined : channel.messageFeedbackTarget?.(row)
         if (target !== undefined) {
-          dispatchOverlay({ type: 'open', overlay: { kind: 'message-feedback', target } })
+          dispatchOverlay({ type: 'open', overlay: { kind: 'feedback', target } })
         }
       } else if (key.escape) {
         setSelectedId(null)
@@ -7073,10 +7080,10 @@ export function Chat({
               />
             </Box>
           )}
-          {overlay.kind === 'message-feedback' && (
-            <MessageFeedbackPanel
+          {overlay.kind === 'feedback' && (
+            <FeedbackPanel
               target={overlay.target}
-              onClose={() => dispatchOverlay({ type: 'close-if', kind: 'message-feedback' })}
+              onClose={() => dispatchOverlay({ type: 'close-if', kind: 'feedback' })}
             />
           )}
           {overlay.kind === 'search' && <TranscriptSearch query={searchQuery} cursorOffset={searchCursor} count={searchCount} current={searchCurrent} />}
@@ -7631,7 +7638,7 @@ export function Chat({
     effortOptionCount: effortOptions.length,
     presetOptionCount: presetOptions.length,
     panelCount: panelPickerRows.length,
-  }) && !((overlay.kind === 'permission' || overlay.kind === 'message-feedback')
+  }) && !((overlay.kind === 'permission' || overlay.kind === 'feedback')
     && (approvalSnapshot !== null || questionSnapshot !== null || dialogSnapshot !== null))
 
   // The sticky header pins the turn owning the viewport top row once its

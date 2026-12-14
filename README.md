@@ -103,6 +103,8 @@ When a DeepSeek notification offers an account action, press `A` or click the ac
 
 Message feedback lets you read the current rating, submit a rating with an optional category and note, or remove it. A DSH profile with `@deepseek-ai/dsh-message-feedback` shares ratings with Desktop through the session log.
 
+For feedback about the whole session, use `/feedback` with the DSH feedback command and `sessionFeedback` service enabled. Choose a category or skip it, then press `Enter` to submit an optional note or `Esc` to cancel. In either feedback form, `Ctrl+J` inserts a line break, shown as `↵`. `/feedback <text>` submits directly. Sending feedback may share session logs under the host's feedback policy.
+
 In DSH's `/resume`, press `Ctrl+Y` or click the archive filter to cycle through active, all, and archived sessions. Use `Ctrl+U` or click **Unarchive** on an archived row, then press Enter to open it.
 Press `Ctrl+D` in the session list to archive the selected session. If the Host reports running work, a second confirmation stops that work and archives the session. Archiving the current session opens a fresh one. DSH keeps the transcript and blocks new model steps on the archived session until you unarchive it, including steps triggered by subagent completion.
 

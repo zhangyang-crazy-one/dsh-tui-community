@@ -1,7 +1,7 @@
 import React from 'react'
-import type { FeedbackCategory, MessageFeedback, MessageFeedbackTarget } from '../adapter/ports/message-feedback.js'
+import type { FeedbackCategory, MessageFeedback, MessageFeedbackTarget, SessionFeedbackTarget } from '../adapter/ports/message-feedback.js'
 import { t } from '../i18n.js'
-import { cleanRenderText, flattenPasteInline } from '../channel/sanitize.js'
+import { cleanRenderText } from '../channel/sanitize.js'
 import { Box, Text, useInput } from '../ui.js'
 import { ExtensionDialog } from './ExtensionDialog.js'
 import { Pane } from './design-system/Pane.js'
@@ -27,9 +27,17 @@ type FeedbackPane =
   | { kind: 'error'; message: string }
   | { kind: 'rating'; current: MessageFeedback | null }
   | { kind: 'category'; rating: MessageFeedback['rating']; current: MessageFeedback | null }
-  | { kind: 'note'; rating: MessageFeedback['rating']; category?: FeedbackCategory; previousNote?: string }
 
-export function MessageFeedbackPanel({
+export function FeedbackPanel({ target, onClose }: {
+  target: MessageFeedbackTarget | SessionFeedbackTarget
+  onClose: () => void
+}): React.ReactNode {
+  return typeof target === 'function'
+    ? <FeedbackForm kind="session" record={target} onClose={onClose} />
+    : <MessageFeedbackPanel target={target} onClose={onClose} />
+}
+
+function MessageFeedbackPanel({
   target,
   onClose,
 }: {
@@ -103,38 +111,77 @@ export function MessageFeedbackPanel({
       if (value === 'remove') save(null)
     }} />
   }
-  if (pane.kind === 'category') {
+  return <FeedbackForm
+    kind="message"
+    rating={pane.rating}
+    previousNote={pane.current?.rating === pane.rating ? pane.current.note : undefined}
+    onBack={() => setPane({ kind: 'rating', current: pane.current })}
+    onClose={onClose}
+    save={save}
+  />
+}
+
+type FeedbackFormProps = { onClose: () => void } & (
+  | { kind: 'session'; record: SessionFeedbackTarget }
+  | { kind: 'message'; rating: MessageFeedback['rating']; previousNote?: string; onBack: () => void; save: (value: MessageFeedback) => void }
+)
+
+function FeedbackForm(props: FeedbackFormProps): React.ReactNode {
+  const [draft, setDraft] = React.useState<{ category?: FeedbackCategory; note?: string; error?: string }>()
+  const [saving, setSaving] = React.useState(false)
+  // Repeated Enter in a single input chunk runs before React can commit.
+  const pending = React.useRef(false)
+  const mounted = React.useRef(true)
+  React.useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  if (saving) return <Pane color="permission"><Text>{t('session-feedback-saving')}</Text></Pane>
+  if (draft === undefined) {
     return <ExtensionDialog key="category" dialog={{
       key: 'category',
       kind: 'select',
-      title: t('message-feedback-category'),
+      title: t(props.kind === 'session' ? 'session-feedback-title' : 'message-feedback-category'),
       options: [
         { id: 'none', label: t('message-feedback-no-category') },
         ...CATEGORIES.map(category => ({ id: category, label: t(CATEGORY_LABELS[category]) })),
       ],
-    }} onCancel={() => setPane({ kind: 'rating', current: pane.current })} onDecide={value => {
+    }} onCancel={props.kind === 'session' ? props.onClose : props.onBack} onDecide={value => {
       const category = CATEGORIES.find(item => item === value)
-      const previousNote = pane.current?.rating === pane.rating ? pane.current.note : undefined
-      setPane({ kind: 'note', rating: pane.rating, category, previousNote })
+      setDraft({ category, note: props.kind === 'message' ? props.previousNote : undefined })
     }} />
   }
-  const initial = flattenPasteInline(pane.previousNote ?? '')
+  const submit = (value: string) => {
+    if (pending.current) return
+    const category = draft.category === undefined ? {} : { category: draft.category }
+    if (props.kind === 'message') {
+      props.save({ rating: props.rating, ...category, ...(value.trim() ? { note: value } : {}) })
+      return
+    }
+    pending.current = true
+    setSaving(true)
+    const text = value.trim()
+    void props.record({ ...category, ...(text ? { text } : {}) }).then(() => {
+      if (mounted.current) props.onClose()
+    }, reason => {
+      if (!mounted.current) return
+      pending.current = false
+      setSaving(false)
+      const error = cleanRenderText(reason instanceof Error ? reason.message : String(reason), 180)
+      setDraft({ ...draft, note: value, error })
+    })
+  }
   return (
     <Box flexDirection="column">
       <Text dimColor>{t('message-feedback-disclosure')}</Text>
+      {draft.error && <Text color="error">{t('session-feedback-failed', { error: draft.error })}</Text>}
       <ExtensionDialog key="note" dialog={{
         key: 'note',
         kind: 'input',
         title: t('message-feedback-note'),
-        initial,
-      }} inputCellLimit={8192} onCancel={onClose} onDecide={value => {
-        if (typeof value !== 'string') return
-        const note = value === initial ? pane.previousNote : value
-        save({
-          rating: pane.rating,
-          ...(pane.category === undefined ? {} : { category: pane.category }),
-          ...(note === undefined || note.trim() === '' ? {} : { note }),
-        })
+        initial: draft.note ?? '',
+      }} multiline inputCellLimit={8192} onCancel={() => { if (!pending.current) props.onClose() }} onDecide={value => {
+        if (typeof value === 'string') submit(value)
       }} />
     </Box>
   )

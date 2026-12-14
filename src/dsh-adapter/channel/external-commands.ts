@@ -4,6 +4,7 @@ import type { CommandExecution, CommandRuntime } from '@deepseek-ai/dsh-commands
 import { installedMeetsVersion } from '../contract.js'
 import { commandOwner } from '../command-attribution.js'
 import { assertCapabilityShadowPolicy } from '../../adapter/kernel/runtime.js'
+import type { SessionFeedback, SessionFeedbackTarget } from '../../adapter/ports/message-feedback.js'
 import { t } from '../../i18n.js'
 import { firstStaleComposerToken, orderedComposerImages, type ComposerImages } from './composer-images.js'
 import type { ChannelImageBlock, ComposerImageRef, ExternalCommandOutcome, MentionAttachments } from './types.js'
@@ -12,6 +13,11 @@ type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 type RegistryImage = { type: 'image'; mediaType: ImageMediaType; data: string; name?: string }
 type LegacyExecute = (agent: Agent, line: string, signal: AbortSignal) => Promise<CommandExecution | undefined>
 type ImagesExecute = (agent: Agent, line: string, images: readonly RegistryImage[], signal: AbortSignal) => Promise<CommandExecution | undefined>
+interface SessionFeedbackService {
+  record(input: SessionFeedback & { sessionId: string }): Promise<
+    { ok: true } | { ok: false; error: { code: string } }
+  >
+}
 /** One composer image accompanying a registry-command line: structural
  *  mirror of rc.8's `EncodedImageAttachment`. Kept local so older installs
  *  never resolve rc.8-only types. */
@@ -260,5 +266,36 @@ export function createExternalCommandInvoker(
     imageRefs: readonly ComposerImageRef[] = [],
   ): Promise<string | undefined> => (await invoke(name, rawInput, imageRefs))?.text
 
-  return { invoke, invokeText }
+  // The host command accepts text only. Its companion service also accepts
+  // a category or an empty entry, without logging an artificial command.
+  const sessionFeedbackTarget = (): SessionFeedbackTarget | undefined => {
+    const commands = deps.commandService
+    const agent = deps.agent()
+    const name = 'feedback'
+    const definition = commands?.find(agent, name)
+    if (definition?.definitionId !== '@deepseek-ai/dsh-command-feedback' || commandOwner(ctx, definition)) return undefined
+    const feedback = () => (ctx as { get(name: string): unknown }).get('sessionFeedback') as SessionFeedbackService | undefined
+    if (feedback() === undefined) return undefined
+    const capture = deps.capture()
+    const sessionId = agent.session.id
+    const checkCurrent = () => {
+      if (!deps.bindingCurrent(capture)) throw new Error(t('session-feedback-changed'))
+    }
+    return async entry => {
+      checkCurrent()
+      assertCapabilityShadowPolicy('host.commands.invoke', deps.runtime.mode as never, deps.runtime.slices)
+      const service = feedback()
+      if (service === undefined || commands?.find(agent, name) !== definition) {
+        throw new Error(t('session-feedback-unavailable'))
+      }
+      const denied = authorize(definition, name)
+      if (denied !== undefined) throw new Error(denied)
+      const result = await service.record({ ...entry, sessionId })
+      checkCurrent()
+      if (!result.ok) throw new Error(result.error.code)
+      deps.notify(t('session-feedback-recorded'), { color: 'success' })
+    }
+  }
+
+  return { invoke, invokeText, sessionFeedbackTarget }
 }

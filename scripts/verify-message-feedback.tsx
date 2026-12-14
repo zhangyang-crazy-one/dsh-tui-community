@@ -1,18 +1,25 @@
 /** Real Chat keys and projection, feeding the official Feedback service through an in-memory persistence fixture. */
 import './lib/fake-home.mjs'
 import assert from 'node:assert/strict'
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 import React from 'react'
 import { Context } from '@deepseek-ai/cordis'
+import * as feedbackCommand from '@deepseek-ai/dsh-command-feedback'
+import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import FeedbackService from '@deepseek-ai/dsh-message-feedback'
+import { createScope } from '@deepseek-ai/dsh-scope'
 import { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { EXTENSION_GRANTS_FILE } from '../src/adapter/standard/grants.js'
 import { PermissionStore } from '../src/channel/permissions.js'
 import { QuestionStore } from '../src/channel/questions.js'
 import { createChannel } from '../src/dsh-adapter/channel.js'
 import { setLang } from '../src/i18n.js'
 import { Chat } from '../src/screens/Chat.js'
 import { AlternateScreen, render } from '../src/ui.js'
+import { DATA_DIR } from '../src/utils/paths.js'
 import { createSession, sessionLayer } from './lib/dsh-runtime.mjs'
 import { snapshotLiveSessionEvents } from '../src/dsh-adapter/compat/liveSession.js'
 import { settled, viewportLines } from './lib/term-test.mjs'
@@ -40,8 +47,10 @@ async function run(columns: number, fullscreen: boolean): Promise<void> {
     await ctx.plugin(plugin)
   }
   await ctx.plugin(FeedbackService, { maxNoteBytes: 8192 })
+  await ctx.plugin(CommandRuntime)
+  await ctx.plugin(feedbackCommand)
   const session = createSession(id, events, undefined, undefined, ctx.get('sessionData'))
-  const detach = ctx.sessions.enter(session)
+  let detach = ctx.sessions.enter(session)
   ctx.sessions.announce(session)
   ctx.on('session/flush', current => {
     assert.equal(current.id, id)
@@ -71,6 +80,12 @@ async function run(columns: number, fullscreen: boolean): Promise<void> {
   const stdin = new Input()
   const view = () => viewportLines(terminal, 36).join('\n')
   const waitFor = async (label: string) => assert(await settled(() => view().includes(label)), view())
+  const records = () => snapshotLiveSessionEvents(session).filter(event => event.type === 'feedback/record')
+  const openForm = async () => {
+    stdin.write('\x1b[200~/feedback\x1b[201~\r')
+    await waitFor('Session feedback')
+    await waitFor('No category')
+  }
   const jsx = <Chat channel={channel} questionStore={new QuestionStore()} approvalStore={new PermissionStore()}
     fullscreen={fullscreen} launchpadOnBoot={false} onExit={() => undefined} />
   const app = await render(fullscreen ? <AlternateScreen>{jsx}</AlternateScreen> : jsx, {
@@ -79,9 +94,76 @@ async function run(columns: number, fullscreen: boolean): Promise<void> {
   })
   try {
     await waitFor('Second reply')
+    await openForm()
+    if (columns === 100) {
+      const lines = view().split('\n')
+      const start = lines.findIndex(line => line.includes('Session feedback'))
+      console.log(lines.slice(start, start + 10).map(line => line.trimEnd()).join('\n'))
+    }
+    stdin.write('\r')
+    await waitFor('Feedback note (optional)')
+    await waitFor('Sending feedback may share session logs')
+    stdin.write('discard me\x1b')
+    assert(await settled(() => !view().includes('Feedback note (optional)')), view())
+    assert.equal(records().length, 0)
+    await openForm()
+    stdin.write('\x1b[B\x1b[B\x1b[B\r')
+    await waitFor('Feedback note (optional)')
+    detach()
+    stdin.write('\x1b[200~  中文反馈\r\nsecond line\x1b[201~')
+    stdin.write('\n')
+    stdin.write('third line  ')
+    await waitFor('中文反馈↵second line↵third line')
+    stdin.write('\r')
+    await waitFor('session-not-found')
+    await waitFor('中文反馈↵second line↵third line')
+    assert.equal(records().length, 0)
+    detach = ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+    stdin.write('\r\r')
+    await waitFor('Feedback recorded')
+    assert.deepEqual(records().map(event => event.data), [{ category: 'product-interaction', text: '中文反馈\nsecond line\nthird line' }])
+    await openForm()
+    stdin.write('\r')
+    await waitFor('Feedback note (optional)')
+    stdin.write('\r')
+    assert(await settled(() => records().length === 2))
+    assert.deepEqual(records()[1]?.data, {})
+    stdin.write('\x1b[200~/feedback direct text\x1b[201~\r')
+    assert(await settled(() => records().length === 3), view())
+    assert.deepEqual(records()[2]?.data, { text: 'direct text' })
+    const history = snapshotLiveSessionEvents(session)
+    assert.equal(history.filter(event => event.type === 'command/run').length, 1)
+    assert.equal(history.filter(event => event.type === 'turn/start').length, 0)
+    const opened = channel.sessionFeedbackTarget()
+    assert(opened)
+    const grants = join(DATA_DIR, EXTENSION_GRANTS_FILE)
+    mkdirSync(DATA_DIR, { recursive: true })
+    writeFileSync(grants, JSON.stringify({
+      denies: { root: [{ name: 'commands.invoke', scope: 'dsh-tui.feedback' }] },
+    }), { flag: 'wx' })
+    try {
+      await assert.rejects(opened({ text: 'revoked while open' }), /denied by the grants file/i)
+    } finally {
+      unlinkSync(grants)
+    }
+    const scope = createScope(ctx, agent)
+    await scope.ctx.plugin({
+      inject: ['commands'],
+      apply(scoped: Context) {
+        scoped.commands.register({ name: 'feedback', description: 'Scoped feedback', handler: () => ({ kind: 'success', text: 'Scoped reply' }) })
+      },
+    })
+    assert.equal(channel.sessionFeedbackTarget(), undefined)
+    await assert.rejects(opened({ text: 'wrong command' }), /changed/i)
+    assert.equal(await channel.runExternalCommand('feedback', ''), 'Scoped reply')
+    await scope.dispose()
+    assert.equal(records().length, 3)
+    console.log(`PASS ${columns} columns: session feedback cancellation, retry, double Enter, empty entry, direct text and scoped command`)
     stdin.write('\x1b[1;2A')
     await waitFor('esc to return to input')
-    stdin.write('\x1b[A')
+    // All rows in this fixture are selectable, including the command receipt.
+    stdin.write('\x1b[A'.repeat(channel.rows.length - 1))
     stdin.write('f')
     await waitFor('Current rating: Good response')
     stdin.write('\x1b[B\r')
@@ -120,6 +202,11 @@ async function run(columns: number, fullscreen: boolean): Promise<void> {
     const final = await ctx.messageFeedback.list({ sessionId: id })
     assert(final.ok)
     assert.equal(final.value.items[0]?.version, concurrent.value.version)
+    const expired = channel.sessionFeedbackTarget()
+    assert(expired)
+    channel.releaseContributions()
+    await assert.rejects(expired({ text: 'expired binding' }), /session changed/i)
+    assert.equal(records().length, 3)
     console.log(`PASS ${columns} columns ${fullscreen ? 'fullscreen' : 'inline'}: selected older reply, read, updated, removed, rejected a stale write`)
   } finally {
     app.unmount()
