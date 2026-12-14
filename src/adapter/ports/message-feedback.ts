@@ -18,3 +18,11 @@ export interface MessageFeedbackTarget {
   load(): Promise<MessageFeedback | null>
   save(value: MessageFeedback | null): Promise<MessageFeedback | null>
 }
+
+export interface SessionFeedback {
+  readonly category?: FeedbackCategory
+  readonly text?: string
+}
+
+/** A single session captured when the bare /feedback form opens. */
+export type SessionFeedbackTarget = (entry: SessionFeedback) => Promise<void>

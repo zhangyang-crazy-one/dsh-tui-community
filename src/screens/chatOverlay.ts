@@ -29,7 +29,7 @@
  *      exactly as before.
  */
 import type { BackendModeOption, ChatRow, PermissionPresetSnapshot } from '../dsh-adapter/channel.js'
-import type { MessageFeedbackTarget } from '../adapter/ports/message-feedback.js'
+import type { MessageFeedbackTarget, SessionFeedbackTarget } from '../adapter/ports/message-feedback.js'
 import type { KernelBackendId } from '../kernelPrefs.js'
 import type { TranscriptImage } from '../dsh-adapter/transcript-images.js'
 import type { TuiRewindMode } from '../dsh-adapter/extension-events.js'
@@ -138,7 +138,7 @@ export type ChatOverlay =
    * the target is a directory (first row reads "open folder").
    */
   | { kind: 'file-actions'; path: string; index: number; isDir: boolean }
-  | { kind: 'message-feedback'; target: MessageFeedbackTarget }
+  | { kind: 'feedback'; target: MessageFeedbackTarget | SessionFeedbackTarget }
   /**
    * Modal image preview: opened by clicking a transcript thumbnail. Renders
    * as its own centered layer (not inside `<OverlayAbove>`); Esc /

@@ -140,6 +140,7 @@ export const CHANNEL_UI_EFFECTS = Object.freeze({
   'subscribePluginBundles': 'subscribe',
   'listSubagents': 'read-only',
   'messageFeedbackTarget': 'read-only',
+  'sessionFeedbackTarget': 'read-only',
   'agentViewRows': 'read-only',
   'subscribeAgentView': 'subscribe',
   'dispatchBackgroundAgent': 'mutate',

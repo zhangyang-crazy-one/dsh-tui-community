@@ -50,16 +50,18 @@ export type ExtensionDialogProps = {
   readonly onDecide: (value: TuiDialogAnswer) => void
   readonly onCancel: () => void
   readonly inputCellLimit?: number
+  /** Preserve line breaks in the value and show each as ↵ in the one-row editor. */
+  readonly multiline?: boolean
 }
 
-export function ExtensionDialog({ dialog, onDecide, onCancel, inputCellLimit }: ExtensionDialogProps): React.ReactNode {
+export function ExtensionDialog({ dialog, onDecide, onCancel, inputCellLimit, multiline = false }: ExtensionDialogProps): React.ReactNode {
   switch (dialog.kind) {
     case 'select':
       return <SelectDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} />
     case 'confirm':
       return <ConfirmDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} />
     case 'input':
-      return <InputDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} cellLimit={inputCellLimit ?? INPUT_CELLS} />
+      return <InputDialog dialog={dialog} onDecide={onDecide} onCancel={onCancel} cellLimit={inputCellLimit ?? INPUT_CELLS} multiline={multiline} />
   }
 }
 
@@ -220,20 +222,27 @@ function InputDialog({
   onDecide,
   onCancel,
   cellLimit,
+  multiline,
 }: {
   dialog: Extract<TuiDialogSnapshot, { kind: 'input' }>
   onDecide: (value: TuiDialogAnswer) => void
   onCancel: () => void
   cellLimit: number
+  multiline: boolean
 }): React.ReactNode {
-  const [value, setValue] = React.useState(dialog.initial)
-  const [cursor, setCursor] = React.useState<number>(() => [...dialog.initial].length)
+  const cleanPaste = (text: string) => multiline
+    ? text.split(/\r\n?|\n/u).map(flattenPasteInline).join('\n')
+    : flattenPasteInline(text)
+  const display = (text: string) => multiline ? text.replaceAll('\n', '↵') : text
+  const [initial] = React.useState(() => multiline ? cleanPaste(dialog.initial) : dialog.initial)
+  const [value, setValue] = React.useState(initial)
+  const [cursor, setCursor] = React.useState<number>(() => [...value].length)
   // Synchronous source of truth for the handlers (see the module header):
   // two Backspaces in one stdin chunk must BOTH delete, each seeing the
   // other's result. The cursor counts CODE POINTS, not UTF-16 units — an
   // emoji is one step and can never be split into a lone surrogate.
-  const valueRef = React.useRef(dialog.initial)
-  const cursorRef = React.useRef([...dialog.initial].length)
+  const valueRef = React.useRef(value)
+  const cursorRef = React.useRef(cursor)
   const applyEdit = (nextValue: string, nextCursor: number): void => {
     valueRef.current = nextValue
     cursorRef.current = nextCursor
@@ -247,7 +256,7 @@ function InputDialog({
   /** True while a clipboard read is in flight (ignore repeat Ctrl+V). */
   const pasteBusyRef = React.useRef(false)
 
-  /** Insert one chunk under the single-line + cell-cap contract: content
+  /** Insert one chunk under the display cell cap: content
    *  that fits lands at the caret; oversized PASTE content is truncated
    *  (mayCap) while oversized typing stays ignored — the value never
    *  exceeds the configured cell limit either way. */
@@ -256,10 +265,12 @@ function InputDialog({
     const at = cursorRef.current
     const chunkPoints = [...chunk].length
     const candidate = points.slice(0, at).join('') + chunk + points.slice(at).join('')
-    if (stringWidth(candidate) <= cellLimit) {
+    const visible = display(candidate)
+    if (stringWidth(visible) <= cellLimit) {
       applyEdit(candidate, at + chunkPoints)
     } else if (mayCap) {
-      const capped = capCells(candidate, cellLimit)
+      // Each visible ↵ replaces a single LF, so the offsets coincide.
+      const capped = candidate.slice(0, capCells(visible, cellLimit).length)
       applyEdit(capped, Math.min(at + chunkPoints, [...capped].length))
     }
   }
@@ -269,11 +280,18 @@ function InputDialog({
       onCancel()
       return
     }
+    const ctrlJ = (input === '\n' && event.keypress.name === 'enter')
+      || (key.ctrl && input === 'j' && !key.meta && !key.shift && !key.super)
+    if (multiline && !event.isPasted && ((key.return && key.shift) || ctrlJ)) {
+      insertChunk('\n', false)
+      return
+    }
     // A bracketed paste that is all line breaks is inserted as text, never
     // submitted — the key carries isPasted, and isPlainReturnInput refuses
     // pastes before the plain-return test.
     if (isPlainReturnInput(input, key)) {
-      onDecide(valueRef.current)
+      // Preserve the original note when changing just a rating or category.
+      onDecide(multiline && valueRef.current === initial ? dialog.initial : valueRef.current)
       return
     }
     const points = [...valueRef.current]
@@ -322,7 +340,7 @@ function InputDialog({
           .then(content => {
             if (!mountedRef.current) return
             if (content?.kind === 'text' && content.text !== '') {
-              insertChunk(flattenPasteInline(content.text), true)
+              insertChunk(cleanPaste(content.text), true)
             }
           })
           .finally(() => { pasteBusyRef.current = false })
@@ -330,11 +348,8 @@ function InputDialog({
       return
     }
     if (input && !key.ctrl && !key.meta && !key.super && !key.tab && !key.escape) {
-      // A bracketed paste arrives as one chunk and may carry newlines/control
-      // chars (even complete ANSI sequences) — this is a single-line panel,
-      // so strip ANSI and flatten controls to spaces (typed text is already
-      // control-free; mayCap only applies to paste).
-      insertChunk(event.isPasted ? flattenPasteInline(input) : input, event.isPasted === true)
+      // A bracketed paste can include complete ANSI sequences.
+      insertChunk(event.isPasted ? cleanPaste(input) : input, event.isPasted === true)
     }
   }, { isActive: true })
 
@@ -347,7 +362,7 @@ function InputDialog({
           </Text>
         </Box>
         <SearchBox
-          query={value}
+          query={display(value)}
           cursorOffset={[...value].slice(0, cursor).join('').length}
           placeholder={dialog.placeholder ?? ''}
           placeholderAlign="left"
@@ -358,7 +373,7 @@ function InputDialog({
         />
       </Box>
       <Text dimColor italic>
-        <HintLine text={t('hint-ext-dialog-input')} />
+        <HintLine text={t(multiline ? 'hint-multiline-input' : 'hint-ext-dialog-input')} />
       </Text>
     </Pane>
   )

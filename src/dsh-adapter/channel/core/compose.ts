@@ -714,6 +714,7 @@ export function createCoreChannel(
     ...actionMethods,
     subagentControl: subagentControlFor(initialSession),
     messageFeedbackTarget: () => undefined,
+    sessionFeedbackTarget: () => undefined,
     jobControl: {
       kill: id => {
         const tasks = binding.session.capabilities.tasks
