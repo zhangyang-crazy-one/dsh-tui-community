@@ -1,6 +1,7 @@
 import React from 'react'
 import { Box, Text } from '../../ui.js'
 import { t } from '../../i18n.js'
+import { cleanRenderText, NOTICE_CELLS } from '../../channel/sanitize.js'
 import type { Theme } from '../../theme.js'
 import type { ClickEvent } from '../../ink/events/click-event.js'
 import type { ToolRow } from '../../dsh-adapter/channel.js'
@@ -10,6 +11,8 @@ import { AssistantTextMessage } from './AssistantTextMessage.js'
 import { AssistantThinkingMessage } from './AssistantThinkingMessage.js'
 import { AssistantToolUseMessage } from './AssistantToolUseMessage.js'
 import { TranscriptImages } from './TranscriptImages.js'
+import { UserPromptMessage } from './UserPromptMessage.js'
+import type { TranscriptLeaf } from './subagentTranscript.js'
 import type { AgentMessageState, AgentMessageVia, AgentMessageView } from './agentTeam.js'
 
 // ── agent↔agent message flow leaves ─────────────────────────────────────────
@@ -233,5 +236,19 @@ export function AssistantTextLeafRow({
       isSelected={isSelected}
       isExpanded={isExpanded}
     />
+  )
+}
+
+/** Recorded prompt or failed turn in either child transcript view. */
+export function ChildTurnLeafRow({ row, marginTopOnTurn }: {
+  row: Extract<TranscriptLeaf, { kind: 'user' | 'turn-error' }>
+  marginTopOnTurn: boolean
+}): React.ReactNode {
+  if (row.kind === 'user') return <UserPromptMessage text={row.text} marginTopOnTurn={marginTopOnTurn} />
+  const detail = cleanRenderText(row.message, NOTICE_CELLS)
+  return (
+    <Box marginTop={marginTopOnTurn ? 1 : 0}>
+      <Text color="error">{`turn error${detail ? ` · ${detail}` : ''}`}</Text>
+    </Box>
   )
 }

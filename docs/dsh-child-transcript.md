@@ -50,9 +50,10 @@ DSH 是 `SubagentControl.history` → `SubagentTranscriptPage` 契约的第二�
    own 事件计。窗口 cursor 是 **source record**（SessionEvent），与
    SessionLogOffset 同一零基语义，不与 event seq 混用（seq 即位置，anchor 是
    `String(seq)`）。
-7. **翻译**：每次调用新建一个一次性 DSH 翻译器（不影响 live 翻译器的状态）；只保留
-   `assistant.message` / `tool.call` / `tool.result` 三种事件，并把
-   `parentCallId` 设为子会话 id；不经过 Channel 与投影器，不影响 todo/job/goal 状态。
+7. **翻译**：每次调用新建一个一次性 DSH 翻译器（不影响 live 翻译器的状态）。
+   保留子会话的 `user.message`（`source: user`）、失败的 `turn.end`、助手消息和工具活动。
+   助手和工具事件的 `parentCallId` 设为子会话 id。Agent Teams 消息由独立消息流去重呈现。
+   转录页不经过 Channel 与投影器。启用 `DSH_TUI_DEBUG` 可查看页首尾序号和事件计数。
 8. **身份**：`uuids` 填 DSH 真实存在的 durable message id（`user/message` 的
    `data.id`、`assistant/message` 的 `data.message.id`），缺失不伪造；
    tool `callId` 原样保留。`parentAgentId` = 验证过的 parent session id
@@ -78,9 +79,8 @@ DSH 是 `SubagentControl.history` → `SubagentTranscriptPage` 契约的第二�
    SubagentTranscriptPage | null`；不支持时不提供该方法（页签自动不渲染）。
 2. 数据源必须公开、只读、可取消、有界；以 parent-owned 名册校验 id；提供
    newest 页与 older cursor（cursor 语义 = source record，两端一致）。
-3. 把原始记录翻成共享的 `AgentEvent`（assistant.message / tool.call /
-   tool.result），设置子代理的 `parentCallId` 与稳定的 anchor/time；不经主 Channel
-   投影器，不影响 todo/job/goal 状态。
+3. 把原始记录翻成共享的 `AgentEvent`，保留稳定的 anchor/time，并在助手和工具事件上
+   设置子代理的 `parentCallId`。可提供已有的用户文本与失败回合事件。转录页独立于主 Channel 投影器。
 4. 给出真实的消息 id、seq anchor 与 tool callId；没有 UUID 就不编造；跨页切开的块用
    可合并的 anchor（同 anchor 的 text/thinking 由共享的 `prependOlderLeaves` 拼接）。
 5. 对接共享 `foldTranscriptLeaves` / `uniqueRenderKeys` /
