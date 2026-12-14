@@ -84,7 +84,6 @@ const fakeAgent = (id = 'main') => ({
     notify() {},
     rowIds: { value: 0 },
     agent: () => fakeAgent() as never,
-    steer() {},
   })
   projection.attach(first as never)
   projection.attach(second as never, dispose => { serviceDispose = dispose })
@@ -108,7 +107,7 @@ const fakeAgent = (id = 'main') => ({
   const owner = createChannelOwner()
   let firstUnsubscribes = 0
   const projection = createJobProjection(() => ({ backgroundJobs: [], rows: [], emit() {} }) as never, {
-    owner, notify() {}, rowIds: { value: 0 }, agent: () => fakeAgent() as never, steer() {},
+    owner, notify() {}, rowIds: { value: 0 }, agent: () => fakeAgent() as never,
   })
   const jobs = {
     list: () => [],
