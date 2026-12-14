@@ -1,6 +1,38 @@
 # DSH GUI 与社区 TUI 的接续能力
 
-2026-12-11 至 2026-12-13。在 GUI 与终端之间切换后，用户能否找到同一对象、查看状态、继续操作并在另一端看到结果，是本次比对的验收标准。
+2026-12-11 至 2026-12-14。在 GUI 与终端之间切换后，用户能否找到同一对象、查看状态、继续操作并在另一端看到结果，是本次比对的验收标准。
+
+## 2026-12-14 版本复测
+
+社区上游 `main` 和 `v0.21.2` 当天都指向 `3c94e1d9`。从原基线 `1d543e01` 到该版本共有 175 个文件变化，其中 46 个也涉及本次组合版。逐一核对 28 个代码 PR 的远端提交号，均与[组合提交](https://github.com/zhangyang-crazy-one/dsh-tui-community/commit/07d1bf213f3f71f32f1536986f490afbb4a074ed)中的清单一致。上游 14 个新提交中，未发现与这些 PR 相对原基线的完整差异相同的补丁。上游提供 `/copy`、技能附图、半块缩略图等功能，`src/commands.ts` 中的 `/schedules`、`/open-in`、`/changes` 和 `/cordis` 由组合版注册。
+
+| 代码位置 | 结果 |
+| --- | --- |
+| [#59](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/59) · `0b082f36` | 兼容 DSH 0.2 和 0.3 的工作区启动认证。两个宿主上的 `/open-in` 都能列出应用，测试启动器收到了各自的绝对路径。反馈与会话导出回归使用 0.3 的真实投影和子会话来源字段。 |
+| [#61](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/61) · `d52e3b7b` | 在 #59 上修复 Fedora `xclip` 空选择误判。打包后核对相对上游的 157 个改动路径，交付分支与测试输入相同。 |
+| [#63](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/63) · `1e9c33e4` | 在 #61 上隔离升级测试的命令搜索路径。保留系统 Node 旁的全局 `dsh`，127 项断言通过，实测只创建一份升级测试目录，退出后剩余 0 份。含该测试在内的 158 个改动路径与交付分支逐一吻合。 |
+
+本次在 Fedora 44 使用 Linux computer-use 检查 Desktop、Ptyxis 和 Web 窗口。按键经测试专用 PTY 发送，附件使用单独的 X11 剪贴板。两次打包都从正常 npm 入口启动，默认全局 TUI 另有安装。实际模型为 Magpie `workbuddy/deepseek-v4.1-flash`。图片测试的两个临时宿主配置均按照网关模型清单声明 `input: [text, image]`。
+
+### 跨端实测
+
+- **Desktop 0.2.2-rc.5**。会话 `cc50e1ac-ae48-48e6-97f6-c1704625e37c` 依次由 TUI 读取 `@input.txt`、执行技能、等待子代理。Desktop 在同一会话中返回 `KIWI_72948 NOTE_63012 LIME_2836 CHILD_1857 GUI_4731`。TUI 恢复后返回 `GUI_4731 TUI_852`。随后 Desktop 的 `read_image` 第 94、95 号事件按调用 ID 配对，`isError=false`，第 98 号回复正确识别粉色心形和黄色加号。[AppImage 读图](evidence/desktop-rc5-workbuddy-image.png)
+- **Web 0.3.0-rc.1 的消息反馈**。会话 `bb2e5f9f-9c51-472b-9c85-d726b7c099f6` 的第 35、37、39 号事件分别是 TUI 好评、Web 改为差评和 TUI 撤销，消息 ID 都是 `dd361e74-cf83-42eb-a65f-3458258b827f`。Web 的 `messageFeedback/list` 读到了初始备注，TUI 恢复后读到 `WEB_QA_266`。首次评分使用合成数据，宿主默认反馈策略可能发送会话日志，外部送达情况未验证。之后改用本机回环地址。收集器支持分块传输后，新一轮评分和撤销分别收到 65,488 和 2,107 字节的解压数据，两者均含相同消息 ID。
+- **剪贴板与技能**。`/copy` 读回带星号的原始 Markdown，`/copy 2` 读回上一条 21 个字符的回复，`/copy 999` 提示越界并保留原内容。先空粘贴再复制 PNG，修复后同一进程能读取全部 43,944 字节。`/model` 拒绝图片并保留草稿，改用 `/check-picture IRIS_6729` 后可提交。终端显示彩色半块缩略图，Web 打开原图。反向从浏览器内存上传第三张图片，TUI 恢复同一会话后显示原回复和图片引用。[TUI 发送](evidence/tui-0212-skill-image.png) · [Web 原图](evidence/web-03-skill-image.png) · [TUI 恢复](evidence/tui-0212-web-return.png)
+
+会话 `3f20888c-3038-450d-8406-36fb069168a6` 的三次 `read_image` 均有匹配的成功回执。按原文件与导出 ZIP 逐字节比对，CRC 校验通过，ZIP 权限为 `0600`，重复导出生成独立文件。
+
+| 来源 | 调用与结果序号 | 字节数 | SHA-256 |
+| --- | --- | ---: | --- |
+| TUI 技能附件 | 21 / 22 | 43,944 | `503eda45123ed6ba0d86eae85224919d4b460d55df160e08b5e59900096da109` |
+| 工作区 PNG | 34 / 35 | 42,111 | `7bb2380dde69dff97e8f7aab19b8859a5a9ae032fd005cf794e5b6638a8cfe8d` |
+| Web 内存上传 | 53 / 54 | 43,960 | `b0ef3667f2ad9a949754c15f718f239a215ce00e6f5296218774220a3b117ca6` |
+
+### 本轮回归范围
+
+TUI 组合版在 Node 24.22.3 上通过 108 项构建检查，打包检查覆盖 2,849 个文件、45 个入口。四组回归分别通过 `session-workspace` 82 项、`channel-ui` 249 项、`input-terminal` 63 项、`render-scroll` 108 项，共 502 项。首轮 `channel-ui` 的 Claude 路径对照要求 Node 位于 `/tmp` 外，换回系统 Node 后整组通过。`verify-btw-panel` 的并行失败在串行及整组复跑中通过。编译另有基线 `effort.changed` 重复分支警告。
+
+#61 重新跑了构建、打包、剪贴板 80 项断言和 `input-terminal`。#63 在系统 Node 旁有全局 `dsh 0.2.1-rc.3` 的环境再跑 `input-terminal`，全部 63 项通过。下文 10,063 项 GUI 用例来自 12 月 13 日的 Desktop 0.2.2-rc.5，12 月 14 日的 0.3 GUI 使用 Web 做跨端实测。
 
 ## 比对基准
 
@@ -177,7 +209,7 @@ Desktop 置顶 Beta 后，Alpha 端执行 `/workspace rename Concurrent Alpha`�
 
 | 输入路径 | 结果 |
 | --- | --- |
-| Magpie 的 Workbuddy | `session-628221d6-bc88-4ae5-b070-6f6d4720e6b7` 第 60、61 号事件记录了 `read_image` 调用和错误。该路由拒绝图像，移除附件后可以继续文本对话。 |
+| Magpie 的 Workbuddy | `session-628221d6-bc88-4ae5-b070-6f6d4720e6b7` 第 60、61 号事件记录了 `read_image` 调用和错误。该次测试配置拒绝图像，移除附件后可以继续文本对话。12 月 14 日显式配置图片输入后，同一路由实测通过。[本轮回执](#跨端实测) |
 | 本地支持图片的适配器 | TUI 恢复历史图片并续聊，适配器收到一张图。Desktop 将历史图片拖回输入框再发送，收到两份同哈希引用，侧栏与浮窗可查看图片。 |
 | 外部窗口与 Desktop 双向拖放 | 在隔离 X11 桌面上，从独立 GTK 3 窗口拖入 `qa-drag.png`，Desktop 显示拖入提示和一张缩略图。会话 `session-9a4e6d0e-a1f6-4a05-8adf-8da9c8eb1e4c` 第 8 号消息带图，第 16 号回复为 `QA-DRAG-COUNT-1`。把会话里的图片拖回 GTK 接收区，收到同名文件。原件、Desktop 存储的附件和 GTK 读回的文件均为 3,095 字节，逐字节相同。[拖入](evidence/desktop-external-drop.png) · [拖出](evidence/desktop-external-drag.png) |
 | 实际工具与本地适配器 | `64465229-cbe2-4d2b-86b9-10e49158890d` 第 17、19 号事件调用 `read_image` 并读回同尺寸和哈希，第 22 号回复为 `QA-VISION-RESULT-1`。Desktop 标题末尾的 0 来自单独的自动命名请求。[TUI](evidence/tui-read-image.png) · [Desktop 展开工具后](evidence/desktop-read-image.png) |
@@ -196,7 +228,7 @@ Desktop 置顶 Beta 后，Alpha 端执行 `/workspace rename Concurrent Alpha`�
 
 修复分支（[PR #32](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/32)）在同一 Fedora 44 和 AppImage 上用 Linux computer-use 复测。TUI 提交 `@handoff-snapshot.txt#L2` 后，Magpie 回答选中行的末三位 `716`。删除夹具后 Desktop 的 Chat 显示引用和输入，Trajectory 显示快照。Desktop 从该上下文续聊得到 V4 #41 的 `DESKTOP_RESTORED_716`，TUI 恢复同一会话并读回。最终构建提交新的选行，V4 #50 保存输入，#51 紧随该输入保存独立快照，#57 回复 `943`。再次删除夹具后，Desktop 的 Trajectory 仍读到保存的第 2 行。两个界面全程读取同一会话 `3ff8761f-ffca-4f06-b334-d96c45ce3a95`。
 
-本次验证覆盖本地短文本文件。仍需验收大文件截断、其他附件格式和浏览器端非本地文件上传。
+12 月 14 日用 TUI `0.21.2` 组合版与 `0.3.0-rc.1` Web 继续验证。会话 `568eec29-ebd1-4bd5-9ca1-c45113f09ca4` 的第 8 号事件保存输入，第 9 号事件包含两段快照。50,025 个 ASCII 字符的 Markdown 保留前 50,000 个字符和截断标记，包括边界上的 `RUBY_630`，末尾的 `TAIL_3189` 已排除。`@sample.csv#L2` 只保存 `1,CSV_6203`，第 3 行的 `CSV_8072` 已排除。删除两份源文件后，从 Web 续问上一轮回复未提及的 CSV 第一列，第 32 号事件为 `SNAP_108 1 RUBY_630`。两轮共 0 次工具调用。浏览器内存上传 PNG 的结果见[跨端实测](#跨端实测)。
 
 ## Workflow 成员回看
 
@@ -557,7 +589,7 @@ TUI 取消删除后第二条任务仍可打开。确认删除后两端仅剩第�
 
 ### Workbuddy 工具回执
 
-按 V4 的 `request/context` 筛出 17 份仅使用 `magpie-local/workbuddy/deepseek-v4.1-flash` 的会话。合并 `request/header` 中的工具名，得到 40 项。逐项按 `callId` 和 `toolCallId` 配对并检查结果内容，39 项有成功回执，`read_image` 有错误回执。每种工具在表中保留一条代表性回执，共涉及 7 个会话 ID。抽取样本时排除了继承父会话历史的重复记录。[工具名、预设、会话 ID、事件序号和结果](evidence/workbuddy-tools.tsv)
+12 月 13 日按 V4 的 `request/context` 筛出 17 份仅使用 `magpie-local/workbuddy/deepseek-v4.1-flash` 的会话。合并 `request/header` 中的工具名，得到 40 项。逐项按 `callId` 和 `toolCallId` 配对并检查结果内容，39 项有成功回执，`read_image` 有错误回执。12 月 14 日补入同一路由上的 Desktop 成功读图回执后，表中 40 种工具各有一条成功样本，涉及 8 个会话 ID。抽取样本时排除了继承父会话历史的重复记录。[工具名、预设、会话 ID、事件序号和结果](evidence/workbuddy-tools.tsv)
 
 - `11d24c0f-33de-4138-a2af-557e69b02d10` 第 18、19 号事件由真实模型调用 `web_search`。本地固定搜索服务返回 `QA-LOCAL-INDEX-927`。第 23、26 号事件的 Bash 输出超过 8,192 字节，完整文件为 12,001 字节。第 29 号回复在两端一致。
 - `486c048d-2d52-4044-96ec-f5b6257e1604` 第 45、46 号事件载入工作区技能，读到 `QA-SKILL-BODY-382`，第 65、66 号事件查询本地测试元数据提供者，读到 `QA-INSPECT-READ-537`。
@@ -584,7 +616,7 @@ Export 下载 33,344 字节的 ZIP，CRC 校验通过，主会话和子会话的
 
 ### 尚未实测的外部操作
 
-官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。反馈表单只打开和关闭，会话日志上传使用回环 HTTP。官方搜索后端未验证。真实跨日投递使用相隔 8 分钟的两次计划，原先每天同一时刻的规则只实测了首日投递。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
+官方线上账号的登录、退出和通知未验证，账号交互使用本机模拟平台。通用反馈表单只打开和关闭。消息评分及会话日志的本机投递见[跨端实测](#跨端实测)，官方服务接收情况未验证。官方搜索后端未验证。真实跨日投递使用相隔 8 分钟的两次计划，原先每天同一时刻的规则只实测了首日投递。跨宿主的未决请求受会话写入权约束，审批、问卷和计划的竞答记录来自共享宿主。
 
 ## 复核方式
 

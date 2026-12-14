@@ -17,7 +17,7 @@ load_workspace_dependencies	standard	session-628221d6-bc88-4ae5-b070-6f6d4720e6b
 plugin_manager	standard	9ce35e09-484f-41cd-9c72-3979f48f2de3	20	23	false	读取插件状态，include 条目为 active
 present	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	172	174	false	交付工作区的 qa-proof.txt
 read	standard	2ef2d1cb-e9d1-40d7-b733-1d42d08fc198	167	168	false	回读 qa-proof.txt 第 1 行
-read_image	standard	session-628221d6-bc88-4ae5-b070-6f6d4720e6b7	60	61	true	Workbuddy 路由拒绝图像输入。支持图片的本地测试适配器另验
+read_image	standard	cc50e1ac-ae48-48e6-97f6-c1704625e37c	94	95	false	2026-12-14 Desktop rc.5 在配置图片输入后读到原 PNG，回复 APP_EYE_818、粉色心形与黄色加号
 run_code	ptc	a92620a9-775e-4cdd-9422-cf112b866947	47	50	false	PTC 执行 schedule_list 返回 total 0、shown 0
 schedule_create	standard	f252d7ab-64b2-41b8-97da-4bb58dc8f106	23	24	false	新建 QA1221-actor，保存任务 ID
 schedule_edit	standard	f252d7ab-64b2-41b8-97da-4bb58dc8f106	33	34	false	同一 ID 改名为 QA1221-edited，第 46→47 号事件删除
