@@ -6,6 +6,26 @@
 
 Fullscreen text selection belongs to its starting pane (chat, sidebar or one diff column). Dragging diagonally across rows, double-clicking words and triple-clicking lines retain that ownership. Copy ignores gutters and joins only that pane’s soft wraps, preserving source newlines. Scrolling the other pane does not move or invalidate the selection. Divider dragging resizes without selecting text.
 
+## Live Desktop browser tabs
+
+Use a Linux Desktop build that supports `DSH_DESKTOP_BROWSER_SOCKET`. Create a private directory and launch Desktop with this environment variable set. Keep Desktop running and open an HTTP or HTTPS page in its Browser sidebar.
+
+```sh
+install -d -m 700 "$XDG_RUNTIME_DIR/dsh-browser"
+export DSH_DESKTOP_BROWSER_SOCKET="$XDG_RUNTIME_DIR/dsh-browser/control.sock"
+```
+
+Copy the session ID from Desktop. In a shell with the same environment, list its tabs and use a returned tab ID to take control. You can also supply the absolute socket path with `--socket`.
+
+```sh
+dsh-tui browser --session SESSION_ID
+dsh-tui browser --session SESSION_ID --tab TAB_ID
+```
+
+The terminal shows a color preview. Add `--sixel` on terminals with Sixel support. `click 50 50` clicks the center using percentages, `text hello` types into the focused field, `key Enter` sends a key and `scroll 300` scrolls down in pixels. Use `back`, `forward`, `reload` and `refresh` for history, reload and an updated preview. Only one terminal can control a tab. Use `reveal` after switching away in Desktop, then `quit` or Ctrl+C to detach.
+
+Desktop owns the live page, including its form and history. Reloading the application window or quitting Desktop ends the connection. Use **Restore page** in Desktop to open the saved address in a fresh page.
+
 ## Input and global shortcuts
 
 | Key | Behavior |
