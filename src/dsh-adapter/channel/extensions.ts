@@ -77,7 +77,7 @@ import { createSessionMetadataActions } from './session-metadata.js'
 import { createSessionResumeActions } from './session-resume.js'
 import { createRewindToAction } from './session-rewind.js'
 import { createSessionTreeReader } from './session-tree.js'
-import { webSettingsSections } from './settings-host.js'
+import { sessionLogSettingsSections, webSettingsSections } from './settings-host.js'
 import { createTreeRewindAction } from './session-tree-actions.js'
 import { createSkillCatalog } from './skill-catalog.js'
 import { createSubagentProjection, type SubagentsServiceView } from './subagent-projection.js'
@@ -113,8 +113,9 @@ export function attachDshExtensions(
   state.settingsSections = () => {
     const registered = registeredSettingsSections()
     const claimed = new Set(registered.map(section => section.ns))
-    return [...registered, ...webSettingsSections(ctx, state.settingsHost()?.listNamespaces() ?? [])
-      .filter(section => !claimed.has(section.ns))]
+    const namespaces = state.settingsHost()?.listNamespaces() ?? []
+    const hostSections = [...sessionLogSettingsSections(namespaces), ...webSettingsSections(ctx, namespaces)]
+    return [...registered, ...hostSections.filter(section => !claimed.has(section.ns))]
   }
   const pluginBundleListeners = new Set<() => void>()
   owner.own(() => { pluginBundleListeners.clear() })
