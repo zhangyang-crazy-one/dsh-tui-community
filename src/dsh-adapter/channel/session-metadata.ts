@@ -3,7 +3,6 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type Message } from '@deepseek-ai/dsh-llm'
 import type { Context } from '@deepseek-ai/cordis'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import type { WorkspaceActiveSessionError, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
 import type { SessionArchiveResult } from '../../adapter/ports/channel-ui.js'
 import type { JobsRuntime } from '../jobs.js'
 import type { SubagentsServiceView } from './subagent-projection.js'
@@ -35,6 +34,19 @@ const ARCHIVE_JOB_WAIT_MS = 5000
 
 type Capture = DshBindingCapture
 type Binding = Pick<DshChannelBinding, 'agent' | 'capture' | 'isCurrent'>
+
+// Only hosts with unarchiveSession expose the reversible archive actions.
+interface ArchiveRegistry {
+  archiveSession(sessionId: SessionId, options?: { stopActivity: boolean }): Promise<void>
+  unarchiveSession(sessionId: SessionId): Promise<void>
+}
+
+interface ActiveSessionError extends Error {
+  readonly activity: readonly {
+    readonly kind: string
+    readonly items?: readonly { id: string; label?: string }[]
+  }[]
+}
 
 /** Session-scoped metadata, persistence queries, and tool-less LLM reads. */
 export function createSessionMetadataActions(ctx: Context, deps: {
@@ -299,7 +311,7 @@ export function createSessionMetadataActions(ctx: Context, deps: {
     return true
   }
 
-  const registry = ctx.get('workspaceRegistry') as WorkspaceRegistry | undefined
+  const registry = ctx.get('workspaceRegistry') as ArchiveRegistry | undefined
   // Standalone DSH has no Web session controller. A late child settlement
   // can still wake a resident Agent after the registry commits the archive.
   if (typeof registry?.archiveSession === 'function') {
@@ -338,7 +350,7 @@ export function createSessionMetadataActions(ctx: Context, deps: {
           if (!(error instanceof Error) || error.name !== 'WorkspaceActiveSessionError') throw error
           return {
             kind: 'active',
-            activity: (error as WorkspaceActiveSessionError).activity.map(({ kind, items }) => ({
+            activity: (error as ActiveSessionError).activity.map(({ kind, items }) => ({
               kind, labels: items?.map(item => item.label ?? item.id) ?? [],
             })),
           }

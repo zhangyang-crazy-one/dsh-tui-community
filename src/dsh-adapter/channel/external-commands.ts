@@ -273,7 +273,8 @@ export function createExternalCommandInvoker(
     const agent = deps.agent()
     const name = 'feedback'
     const definition = commands?.find(agent, name)
-    if (definition?.definitionId !== '@deepseek-ai/dsh-command-feedback' || commandOwner(ctx, definition)) return undefined
+    if (!definition || !('definitionId' in definition)
+      || definition.definitionId !== '@deepseek-ai/dsh-command-feedback' || commandOwner(ctx, definition)) return undefined
     const feedback = () => (ctx as { get(name: string): unknown }).get('sessionFeedback') as SessionFeedbackService | undefined
     if (feedback() === undefined) return undefined
     const capture = deps.capture()

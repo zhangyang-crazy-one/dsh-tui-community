@@ -19,7 +19,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { evaluate } from '@deepseek-ai/cordis-plugin-loader'
 import { parse as parseYaml } from 'yaml'
-import { expectedUpstreamSourceVersion, prepareUpstreamSourceResolver } from './upstream-source-baseline.mjs'
+import { expectedUpstreamSourceVersion, prepareUpstreamSourceResolver, readWebBundle } from './upstream-source-baseline.mjs'
 
 import { profileEntryRows } from './profile-entry-rows.mjs'
 
@@ -56,8 +56,7 @@ interface WebBaseline {
   patch: ParsedPatch
 }
 
-function parsePatch(text: string): ParsedPatch {
-  const doc = parseYaml(text) as unknown
+function parsePatch(doc: unknown): ParsedPatch {
   const overrides: ParsedPatch['overrides'] = []
   const inserts: ParsedPatch['inserts'] = []
   if (!Array.isArray(doc)) throw new Error('patch root is not a list')
@@ -96,16 +95,13 @@ function isMissingModuleError(error: unknown): boolean {
   return code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND'
 }
 
-function baseline(label: string, manifestPath: string, patchPath: string, baseUrl?: string): WebBaseline {
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { version?: unknown }
-  if (typeof manifest.version !== 'string' || manifest.version.length === 0) {
-    throw new Error(`${label} web-app manifest has no version`)
-  }
+function baseline(label: string, manifestPath: string, baseUrl?: string): WebBaseline {
+  const { version, patches } = readWebBundle(manifestPath)
   return {
     label,
-    version: manifest.version,
+    version,
     baseUrl: baseUrl ?? pathToFileURL(manifestPath).href,
-    patch: parsePatch(readFileSync(patchPath, 'utf8')),
+    patch: parsePatch(patches),
   }
 }
 
@@ -137,7 +133,7 @@ if (!existsSync(tuiPatchPath)) {
   console.error('cordis.patch.yml missing')
   process.exit(1)
 }
-const tui = parsePatch(readFileSync(tuiPatchPath, 'utf8'))
+const tui = parsePatch(parseYaml(readFileSync(tuiPatchPath, 'utf8')))
 const baselines: WebBaseline[] = []
 
 let installedManifest: string | undefined
@@ -148,23 +144,18 @@ try {
   console.warn('@deepseek-ai/dsh-web-app not installed — skipping installed web-app comparison')
 }
 if (installedManifest !== undefined) {
-  baselines.push(baseline(
-    'installed',
-    installedManifest,
-    resolvedPackageFile('@deepseek-ai/dsh-web-app/cordis.patch.yml'),
-  ))
+  baselines.push(baseline('installed', installedManifest))
 }
 
 const sourceRoot = !process.env.DSH_HARNESS_SOURCE_ROOT
   ? undefined
   : resolve(process.env.DSH_HARNESS_SOURCE_ROOT)
 const sourceManifest = sourceRoot === undefined ? '' : join(sourceRoot, 'packages/bundle/web-app/package.json')
-const sourcePatch = sourceRoot === undefined ? '' : join(sourceRoot, 'packages/bundle/web-app/cordis.patch.yml')
 const requireSourceBaseline = process.env.DSH_REQUIRE_ALPHA_BASELINE === '1'
 const expectedSourceVersion = expectedUpstreamSourceVersion()
-if (sourceRoot !== undefined && existsSync(sourceManifest) && existsSync(sourcePatch)) {
+if (sourceRoot !== undefined && existsSync(sourceManifest)) {
   const resolver = prepareUpstreamSourceResolver(sourceRoot)
-  const source = baseline('source', sourceManifest, sourcePatch, resolver.baseUrl)
+  const source = baseline('source', sourceManifest, resolver.baseUrl)
   if (requireSourceBaseline && source.version !== expectedSourceVersion) {
     throw new Error(`required source baseline is ${expectedSourceVersion}, got ${source.version}`)
   }
