@@ -18,7 +18,7 @@ import { parse } from 'yaml'
 import { applyEntryPatches as applyEntryPatchResult } from '@deepseek-ai/cordis-plugin-include'
 import { evaluate } from '@deepseek-ai/cordis-plugin-loader'
 import { profileEntryRows } from './profile-entry-rows.mjs'
-import { expectedUpstreamSourceVersion, prepareUpstreamSourceResolver } from './upstream-source-baseline.mjs'
+import { expectedUpstreamSourceVersion, prepareUpstreamSourceResolver, readWebBundle } from './upstream-source-baseline.mjs'
 
 // include 1.2 (DSH 0.2.3+) returns `{ data, index }`; 1.1 returned the entries.
 const applyEntryPatches = (data, patches, warn) => {
@@ -31,36 +31,32 @@ const loadPatch = path => parse(readFileSync(path, 'utf8'), yamlOptions)
 const insertedRows = patches => patches.flatMap(patch => Array.isArray(patch?.insert) ? patch.insert : [])
 
 const tuiPath = fileURLToPath(new URL('../cordis.patch.yml', import.meta.url))
-const installedWebPath = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-web-app/cordis.patch.yml'))
 const installedWebManifest = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-web-app/package.json'))
-const installedWebVersion = JSON.parse(readFileSync(installedWebManifest, 'utf8')).version
+const installedWeb = readWebBundle(installedWebManifest)
 const baselines = [{
-  label: `installed web-app ${installedWebVersion}`,
-  version: installedWebVersion,
+  label: `installed web-app ${installedWeb.version}`,
   baseUrl: pathToFileURL(tuiPath).href,
-  webPath: installedWebPath,
+  webPatches: installedWeb.patches,
 }]
 
 const sourceRoot = !process.env.DSH_HARNESS_SOURCE_ROOT
   ? undefined
   : resolve(process.env.DSH_HARNESS_SOURCE_ROOT)
-const sourceWebPath = sourceRoot === undefined ? '' : join(sourceRoot, 'packages/bundle/web-app/cordis.patch.yml')
 const sourceWebManifest = sourceRoot === undefined ? '' : join(sourceRoot, 'packages/bundle/web-app/package.json')
 const sourceBasePath = sourceRoot === undefined ? '' : join(sourceRoot, 'packages/bundle/base/cordis.patch.yml')
 const requireSourceBaseline = process.env.DSH_REQUIRE_ALPHA_BASELINE === '1'
 const expectedSourceVersion = expectedUpstreamSourceVersion()
-if (sourceRoot !== undefined && existsSync(sourceWebPath) && existsSync(sourceWebManifest) && existsSync(sourceBasePath)) {
-  const sourceWebVersion = JSON.parse(readFileSync(sourceWebManifest, 'utf8')).version
-  if (requireSourceBaseline && sourceWebVersion !== expectedSourceVersion) {
-    throw new Error(`required source baseline is ${expectedSourceVersion}, got ${sourceWebVersion}`)
+if (sourceRoot !== undefined && existsSync(sourceWebManifest) && existsSync(sourceBasePath)) {
+  const sourceWeb = readWebBundle(sourceWebManifest)
+  if (requireSourceBaseline && sourceWeb.version !== expectedSourceVersion) {
+    throw new Error(`required source baseline is ${expectedSourceVersion}, got ${sourceWeb.version}`)
   }
   const resolver = prepareUpstreamSourceResolver(sourceRoot)
   baselines.push({
-    label: `source web-app ${sourceWebVersion}`,
-    version: sourceWebVersion,
+    label: `source web-app ${sourceWeb.version}`,
     baseUrl: resolver.baseUrl,
     basePath: sourceBasePath,
-    webPath: sourceWebPath,
+    webPatches: sourceWeb.patches,
   })
 } else if (requireSourceBaseline) {
   throw new Error(`required source baseline missing under ${sourceRoot ?? '(DSH_HARNESS_SOURCE_ROOT unset)'}`)
@@ -124,9 +120,8 @@ for (const baseline of baselines) {
   const accountRow = { options: { id: 'deepseek-account', name: '@deepseek-ai/dsh-deepseek-account' }, disabled: false }
   const legacyAccountRow = { options: { id: 'deepseek-account', name: '@deepseek-ai/dsh-deepseek-account-platform' }, disabled: false }
   const basePatches = baseline.basePath === undefined ? [] : loadPatch(baseline.basePath)
-  const webPatches = loadPatch(baseline.webPath)
+  const { webPatches } = baseline
   assert.ok(Array.isArray(basePatches), `${baseline.label}: base patch must be a top-level list`)
-  assert.ok(Array.isArray(webPatches), `${baseline.label}: web-app patch must be a top-level list`)
   assert.equal(
     shippedOwnsCommandGoal,
     webPatches.some(row => row?.id === 'command-goal' && row?.disabled === true),

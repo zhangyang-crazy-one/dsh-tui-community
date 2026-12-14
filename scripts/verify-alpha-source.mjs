@@ -8,7 +8,7 @@ import { dirname, join, parse, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { rcompare, valid } from 'semver'
+import { lt, minVersion, rcompare, valid } from 'semver'
 import ts from 'typescript'
 import { expectedUpstreamSourceVersion } from './upstream-source-baseline.mjs'
 
@@ -126,8 +126,18 @@ sourcePaths['@deepseek-ai/dsh-session-persistence-jsonl'] = [
     console.error('host-contract.ts: HOST_REPLICA_VERSION or HOST_TYPE_PACKAGES not found')
     process.exit(1)
   }
-  if (rcompare(EXPECTED_UPSTREAM_VERSION, hostLine) > 0) {
-    for (const [, name] of typeBlock.matchAll(/'(@deepseek-ai\/dsh-[^']+)'/g)) {
+  if (lt(EXPECTED_UPSTREAM_VERSION, hostLine)) {
+    const hostTypes = new Set(Array.from(typeBlock.matchAll(/'(@deepseek-ai\/dsh-[^']+)'/g), match => match[1]))
+    // Older profiles can contain a package of the same name but predate the
+    // optional service used by the TUI. Check that service against its declared
+    // peer, and keep using upstream sources for every supported peer version.
+    const { peerDependencies, peerDependenciesMeta } = JSON.parse(readFileSync(join(tuiRoot, 'package.json'), 'utf8'))
+    for (const [name, range] of Object.entries(peerDependencies)) {
+      if (!name.startsWith('@deepseek-ai/dsh-') || !sourcePaths[name] || !peerDependenciesMeta[name]?.optional) continue
+      const first = minVersion(range)
+      if (first && lt(EXPECTED_UPSTREAM_VERSION, first)) hostTypes.add(name)
+    }
+    for (const name of hostTypes) {
       const declaration = join(tuiRoot, 'node_modules', name, 'lib/types/index.d.ts')
       if (!existsSync(declaration)) {
         console.error(`host type package not installed: ${name}`)
@@ -153,12 +163,17 @@ sourcePaths['@deepseek-ai/dsh-session-persistence-jsonl'] = [
 //   upstream's own program. A checkout older than the installed line also loads
 //   the installed declarations of packages it lacks (0.3.0's agent-preset
 //   registry adds `agentPresetSelectable` to the view map only).
+// - dsh-subagent relies on exact optional properties for `in` narrowing.
+// - dsh-typert-registry checks its generic lookup and host context providers
+//   against the protocol declarations emitted by its own project references.
 // The package root and its subpaths (`/types`) map to the emitted declarations.
 const UPSTREAM_BUILT_PACKAGES = [
   ['@deepseek-ai/dsh-hmr', 'packages/boot/hmr'],
   ['@deepseek-ai/dsh-system-prompt', 'packages/core/system-prompt'],
   ['@deepseek-ai/dsh-agent-instructions', 'packages/context/agent-instructions'],
   ['@deepseek-ai/dsh-session-projection', 'packages/session/session-projection'],
+  ['@deepseek-ai/dsh-subagent', 'packages/subagent/subagent'],
+  ['@deepseek-ai/dsh-typert-registry', 'packages/typert/registry'],
 ]
 const upstreamBuilt = UPSTREAM_BUILT_PACKAGES
   .map(([name, dir]) => ({ name, project: join(sourceRoot, dir, 'tsconfig.json') }))

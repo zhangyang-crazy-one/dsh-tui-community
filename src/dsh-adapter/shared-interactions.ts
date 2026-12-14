@@ -28,7 +28,7 @@ interface AppReady {
   onReady(listener: () => void): () => void
 }
 
-type ApprovalFields = Pick<ApprovalRequest, 'toolName' | 'reason' | 'callId' | 'displayReason'>
+type ApprovalFields = Omit<ApprovalRequest, 'agent' | 'signal'>
 type Frame =
   | { type: 'ready'; clientId: string }
   | { type: 'cancel'; eventId: string }

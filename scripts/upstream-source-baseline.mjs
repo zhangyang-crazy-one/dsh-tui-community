@@ -2,6 +2,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
+import { bundlePatchFiles } from '@deepseek-ai/dsh-app-boot'
+import { parse } from 'yaml'
 
 function readManifest(path, label) {
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
@@ -43,6 +45,18 @@ function safeExportPath(packageRoot, target, label) {
     throw new Error(`${label} escapes its package root`)
   }
   return path
+}
+
+/** Read every Web layer in host order, including Computer Use and the presets. */
+export function readWebBundle(manifestPath) {
+  const manifest = readManifest(manifestPath, 'web-app')
+  const patches = bundlePatchFiles(manifest.dsh.bundle).flatMap(file => {
+    const path = safeExportPath(dirname(manifestPath), file, 'web-app patch')
+    const rows = parse(readFileSync(path, 'utf8'), { logLevel: 'silent' })
+    if (!Array.isArray(rows)) throw new Error(`${path} must be a top-level list`)
+    return rows
+  })
+  return { version: manifest.version, patches }
 }
 
 /**
