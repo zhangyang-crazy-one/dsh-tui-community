@@ -182,6 +182,7 @@ export const UPSTREAM_BLESSED_PACKAGES = [
   '@deepseek-ai/dsh-persona',
   '@deepseek-ai/dsh-scope',
   '@deepseek-ai/dsh-session',
+  '@deepseek-ai/dsh-session-log-export',
   '@deepseek-ai/dsh-session-persistence-jsonl',
   '@deepseek-ai/dsh-session-data',
   '@deepseek-ai/dsh-session-store',
@@ -223,6 +224,7 @@ const OPTIONAL_RUNTIME_PACKAGES = new Set<string>([
   '@deepseek-ai/dsh-deepseek-account',
   '@deepseek-ai/dsh-host-webserver',
   '@deepseek-ai/dsh-web-app',
+  '@deepseek-ai/dsh-session-log-export',
   '@deepseek-ai/dsh-session-persistence-jsonl',
   // The Session class and Session data moved out of dsh-session at
   // 0.2.3-alpha.3; older lines have neither package, and the migration

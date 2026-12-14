@@ -13,12 +13,14 @@ import { ARGS_PREVIEW_LIMIT, preview, RESULT_PREVIEW_LIMIT } from '../../channel
 
 /** One folded leaf of the child's transcript: thinking (a real body, or
  *  the honest "body unavailable" marker a signature/count-only block
- *  degrades to), text and tool cards — the vocabulary the shared leaf
+ *  degrades to), prompts, turn errors, text and tool cards — the vocabulary the shared leaf
  *  renderers paint, so a child row reads exactly like a main one. */
 export type TranscriptLeaf =
   | { kind: 'thinking'; key: string; text: string }
   | { kind: 'thinking-unavailable'; key: string; tokens: number | undefined }
   | { kind: 'text'; key: string; text: string }
+  | { kind: 'user'; key: string; text: string }
+  | { kind: 'turn-error'; key: string; message: string }
   | { kind: 'tool'; key: string; tool: ToolRow }
   | { kind: 'agent-message'; key: string; message: AgentMessageView }
 
@@ -85,6 +87,12 @@ export function foldTranscriptLeaves(events: readonly AgentEvent[], into: Transc
   for (const event of events) {
     const at = eventTime(event)
     if (at !== undefined) flushMessages(at)
+    if (event.type === 'user.message' && event.source === 'user' && event.text !== '') {
+      into.push({ kind: 'user', key: `user-${event.anchor}`, text: event.text })
+    }
+    if (event.type === 'turn.end' && event.reason.kind === 'error') {
+      into.push({ kind: 'turn-error', key: `turn-error-${event.turn}`, message: event.reason.message })
+    }
     if (event.type === 'tool.call') {
       if (event.presentation !== undefined && TRANSCRIPT_SUPPRESSED_CARDS.has(event.presentation.card)) continue
       into.push({ kind: 'tool', key: event.callId, tool: {
@@ -136,7 +144,9 @@ export function foldTranscriptLeaves(events: readonly AgentEvent[], into: Transc
 }
 
 const eventTime = (event: AgentEvent): number | undefined =>
-  event.type === 'tool.call' || event.type === 'tool.result' || event.type === 'assistant.message' ? event.time : undefined
+  event.type === 'tool.call' || event.type === 'tool.result' || event.type === 'assistant.message'
+  || (event.type === 'user.message' && event.source === 'user')
+  || (event.type === 'turn.end' && event.reason.kind === 'error') ? event.time : undefined
 
 /** The transcript page's load state. `ready` keeps its rows while a newer
  *  page reloads (settlement) and while an older window prepends. */

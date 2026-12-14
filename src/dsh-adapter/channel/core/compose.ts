@@ -121,6 +121,8 @@ export interface ChannelExtension {
   /** How the core `/resume` reopens a persisted session (default:
    *  `options.openSession`; DSH serves `/resume` itself). */
   resumeSession?: ResumeSessionOpener
+  /** Archive recovery offered by a Host with a workspace registry. */
+  sessionArchive?: ChannelState['sessionArchive']
   /** Actions served on top of the core's. */
   delegates?: Partial<ChannelActionDelegates>
   /** Runtime starts around the core's host subscriptions, before the bind. */
@@ -453,6 +455,7 @@ export function createCoreChannel(
       (command, includeInContext) => getReadyActions().runLocalCommand(command, includeInContext),
       sessionId => { extension.touchSession?.(sessionId) },
       session => feed.watchCancellation(session)),
+    get sessionArchive() { return extension.sessionArchive },
     subscribe: emitter.subscribe,
     emit: emitter.emit,
     emitStream: emitter.emitStream,
@@ -710,6 +713,7 @@ export function createCoreChannel(
     },
     ...actionMethods,
     subagentControl: subagentControlFor(initialSession),
+    messageFeedbackTarget: () => undefined,
     jobControl: {
       kill: id => {
         const tasks = binding.session.capabilities.tasks
@@ -999,7 +1003,8 @@ export function createCoreChannel(
       const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]
       state.startupFailure = reason
       state.rows.push({ id: rowIds.value++, kind: 'notice', text: t('startup-open-failed', { backend, err: reason }) })
-      state.rows.push({ id: rowIds.value++, kind: 'notice', text: error instanceof StartupOpenError ? error.hint : t('startup-open-failed-hint') })
+      const hint = error instanceof StartupOpenError ? error.hint : t('startup-open-failed-hint')
+      for (const text of hint.split('\n')) state.rows.push({ id: rowIds.value++, kind: 'notice', text })
       state.emit()
     }
     void binding.prepare(adoption, async () => {
@@ -1086,6 +1091,7 @@ export function createCoreChannel(
     listFiles: files.listFiles,
     doctorInfo: reports.doctorInfo,
     exportSession: reports.exportSession,
+    exportSessionZip: async () => undefined,
     newSession: () => sessionSwitch.newSession(),
     // `/agents` from the event-driven roster (the DSH extension serves its own).
     mcpStatus: () => {

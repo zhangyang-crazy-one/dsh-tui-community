@@ -33,7 +33,9 @@ const [
   React,
   { Terminal: XTerm },
   { render },
-  { AssistantToolUseMessage },
+  { AssistantToolUseMessage, diffLines },
+  { ChangesPanel },
+  { projectHistorySlice },
   { isPatchDiff, parseFilePatch, patchHeader, patchHeaderText },
   { stringWidth },
   { setLang, t },
@@ -44,6 +46,8 @@ const [
   import('@xterm/headless'),
   import('../src/ui.js'),
   import('../src/components/messages/AssistantToolUseMessage.js'),
+  import('../src/components/ChangesPanel.js'),
+  import('../src/channel/history-restore.js'),
   import('../src/components/diffPatch.js'),
   import('../src/ink/stringWidth.js'),
   import('../src/i18n.js'),
@@ -126,7 +130,8 @@ async function mountCard(cols: number) {
   })
   const element = (key: string, diffs: readonly ToolFileDiff[], diffLayout: 'auto' | 'split' | 'unified', verbose = false) =>
     React.createElement(AssistantToolUseMessage, { key, tool: tool(diffs) as never, marginTopOnTurn: false, verbose, diffLayout })
-  const app = await render(element('boot', [], 'unified'), { stdout: new FakeStdout() as never, stdin: new FakeStdin() as never, stderr: new FakeStdout() as never, debug: true, exitOnCtrlC: false, patchConsole: false })
+  const stdin = new FakeStdin()
+  const app = await render(element('boot', [], 'unified'), { stdout: new FakeStdout() as never, stdin: stdin as never, stderr: new FakeStdout() as never, debug: true, exitOnCtrlC: false, patchConsole: false })
   const lines = (): string[] => viewportLines(term, rows)
   const text = (): string => lines().join('\n')
   /** Foreground of the first cell of `needle` on its row. */
@@ -142,9 +147,60 @@ async function mountCard(cols: number) {
     app.rerender(element(`m${++mounts}`, diffs, layout, verbose))
     await settle(ready)
   }
-  return { app, lines, text, fgOf, show }
+  return { app, stdin, lines, text, fgOf, show }
 }
 const row = (all: string[], needle: string): string => all.find(line => line.includes(needle)) ?? ''
+
+// Replayed edits must keep the actual turn even without usage or user rows.
+{
+  const events: import('../src/agent/events.js').AgentEvent[] = []
+  const edit = (turn: number, diffs: ToolFileDiff[], status = 'ok') => {
+    const callId = `edit-${events.length}`
+    const presentation = { card: 'diff' as const, title: 'Edit', diffs }
+    const common = { turn, step: 1, callId, time: 1 }
+    events.push({ type: 'tool.call', seq: events.length + 1, ...common, name: 'edit', argsJson: '{}', presentation })
+    if (status !== 'running') events.push({ type: 'tool.result', seq: events.length + 1, ...common,
+      isError: status === 'error', text: '', content: [], presentation })
+  }
+  edit(2, [patch('one.ts', CODEX)])
+  edit(5, [{ path: 'one.ts', oldText: 'mint', newText: 'plum' }, patch('two.ts', CODEX, { movePath: 'next.ts' })])
+  edit(5, [{ path: 'one.ts', oldText: 'plum', newText: 'pear' }])
+  edit(5, [patch('two.ts', '@@ -1 +1 @@\n-old\n+new\n')])
+  edit(5, [patch('failed.ts', CODEX)], 'error')
+  edit(5, [patch('pending.ts', CODEX)], 'running')
+  const rows = projectHistorySlice(events, 'full')
+  const view = await mountCard(40)
+  let closed = false
+  try {
+    view.app.rerender(<ChangesPanel rows={rows} onClose={() => { closed = true }} />)
+    await settle(() => view.text().includes('two.ts'))
+    const list = view.text()
+    check('changes groups by turn and path, newest first', /Turn 5.*one.ts.*\+2 -2[\s\S]*Turn 5.*two.ts.*\+2 -2[\s\S]*Turn 2.*one.ts/u.test(list), list)
+    check('changes omits pending and failed calls', !list.includes('pending.ts') && !list.includes('failed.ts'), list)
+    view.stdin.write('\r')
+    check('changes shows repeated edits in order', await settled(() => /-mint[\s\S]*\+plum[\s\S]*-plum[\s\S]*\+pear/u.test(view.text())), view.text())
+    view.stdin.write('\x1b')
+    await settle(() => view.text().includes('two.ts'))
+    view.stdin.write('\x1b[B')
+    await settle(() => row(view.lines(), 'two.ts').includes('❯'))
+    view.stdin.write('\r')
+    check('changes selects the second file and renders its own patch', await settled(() => view.text().includes('2 + TWO') && !view.text().includes('mint')), view.text())
+    check('changes preserves the move and per-patch stats', view.text().includes('two.ts → next.ts (+1 -1)'), view.text())
+    view.stdin.write('\x1b')
+    await settle(() => view.text().includes('one.ts'))
+    view.stdin.write('\x1b')
+    check('changes escapes from the list', await settled(() => closed))
+  } finally {
+    await view.app.unmount()
+  }
+}
+
+// Review needs to count all lines even when a patch exceeds the engine's argument limit.
+{
+  const count = 150_000
+  const large = patch('large.txt', `@@ -0,0 +1,${count} @@\n${'+x\n'.repeat(count)}`)
+  check('changes accepts large patches', diffLines([large]).length === count + 1)
+}
 
 // ── 2. the unified card body ────────────────────────────────────────────
 for (const cols of [80, 40]) {

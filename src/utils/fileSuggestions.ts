@@ -1,4 +1,4 @@
-import type { FileCandidate, FileCandidateKind, MentionCandidate, ProvidedMentionCandidate } from '../adapter/ports/channel-catalog.js'
+import type { FileCandidate, FileCandidateKind, MentionCandidate, ProvidedMentionCandidate, TextMentionCandidate } from '../adapter/ports/channel-catalog.js'
 export type { FileCandidate, FileCandidateKind, MentionCandidate, ProvidedMentionCandidate } from '../adapter/ports/channel-catalog.js'
 
 
@@ -42,8 +42,8 @@ export function rankFileCandidates(candidates: readonly FileCandidate[], query: 
 }
 
 /**
- * Merge plugin provider rows (tuiMentions) into the ranked file list. Files
- * keep their order; a provider row is scored with the same fuzzy scorer on
+ * Merge plugin and host session rows into the ranked file list. Files
+ * keep their order; a text row is scored with the same fuzzy scorer on
  * its label and placed before the first file it outscores (a tie goes to the
  * file), and rows whose label does not match `query` follow in provider order.
  * Returns `files` itself when there is nothing to merge, so a host without
@@ -51,7 +51,7 @@ export function rankFileCandidates(candidates: readonly FileCandidate[], query: 
  */
 export function mergeMentionCandidates(
   files: readonly FileCandidate[],
-  provided: readonly ProvidedMentionCandidate[],
+  provided: readonly TextMentionCandidate[],
   query: string,
 ): readonly MentionCandidate[] {
   if (provided.length === 0) return files

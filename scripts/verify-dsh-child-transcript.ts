@@ -5,8 +5,8 @@
  * Claude uses, so no UI is backend-specific.
  *
  *  T. lane translation fixtures: user/assistant/tool/reasoning/image
- *     payloads, error results, unknown required/optional events (only the
- *     three leaf kinds survive; todo/job/goal side events are filtered);
+ *     payloads, error results, unknown required/optional events (only transcript
+ *     events survive; todo/job/goal side events are filtered);
  *  O. ownership: parent-owned roster gate, catalog miss = null (no open),
  *     wrong stored parent/id/version/seeded-cut fail closed;
  *  W. windows: newest page and older slices over the child's own events
@@ -204,26 +204,27 @@ const rc2RosterService = (ids: readonly string[]) => ({
   const page = await readChildTranscriptPage(deps, CHILD)
   assert.ok(page !== null)
   const lane = page.events
-  check('T1 only leaf kinds survive (turn/todo/plugin events filtered)', lane.every(e => e.type === 'assistant.message' || e.type === 'tool.call' || e.type === 'tool.result') && lane.length === 7)
-  check('T2 every lane event is on the child lane (parentCallId)', lane.every(e => (e as { parentCallId?: string }).parentCallId === CHILD))
+  check('T1 transcript events retain their source order',
+    lane.map(e => e.type).join(',') === 'user.message,assistant.message,tool.call,tool.result,tool.call,tool.result,assistant.message,assistant.message')
+  check('T2 assistant and tool events are on the child lane', lane.slice(1).every(e => (e as { parentCallId?: string }).parentCallId === CHILD))
   check('T3 durable message ids ride verbatim (no fabricated uuids)', JSON.stringify(page.uuids) === JSON.stringify(['um-1', 'am-1', 'am-2', 'am-3']))
-  const message = lane[0] as { type: string; anchor: string; blocks: readonly { type: string }[] }
+  const message = lane[1] as { type: string; anchor: string; blocks: readonly { type: string }[] }
   check('T4 seq becomes the anchor', message.type === 'assistant.message' && message.anchor === '1' && message.blocks.length === 2 && message.blocks[0]!.type === 'reasoning')
   check('T5 parentAgentId is the verified parent fact', page.parentAgentId === PARENT)
-  check('T6 tool call ids ride verbatim', (lane[1] as { callId: string }).callId === 'call-a' && (lane[3] as { callId: string }).callId === 'call-b')
-  check('T7 an image block degrades safely (no attachments service)', (lane[5] as { blocks?: readonly unknown[] }).blocks !== undefined)
+  check('T6 tool call ids ride verbatim', (lane[2] as { callId: string }).callId === 'call-a' && (lane[4] as { callId: string }).callId === 'call-b')
+  check('T7 an image block degrades safely (no attachments service)', (lane[7] as { blocks?: readonly unknown[] }).blocks !== undefined)
 
   // The same page folds through the shared leaf pipeline.
   const leaves: Leaf[] = []
   shared.foldTranscriptLeaves(page.events, leaves)
   const kinds = leaves.map(leaf => leaf.kind)
-  check('T8 shared fold: thinking + text + settled tools',
-    kinds.join(',') === 'thinking,text,tool,tool,text,text'
-    && leaves[2]!.kind === 'tool' && leaves[2]!.tool.status === 'ok' && leaves[2]!.tool.resultText === 'file body',
+  check('T8 shared fold: user prompt + thinking + text + settled tools',
+    kinds.join(',') === 'user,thinking,text,tool,tool,text,text'
+    && leaves[3]!.kind === 'tool' && leaves[3]!.tool.status === 'ok' && leaves[3]!.tool.resultText === 'file body',
     kinds.join(','))
   const errorPage: Leaf[] = []
-  shared.foldTranscriptLeaves(page.events.slice(0, 5), errorPage) // through call-b's error result
-  check('T9 an error result marks the tool error', errorPage.length === 4 && errorPage[3]!.kind === 'tool' && errorPage[3]!.tool.status === 'error' && errorPage[3]!.tool.errorText !== undefined)
+  shared.foldTranscriptLeaves(page.events.slice(0, 6), errorPage) // through call-b's error result
+  check('T9 an error result marks the tool error', errorPage.length === 5 && errorPage[4]!.kind === 'tool' && errorPage[4]!.tool.status === 'error' && errorPage[4]!.tool.errorText !== undefined)
   const uniqued = shared.uniqueRenderKeys(leaves)
   check('T10 unique render keys: collisions get ordinals, first occurrence keeps its key',
     new Set(uniqued.map(l => l.key)).size === uniqued.length && uniqued.length === leaves.length && uniqued[0]!.key === leaves[0]!.key,
@@ -244,6 +245,30 @@ const rc2RosterService = (ids: readonly string[]) => ({
   check('T11 team messages are left to the agent-message feed',
     page.events.map(e => e.type).join(',') === 'assistant.message',
     page.events.map(e => e.type))
+}
+
+// A failed workflow member can end before it has any assistant or tool records.
+{
+  const log = new Log()
+  log.user('member-input', 'RC5_MEMBER_FAIL')
+  log.add('user/message', { id: 'context', role: 'user', source: { kind: 'plugin' }, content: [text('internal context')] })
+  log.add('turn/end', { turn: 1, reason: { kind: 'completed' } })
+  log.add('turn/end', { turn: 2, reason: { kind: 'error', error: { message: 'RC5 checker fixture failed' } } })
+  const memory = createMemoryPersistence()
+  memory.sessions.set(CHILD, { header: { version: 4, id: CHILD, createdAt: 1, isSeeded: false }, events: log.events, inheritedEventCount: 0 })
+  const { deps } = makeDeps({ subagents: () => rosterService([CHILD]), persistence: () => memory.source })
+  const page = await readChildTranscriptPage(deps, CHILD, { count: 1, skipFromStart: log.events.length })
+  assert.ok(page !== null)
+  const newest = shared.foldNewestPage(CHILD, page, [])
+  const older = await readChildTranscriptPage(deps, CHILD, { count: 3, skipFromStart: page.skippedFromStart })
+  assert.ok(older !== null)
+  const transcript = shared.foldOlderPage(newest, older, [])
+  check('T12 a failed workflow member keeps its prompt and error across page boundaries',
+    newest.messagesFrom === log.events[3]!.time
+    && transcript.leaves.length === 2
+    && transcript.leaves[0]?.kind === 'user' && transcript.leaves[0].text === 'RC5_MEMBER_FAIL'
+    && transcript.leaves[1]?.kind === 'turn-error' && transcript.leaves[1].message === 'RC5 checker fixture failed',
+    transcript.leaves)
 }
 
 // ── Section O: ownership and fail-closed validation ────────────────────────

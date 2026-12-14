@@ -2,11 +2,17 @@ import type { DshBindingCapture, DshChannelBinding } from './binding.js'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type Message } from '@deepseek-ai/dsh-llm'
 import type { Context } from '@deepseek-ai/cordis'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type { WorkspaceActiveSessionError, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
+import type { SessionArchiveResult } from '../../adapter/ports/channel-ui.js'
+import type { JobsRuntime } from '../jobs.js'
+import type { SubagentsServiceView } from './subagent-projection.js'
 import { clearResumeTarget, forgetSession, readResumeTarget, touchSession, writeResumeTarget } from '../../sessionHistory.js'
 import { t } from '../../i18n.js'
 import { appendSessionTitle, deleteSessionLog, userTitleData } from '../compat/index.js'
 import { snapshotLiveSessionEvents } from '../compat/liveSession.js'
 import { collectRecentActivity, parseRecapResponse, RECAP_RECENT_CHARS, wrapRecapPrompt } from '../recap.js'
+import { archivedSessionIds, archivedSessionRefusal } from '../workspace.js'
 import { listSummaries, locateSession, previewSession, type SessionSource, type SessionSummary } from '../sessions/index.js'
 import { openStepToolCallIds, runAsSideBranch, runSideQuestion, splitUnresolvedToolCalls, wrapSideQuestion, type InitiatorScope } from '../sideQuestion.js'
 import { beginListingSnapshot, readListingSnapshot } from '../sessions/snapshot.js'
@@ -25,14 +31,16 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 
 const PREVIEW_ENTRIES = 8
+const ARCHIVE_JOB_WAIT_MS = 5000
 
 type Capture = DshBindingCapture
 type Binding = Pick<DshChannelBinding, 'agent' | 'capture' | 'isCurrent'>
 
 /** Session-scoped metadata, persistence queries, and tool-less LLM reads. */
 export function createSessionMetadataActions(ctx: Context, deps: {
-  owner: Pick<ChannelOwner, 'current' | 'signal' | 'own'>
+  owner: Pick<ChannelOwner, 'assertActive' | 'current' | 'signal' | 'own'>
   binding: Binding
+  newSession(): Promise<boolean>
   provider(): string
   model(): string
   /** The browser's current workspace, prioritized during a cold listing. */
@@ -54,10 +62,7 @@ export function createSessionMetadataActions(ctx: Context, deps: {
   // The public registry-global getter is independent of workspace sessionIds:
   // archived sessions deliberately retain their workspace accounting slot.
   const archiveProjection = (): ((row: SessionSummary) => SessionSummary) => {
-    const registry = ctx.get('workspaceRegistry') as { readonly archivedSessionIds?: readonly string[] } | undefined
-    // Older hosts lack this capability. A present getter that throws must
-    // reject the listing rather than masquerading as an empty archive set.
-    const archived = new Set(registry?.archivedSessionIds ?? [])
+    const archived = new Set(archivedSessionIds(ctx))
     return row => ({ ...row, archived: archived.has(row.id) })
   }
 
@@ -127,6 +132,8 @@ export function createSessionMetadataActions(ctx: Context, deps: {
   }
 
   const preview = async (sessionId: string) => {
+    const refusal = archivedSessionRefusal(ctx, sessionId)
+    if (refusal !== undefined) throw new Error(refusal.error)
     const capture = deps.binding.capture()
     const source = persistence()
     if (!source) return []
@@ -292,7 +299,77 @@ export function createSessionMetadataActions(ctx: Context, deps: {
     return true
   }
 
+  const registry = ctx.get('workspaceRegistry') as WorkspaceRegistry | undefined
+  // Standalone DSH has no Web session controller. A late child settlement
+  // can still wake a resident Agent after the registry commits the archive.
+  if (typeof registry?.archiveSession === 'function') {
+    deps.owner.own(ctx.on('agent/pre-step', ({ agent }, next) =>
+      archivedSessionIds(ctx).includes(agent.session.id) ? Promise.resolve({ kind: 'reject' as const }) : next()))
+  }
+  const changeArchive = async (write: () => Promise<void>): Promise<void> => {
+    deps.owner.assertActive()
+    await write()
+    if (!deps.owner.current()) return
+    listing.invalidate()
+    deps.emit()
+  }
+  const sessionArchive = typeof registry?.unarchiveSession === 'function' ? {
+    ...(typeof registry.archiveSession === 'function' && {
+      async archive(sessionId: string, stopActivity = false): Promise<SessionArchiveResult> {
+        const capture = deps.binding.capture()
+        const isAttached = sessionId === capture.agent.session.id
+        const jobs = stopActivity && isAttached ? ctx.get('jobs') as JobsRuntime | undefined : undefined
+        const jobWait = new AbortController()
+        const wait = jobs?.wait?.bind(jobs)
+        // The Host marks a job as collected if a controller is waiting at
+        // settlement. Register before the archive requests cancellation so
+        // its completion notice cannot wake the session we're leaving.
+        const settlingJobs = jobs === undefined || wait === undefined ? undefined : Promise.allSettled(
+          jobs.list(sessionId)
+            .filter(job => job.owner === sessionId && (job.status === 'running' || job.status === 'stopping'))
+            .map(job => wait(job.id, ARCHIVE_JOB_WAIT_MS, sessionId, withOwnerSignal(jobWait.signal))),
+        )
+        try {
+          await changeArchive(() => registry.archiveSession(SessionId(sessionId), { stopActivity }))
+        } catch (error) {
+          jobWait.abort()
+          // Old Hosts can omit this export, and a Host can load its own
+          // copy of the workspace package. The service names its refusal.
+          if (!(error instanceof Error) || error.name !== 'WorkspaceActiveSessionError') throw error
+          return {
+            kind: 'active',
+            activity: (error as WorkspaceActiveSessionError).activity.map(({ kind, items }) => ({
+              kind, labels: items?.map(item => item.label ?? item.id) ?? [],
+            })),
+          }
+        }
+        if (settlingJobs !== undefined) await settlingJobs
+        if (!deps.owner.current()) return { kind: 'archived' }
+        if (readResumeTarget() === sessionId) clearResumeTarget()
+        if (!isAttached || !current(capture)) return { kind: 'archived' }
+        try {
+          if (stopActivity) {
+            // Child cancellation is asynchronous. Join its settlement
+            // before checking parent idle so the wake cannot race /new.
+            const subagents = ctx.get('subagents', false) as SubagentsServiceView | undefined
+            await subagents?.waitForTreeWork?.(capture.agent)
+            if (!current(capture)) return { kind: 'archived' }
+            await capture.agent.whenIdle()
+            if (!current(capture)) return { kind: 'archived' }
+          }
+          const switched = await deps.newSession()
+          return { kind: 'archived', current: switched ? 'switched' : 'attached' }
+        } catch (error) {
+          ctx.logger.warn('dsh-tui: failed to leave archived session %s: %o', sessionId, error)
+          return { kind: 'archived', current: 'attached' }
+        }
+      },
+    }),
+    unarchive: (sessionId: string) => changeArchive(() => registry.unarchiveSession(SessionId(sessionId))),
+  } : undefined
+
   return {
+    sessionArchive,
     cachedSessions, listSessions: listing.listSessions, previewSession: preview, listSkills, describeCredential,
     sideQuestion, recapRecent, setResumeTarget: writeResumeTarget,
     renameSession, setSessionColor, deleteSession, renameSessionTo,

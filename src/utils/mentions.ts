@@ -42,6 +42,9 @@ const isBoundary = (ch: string | undefined): boolean =>
 /** Line-suffix shape: `#L7` or `#L7-9`, anchored at the token end. */
 const LINE_SUFFIX = /#L(\d+)(?:-(\d+))?$/
 
+// A canonical DSH session link is expanded by the host's pre-step hook.
+const SESSION_MENTION = /@\[(?:\\.|[^\\\]])*\]\(dsh-session:[A-Za-z0-9_-]+\)/uy
+
 interface LineRange {
   path: string
   literal: string
@@ -77,6 +80,13 @@ export function extractMentions(text: string): MentionToken[] {
     if (at === -1) break
     index = at + 1
     if (!isBoundary(text[at - 1])) continue // email-style `a@b`, mid-token
+    if (text[at + 1] === '[') {
+      SESSION_MENTION.lastIndex = at
+      if (SESSION_MENTION.test(text)) {
+        index = SESSION_MENTION.lastIndex
+        continue
+      }
+    }
     if (text[at + 1] === '"') {
       const close = text.indexOf('"', at + 2)
       if (close === -1) continue // unterminated quote — not a mention

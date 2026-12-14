@@ -221,6 +221,7 @@ function toFieldPart(field: TuiStatusFieldEntry): FieldPart {
 export function StatusLine({
   channel,
   selectionActive = false,
+  messageFeedbackAvailable = false,
   helpOpen = false,
   backendMode,
   modelPicker,
@@ -231,6 +232,7 @@ export function StatusLine({
 }: {
   channel: Channel
   selectionActive?: boolean
+  messageFeedbackAvailable?: boolean
   helpOpen?: boolean
   /** Plugin footer fields (`tuiStatus.setField`), already normalized by the
    *  adapter. They join the existing left/right groups in three slots —
@@ -657,7 +659,7 @@ const selectionBadge = formatSelectionBadge(channel.selection)
   ]
 
   const hint = selectionActive
-    ? t('statusline-hint-select')
+    ? t(messageFeedbackAvailable ? 'statusline-hint-message-feedback' : 'statusline-hint-select')
     : channel.working
       // An interrupt already requested but not yet converged: "esc to
       // interrupt" would promise an action the channel ignores by contract

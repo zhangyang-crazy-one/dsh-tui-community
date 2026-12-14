@@ -67,6 +67,12 @@ export interface PluginArtifact {
 /** What the profile's compatibility file currently exempts. */
 export type VersionExemptions = ReturnType<PluginManagerView['listVersionExemptions']>
 
+interface MarketSelection {
+  readonly name: string
+  readonly version: string
+  readonly update?: { readonly from: string; readonly kind: 'git' | 'registry' }
+}
+
 /** Stable display shape across the host's peers → requirements rename. */
 export type IncompatiblePackage = Pick<IncompatiblePlugin, 'name' | 'version' | 'runtimeVersion'> & {
   readonly peers: Readonly<Record<string, string>>
@@ -90,6 +96,7 @@ export type PluginInstallStep =
      * "not readable yet" — the pane then shows no list.
      */
     readonly grants: GrantPlan | undefined
+    readonly market?: { readonly source: string; readonly from?: string }
   }
   /**
    * A registry package landed with declared permissions that are not granted
@@ -140,6 +147,8 @@ export interface PluginInstallFlowOptions {
   readonly profileName?: string | undefined
   /** The registry asked first. */
   readonly registry?: Registry | undefined
+  /** An indexed version installs disabled, with its manifest checked by the host. */
+  readonly marketSelection?: MarketSelection | undefined
   /** The live grant store: evaluates what is granted, and which names this host knows. */
   readonly grants?: GrantStore | undefined
   /** The declaration of a package that is still a directory on this machine, by directory. */
@@ -236,7 +245,7 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
   const logTail: string[] = []
   let stopped = false
   /** Writes already handed to the service: cancellation must await their settlement. */
-  let activeInstall: Promise<ChangeResult> | undefined
+  let activeInstall: Promise<unknown> | undefined
   let activeExemption: Promise<ChangeResult> | undefined
   /**
    * The one cancellation in flight. A repeated Esc waits for the same rollback
@@ -448,11 +457,13 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
     // the person WROTE — not the one the registry resolved: a bare name means
     // "latest" at install time, which is not the pinned artifact, and a range or
     // a tag is not one either (`tui-profile/feed/README.md`).
-    const trust = firstPartyVerdict(options.feed, {
-      name: read.name,
-      version: writtenVersionOf(options.spec, read.name),
-      kind: read.kind,
-    })
+    const trust: FirstPartyVerdict = options.marketSelection
+      ? { kind: 'third-party', reason: 'unverifiable-source' }
+      : firstPartyVerdict(options.feed, {
+        name: read.name,
+        version: writtenVersionOf(options.spec, read.name),
+        kind: read.kind,
+      })
     if (trust.kind === 'first-party') {
       emit([t('plugins-install-trusted', { name: cell(trust.entry.name), version: cell(trust.entry.version) })])
     }
@@ -471,7 +482,13 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
     // case with nothing to ask about — that is what skipping the trust
     // confirmation means. It does not skip the ledger or the list.
     if (trust.kind === 'first-party' && notice.kind === 'declared') return { kind: 'done' }
-    return { kind: 'confirm', artifact: read, trust, notice, grants: grantPlan }
+    const market = options.marketSelection
+    return {
+      kind: 'confirm',
+      artifact: market === undefined ? read : { ...read, name: market.name, version: market.version },
+      trust, notice, grants: grantPlan,
+      market: market === undefined ? undefined : { source: cell(options.registry ?? options.spec), from: market.update?.from },
+    }
   }
 
   /**
@@ -489,6 +506,39 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
     }
   }
 
+  async function updateMarketBundle(selection: MarketSelection, update: NonNullable<MarketSelection['update']>): Promise<PluginInstallStep> {
+    const manager = options.manager
+    if (!manager.updateBundle) {
+      emit([t('plugins-market-update-unavailable')])
+      return { kind: 'done' }
+    }
+    try {
+      const request = manager.updateBundle(selection.name, selection.version, {
+        requestId, registry: options.registry,
+        ...update.kind === 'git' ? { spec: options.spec } : {},
+      })
+      activeInstall = request
+      const outcome = await request
+      if (outcome.result.application === 'failed') {
+        emit([t('plugins-market-update-failed', { reason: failureReasonOf(outcome.result) })])
+      } else if (outcome.result.application !== 'cancelled') {
+        emit([t('plugins-market-updated', { name: cell(selection.name), version: cell(outcome.to) })])
+        if (outcome.result.application === 'restart-required') emit([t('plugins-install-restart-hint')])
+      }
+      if (outcome.restore !== undefined) {
+        emit([outcome.restore.application === 'failed' || outcome.restore.application === 'cancelled'
+          ? t('plugins-market-restore-failed', { version: cell(outcome.from), reason: failureReasonOf(outcome.restore) })
+          : t('plugins-market-restored', { version: cell(outcome.from) })])
+      }
+    } catch (error) {
+      emit([t('plugins-market-update-failed', { reason: cell(error instanceof Error ? error.message : error) })])
+    } finally {
+      activeInstall = undefined
+      flushLogTail()
+    }
+    return { kind: 'done' }
+  }
+
   /** Install, then turn the service's own result into the next step. */
   async function run(): Promise<PluginInstallStep> {
     const read = artifact
@@ -499,6 +549,8 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
     // pane waited for an answer: re-check here, not only at `begin()`.
     const refused = refuseWhileBusy()
     if (refused !== undefined) return refused
+    const market = options.marketSelection
+    if (market?.update) return updateMarketBundle(market, market.update)
     // Grant first, install second: `installBundle` applies or reloads the
     // plugin as part of the run, and a plugin that activates before its grants
     // are on disk negotiates as `waiting_authorization` — registered, but kept
@@ -511,10 +563,12 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
       const installOptions: InstallBundleOptions = {
         requestId,
         ...options.registry === undefined ? {} : { registry: options.registry },
+        ...market === undefined ? {} : { enabled: false, saveExact: true, expected: { name: market.name, version: market.version } },
         ...approvedBuilds === undefined ? {} : { approvedBuilds: [...approvedBuilds] },
       }
-      activeInstall = options.manager.installBundle(installSpec, installOptions)
-      result = await activeInstall
+      const installation = options.manager.installBundle(installSpec, installOptions)
+      activeInstall = installation
+      result = await installation
     } catch (error) {
       emit([t('plugins-install-failed', { reason: cell(error instanceof Error ? error.message : String(error)) })])
       await rollbackGrant(grantWrite)
@@ -581,6 +635,10 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
       ...result.application === 'restart-required' ? [t('plugins-install-restart-hint')] : [],
     ])
     await reportDrift()
+    if (options.marketSelection !== undefined) {
+      emit([t('plugins-market-enable-installed', { bundle: cell(bundle) })])
+      return { kind: 'done' }
+    }
     // The declaration of a registry package was not readable before it landed.
     // It is now: offer the list once, or finish when everything it asks for is
     // already granted (a default-allow permission needs no rule).
@@ -669,6 +727,11 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
     async begin() {
       const refused = refuseWhileBusy()
       if (refused !== undefined) return refused
+      const market = options.marketSelection
+      if (market?.update) {
+        artifact = { name: market.name, version: market.version, kind: market.update.kind, bundle: true, registry: options.registry ?? null }
+        return route(artifact)
+      }
       const read = await inspect()
       if (read === undefined) return { kind: 'done' }
       // The read can take a moment (a registry round trip): a cancel that lands
@@ -761,7 +824,7 @@ export function createPluginInstallFlow(options: PluginInstallFlowOptions): Plug
  */
 export function createPluginInstallEntry(
   ctx: Context,
-  options: { readonly profileName?: string | undefined; readonly ownVersion?: string | undefined } = {},
+  options: Pick<PluginInstallFlowOptions, 'profileName' | 'ownVersion' | 'registry' | 'marketSelection'> = {},
 ): (args: string, sink: PluginInstallSink) => PluginInstallFlow | undefined {
   return (args, sink) => {
     const parsed = parsePluginArgs(args)
@@ -776,6 +839,8 @@ export function createPluginInstallEntry(
       manager,
       events: pluginInstallEvents(ctx),
       spec: parsed.spec,
+      registry: options.registry,
+      marketSelection: options.marketSelection,
       // Read once per install: the feed is a packaged file, and a request that is
       // never made should never touch the disk.
       feed: loadFirstPartyFeed(),

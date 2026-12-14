@@ -57,6 +57,7 @@ export const CHANNEL_METHOD_FEATURES: Readonly<Record<string, string>> = Object.
   commandCompletions: 'commands',
   runExternalCommand: 'commands',
   runWorkspaceCommand: 'workspaces',
+  openInApp: 'workspaces',
   listWorkspaces: 'workspaces',
   listWorkspaceRegistry: 'workspaces',
   removeWorkspace: 'workspaces',

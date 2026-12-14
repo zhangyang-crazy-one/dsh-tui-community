@@ -27,6 +27,16 @@
 - id: dsh-tui-workspaces
   name: '@deepseek-harness-tui/dsh-tui/workspaces'
 
+- id: dsh-tui-session-reference
+  name: '@deepseek-ai/dsh-session-reference'
+  disabled: !!js >-
+    (() => {
+      const require = process.getBuiltinModule('node:module').createRequire(ctx.baseUrl)
+      try { require.resolve('@deepseek-ai/dsh-session-reference/package.json') } catch { return true }
+      for (const entry of ctx.loader.entries()) if (entry.options.name === '@deepseek-ai/dsh-session-reference' && entry.options.id !== 'dsh-tui-session-reference' && !entry.disabled) return true
+      return false
+    })()
+
 - id: dsh-tui-command-trees
   name: '@deepseek-harness-tui/dsh-tui/command-trees'
 

@@ -52,6 +52,7 @@ const env = { NODE_ENV: 'production', ...process.env }
 
 const GROUPS = {
   'render-scroll': [
+    ['verify-message-feedback', ['node', '--import', 'tsx/esm', 'scripts/verify-message-feedback.tsx']],
     ['verify-image-inspection', ['node', '--import', 'tsx/esm', 'scripts/verify-image-inspection.tsx']],
     ['verify-terminal-images-sixel', ['node', '--import', 'tsx/esm', 'scripts/verify-terminal-images-sixel.tsx']],
     ['verify-sixel-cursor-heal', ['node', '--import', 'tsx/esm', 'scripts/verify-sixel-cursor-heal.tsx']],
@@ -494,6 +495,8 @@ const GROUPS = {
     ['verify-node-runtime', ['node', 'scripts/verify-node-runtime.mjs']],
     ["verify-launcher", ['node', 'scripts/verify-launcher.mjs']],
     ['verify-launcher-probe', ['node', 'scripts/verify-launcher-probe.mjs']],
+    ['verify-terminal-handoff', ['node', 'scripts/verify-terminal-handoff.mjs']],
+    ['verify-browser-handoff', ['node', 'scripts/verify-browser-handoff.mjs']],
 // 包入口与启动器不继承工作区的 React 开发模式；专用调试开关仍可启用。
     ['verify-production-react', ['node', 'scripts/verify-production-react.mjs']],
 // 本包入口的路由：内核判定排序、profile 补丁的 backend 钉、重启 argv、宿主 dsh 查找。
@@ -566,6 +569,7 @@ const GROUPS = {
 // 后再单独登记。
   ],
   'session-workspace': [
+    ['verify-open-in-app', ['node', '--import', 'tsx/esm', 'scripts/verify-open-in-app.ts']],
     ["verify-backend-startup", ['node', '--import', 'tsx/esm', 'scripts/verify-backend-startup.ts']],
 // D-1 装配点（backend-assembly.ts）：profile 声明的已装 bundle 的 `x-dsh-tui` Backend 声明变成
 // 注册表条目——真 Cordis 组合 + 假 profile/假 bundle：五态（compatible / degraded 记待决 /
@@ -627,6 +631,7 @@ const GROUPS = {
 // `ctx.pluginManager` 缺席或失败时诊断照旧并给出原因。另有切会话栅栏：`/plugin` 与
 // `/agents` 的报告迟到时不得落进新会话。插件服务是夹具，不跑包管理器。
     ["verify-plugin-manager-chat", ['node', '--import', 'tsx/esm', 'scripts/verify-plugin-manager-chat.tsx']],
+    ["verify-plugin-market", ['node', '--import', 'tsx/esm', 'scripts/verify-plugin-market.ts']],
 // 授权生命周期（P1–P4）：写入器语义（ensure/revoke/forget、损坏拒写、原子写、undo）
 // 与真流程的顺序（先授后装、enable 先授、disable 后撤、remove 写前捕获 + 后 forget）、
 // 同 id 继承回归、面板清单渲染。两条都不挂 Cordis、不跑包管理器，授权文件只落临时目录。
@@ -674,6 +679,7 @@ const GROUPS = {
 // approval 行；裸组合与 profile patch 的 policy 表达式逐场景同值
 // （ask / never / win32 never），两个入口语义不漂移。
     ["verify-cordis-approval", ['node', 'scripts/verify-cordis-approval.mjs']],
+    ["verify-shared-interactions", ['node', '--test', 'scripts/verify-shared-interactions.mjs']],
 // 工作状态现在由 dsh-working-activity 插件的 session projection 拥有：本 app 只读，
 // 不再在进程内折叠。这条静态门禁钉住「唯一 owner」——没有 tracker、没有 status
 // import、没有 sidecar、channel 层不转发活动信号也不持 tick。
@@ -1041,6 +1047,7 @@ const GROUPS = {
     ["verify-agent-teams-compat-0.2.0", ['node', '--import', 'tsx/esm', 'scripts/verify-agent-teams-compat-0.2.0.ts']],
 // 团队消息气泡渲染（#1241）：发送者行 + 悬挂缩进正文，常规与窄终端宽度、宽字符下不越界。
     ["verify-team-message-bubble", ['node', '--import', 'tsx/esm', 'scripts/verify-team-message-bubble.tsx']],
+    ["verify-user-text-secrets", ['node', '--import', 'tsx/esm', 'scripts/verify-user-text-secrets.tsx']],
 // 代理面板的团队模式（#1241 第二阶段）：名单与子代理行按 id 合并、状态合成（跑完的
 // teammate 是空闲而非完成、failed phase 优先）、只读任务板与失败横幅、rc.2 Team off 的
 // 标题与只读说明；整屏与侧栏、窄宽度与宽字符成员名下不越界，只在名单里的成员不进详情。
@@ -1049,6 +1056,7 @@ const GROUPS = {
 // subagent / subagent_fork、plugin-manager/changed 后 store 随服务清空与恢复、隐藏时提示、
 // /plugin disable 团队 bundle 的确认）；rc.2 选择宿主走 /team on|off -> setEnabled(root)、
 // 运行中子代理先确认（off force）、写失败与取不到根 Agent 的降级。
+    ["verify-cordis-plugins", ['node', '--import', 'tsx/esm', 'scripts/verify-cordis-plugins.ts']],
     ["verify-team-mode", ['node', '--import', 'tsx/esm', 'scripts/verify-team-mode.ts']],
 // Real scoped registries: no recursive masks, preset restoration, Teams and unbound agents.
     ['verify-tool-scope', ['node', '--import', 'tsx/esm', 'scripts/verify-tool-scope.ts']],
@@ -1065,6 +1073,7 @@ const GROUPS = {
 // inline 无指针事件，块是那里读全文的唯一路径，旧的单行 toast 会折叠并截断它。
     ['verify-goal-display', ['node', '--import', 'tsx/esm', 'scripts/verify-goal-display.mjs']],
     ['verify-plugin-command-output', ['node', '--import', 'tsx/esm', 'scripts/verify-plugin-command-output.mjs']],
+    ["verify-session-zip", ['node', '--import', 'tsx/esm', 'scripts/verify-session-zip.ts']],
     ["verify-channel-goal-todo", ['node', '--import', 'tsx/esm', 'scripts/verify-channel-goal-todo.mjs']],
 // 目标预算与后端中立的 /goal（goals 能力）：语法（--budget 50k、控制词、无效预算）、
 // 「已用 12.3k / 50k tokens · 4m」中英文读数、能力快照（有能力才提供 /goal，无能力即
@@ -1618,6 +1627,8 @@ const GROUPS = {
 // 插件场景渲染崩溃边界：Thrower 场景必须被 PluginSceneBoundary 接住——
 // onError 精确一次、崩溃场景停止绘制、进程存活；健康场景不受影响。
     ["verify-plugin-scene-boundary", ['node', '--import', 'tsx/esm', 'scripts/verify-plugin-scene-boundary.tsx']],
+    ["verify-schedules-panel", ['node', '--import', 'tsx/esm', 'scripts/verify-schedules-panel.tsx']],
+    ["verify-schedule-connection", ['node', 'scripts/verify-schedule-connection.mjs']],
 // ctx.tuiPanels 全链（§18 Phase 6）：准入/前缀 id/预算/重复 id ledger/
 // open 限速/跨插件所有权/订阅过滤/崩溃禁用/释放撤下 + 无头渲染冒烟
 // （插件面板抛错出错误卡、3 次崩溃出禁用卡、Chat 侧不受影响）。

@@ -30,6 +30,8 @@ dsh-tui   # 或短别名 dst
 
 启动后通过 `/auth`、`/provider` 登录账号（或配置 `DEEPSEEK_API_KEY`），有更新时输入 `/update` 一键对齐整套版本。详见 [安装与快速开始](docs/getting-started.md)。
 
+DeepSeek 通知带有账号操作时，按 `A` 或点击该操作可查看账号资料和余额。按 `Esc` 返回通知，再按一次关闭通知。
+
 > **Windows 安全提示**：Windows 默认 profile 策略为 `danger-full-access` 且免审批，操作敏感凭证或不可信仓库前请先收紧权限。详见 [权限与安全边界](docs/architecture.md#权限与安全边界)。
 
 <br>
@@ -84,10 +86,38 @@ dsh-tui   # 或短别名 dst
 | `dsh-tui` / `dst` · `dst -p "任务"` | 启动 TUI · 无界面自动化 CLI（[自动化 CLI](docs/cli.md)） |
 | `dsh-tui update` · `doctor` · `safe` | 一键对齐版本 · 环境体检 · 只读诊断与救援 profile |
 | `dsh-tui migrate [agent]` | 只读导入 Claude Code / Codex / OMP / zcode / Grok Build 对话 |
+| `dsh-tui browser --session ID [--tab ID]` | 通过手动启用的本机套接字[列出或接续 Desktop 活动浏览器标签](docs/interaction.md#接续-desktop-活动浏览器标签) |
+| `/changes` | 按回合查看修改过的文件，选中文件查看差异 |
+| `/cordis` | 管理当前会话的动态 Cordis 插件 |
+| `/export zip` | 在会话工作区打包 DSH 日志、子会话日志和引用附件 |
 | `/model` `/kernel` `/resume` `/team` `/settings` | 模型与推理强度 · 切内核 · 统一会话管理 · Agent Teams · 设置 |
+| `/schedules` | 管理当前 DSH 宿主的自动化任务，也可[将面板和模型工具接入 Desktop](docs/interaction.md#管理-desktop-自动化任务) |
+| `@` | 补全工作区路径。DSH 宿主提供会话引用时，也可附上其他会话的快照 |
+| `/open-in` | 从宿主检测到的应用中选择一个，打开当前 DSH 会话的工作目录 |
+| `/jobs` | 后台作业的实时输出与状态 · 连按两次 `k` 停止 |
+| `@path` / `@path#L2-4` | 附加文件快照或指定行。DSH Desktop 打开同一会话后，可在 Trajectory 中查看快照。 |
+| `dsh-tui terminal` | 列出或继续使用已启用接续插件的 [Desktop 活动终端](docs/interaction.md#接续-desktop-活动终端) |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | 侧栏面板 · 展开详情 · 项目历史搜索 · 时间回溯 · 全部快捷键 |
+| `Shift+↑` · `f` | 选中已完成的助手回复，在 DSH 宿主提供服务时打开消息反馈 |
+
+消息反馈可查看当前评级、提交好评或差评，以及撤销评级。提交时可选分类、填写说明。配有 `@deepseek-ai/dsh-message-feedback` 的 DSH profile 与 Desktop 通过会话日志共享评级。
+| `Ctrl+A` → `Transcript` | 在 DSH 后端查看子代理已落盘的输入、回复、工具活动和回合错误 |
+| 计划评审中的 `PgUp` / `PgDn` | 翻阅计划正文 |
+
+在 DSH 的 `/resume` 中，按 `Ctrl+Y` 或点击筛选，切换未归档、全部和仅归档会话。在归档行按 `Ctrl+U` 或点击**取消归档**，再按 Enter 打开。
+在会话列表中按 `Ctrl+D` 可归档选中的会话。宿主发现运行中的工作时，会另请确认是否停止并归档。归档当前会话后会打开新会话，DSH 保留原对话记录。取消归档前，宿主会拦截该会话的新模型请求，包括子代理结束通知触发的请求。
+
+在 `/settings` → `Shortcuts` 设置**新建会话快捷键**，即可从启动页或聊天页执行 `/new`。
+
+TUI 与 Web 使用同一个 DSH 宿主时，两端都可以处理同一条审批、问卷或计划评审。
+
+如果其他 DSH 进程占用会话，请先在原进程处理待审批请求并释放会话，再从 `/resume` 选中原会话，或用原 ID 重试 `dsh-tui --resume <id>`。请保留会话和锁文件。
+
+Linux 下复制选区后可以直接退出 TUI，剪贴板工具会继续提供复制的文本。
 
 完整命令、Mermaid / LaTeX / Kitty 与 Sixel 图像渲染（无图形协议时对话缩略图自动回退为彩色半块字符）、通知与鼠标交互见 [交互与命令](docs/interaction.md) · [使用说明](docs/user-guide.md)。
+
+已发送的提示词和队列预览会遮挡 DSH Desktop 能识别格式的凭据。在全屏模式点击「显示凭据」或「隐藏凭据」。按 `Shift+↑` 进入消息选择并选中该提示词后，可以用 `←`、`→` 选择凭据，再按 `s` 显隐。遮挡只作用于显示文本，会话日志和模型输入保留原文。
 
 ## 插件生态
 
@@ -98,6 +128,19 @@ dsh-tui   # 或短别名 dst
 /plugin install https://github.com/exam/ple.git
 /plugin install @scope/package@1.2.3
 ```
+
+DSH 提供实验性插件索引 bundle 时，可以启用它并使用与 Desktop 相同的 profile 索引。
+
+```sh
+/plugin enable @deepseek-ai/dsh-experimental-plugin-market-bundle
+/plugin market add https://example.com/index.json
+/plugin market search https://example.com/index.json queue
+/plugin market show https://example.com/index.json @scope/package
+/plugin market install https://example.com/index.json @scope/package 1.2.3
+/plugin market update https://example.com/index.json @scope/package 1.3.0
+```
+
+`/plugin market` 列出当前索引和命令。搜索支持分类、标签、排序、分页和刷新。TUI 确认流程按选定版本安装，优先使用索引提供的安装源。安装后默认停用，使用 `/plugin enable <package>` 启用。宿主支持更新时，索引更新会沿用现有启用状态。Git 更新须使用已安装插件的同一仓库和包目录中的提交。
 
 ## 文档导航
 

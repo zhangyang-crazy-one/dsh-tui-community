@@ -32,7 +32,7 @@ import { presetDeprecationMessage, takePresetDeprecationNotices } from '../prese
 import type { ChannelUi as Channel } from '../adapter/channel/ui-policy.js'
 import { sessionCwdMatches, type ChatRow, type ComposerImageRef, type EffortOption, type ExternalCommandOutcome, type PermissionPresetSnapshot, type PresetOption, type SkillInfo } from '../dsh-adapter/channel.js'
 import type { QuestionStore } from '../channel/questions.js'
-import { TuiDialogStore } from '../dsh-adapter/dialogs.js'
+import { DIALOG_DEFAULT_TIMEOUT_MS, TuiDialogStore } from '../dsh-adapter/dialogs.js'
 import { TuiStatusStore, type TuiStatusViewUi } from '../dsh-adapter/status.js'
 import { ActivityStore, useActivity } from '../dsh-adapter/activity-store.js'
 import type { TranscriptImage } from '../dsh-adapter/transcript-images.js'
@@ -47,6 +47,7 @@ const MATH_PREVIEW_MAX_COLUMNS = 480
 const MATH_PREVIEW_MAX_ROWS = 64
 import type { TuiShortcutHost } from '../dsh-adapter/shortcuts.js'
 import type { TuiMentionHost } from '../dsh-adapter/mention-providers.js'
+import type { CompleteSessionMentions } from '../adapter/ports/channel-catalog.js'
 import type { TuiThemeHost } from '../dsh-adapter/themes.js'
 import type { TuiRewindMode } from '../dsh-adapter/extension-events.js'
 import type { runOAuthLogin as RunOAuthLoginFn, runProviderWizard as RunProviderWizardFn, ProviderWizardOutcome } from '../dsh-adapter/providerWizard.js'
@@ -144,6 +145,7 @@ import { clearOnboardingDraft } from '../onboardingDraft.js'
 import { markOnboardingDone } from '../onboardingPrefs.js'
 import { Launchpad, launchpadVisible, type LaunchpadAction } from './Launchpad.js'
 import { resolveLaunchpadActions } from '../components/launchpadActions.js'
+import { maskUserText } from '../components/messages/userTextSecrets.js'
 import { appendHistory } from '../history.js'
 import { isBootSafeCommand, isHiddenCommandName, isLocalCommandName, isUnavailableLocalCommand, parseCommandName } from '../commands.js'
 import { extendTrajectory, projectWave, type TrajBuild } from '../dsh-adapter/trajectory/index.js'
@@ -286,8 +288,10 @@ const PluginInstallPane = createLazyView(() => import('../components/PluginInsta
 const PluginManagePane = createLazyView(() => import('../components/PluginManagePane.js').then(m => m.PluginManagePane))
 const SdkInstallWizard = createLazyView(() => import('../components/SdkInstallWizard.js').then(m => m.SdkInstallWizard))
 const RecapPanel = createLazyView(() => import('../components/RecapPanel.js').then(m => m.RecapPanel))
+const ChangesPanel = createLazyView(() => import('../components/ChangesPanel.js').then(m => m.ChangesPanel))
 const TipsPanel = createLazyView(() => import('../components/TipsPanel.js').then(m => m.TipsPanel))
 const FileActionsPanel = createLazyView(() => import('../components/FileActionsPanel.js').then(m => m.FileActionsPanel))
+const MessageFeedbackPanel = createLazyView(() => import('../components/MessageFeedbackPanel.js').then(m => m.MessageFeedbackPanel))
 const BtwPanelFallback = createLazyView(() => import('../components/BtwPanel.js').then(m => m.BtwPanelFallback))
 const GoalTodoPanel = createLazyView(() => import('../components/GoalTodoPanel.js').then(m => m.GoalTodoPanel))
 const LoadedContextPanel = createLazyView(() => import('../components/LoadedContextPanel.js').then(m => m.LoadedContextPanel))
@@ -518,12 +522,8 @@ function searchableText(row: ChatRow): string {
 let fallbackApprovalStore: PermissionStore | undefined
 
 /**
- * Shared inert extension stores for hosts that render Chat without the
- * dsh-tui-extensions row (headless verify scripts, bare embeds). Never
- * written, so plugin dialogs/status contributions never mount and
- * no shortcut ever matches.
+ * Inert extension status store shared by hosts without the extension row.
  */
-let fallbackDialogStore: TuiDialogStore | undefined
 let fallbackStatusStore: TuiStatusStore | undefined
 /** Standalone mounts (tests, bare embeds) without the composition root's store. */
 let fallbackActivityStore: ActivityStore | undefined
@@ -551,6 +551,7 @@ export function Chat({
   activityStore,
   extensionShortcuts,
   extensionMentions,
+  completeSessionMentions,
   themeHost,
   onExit,
   onUpdate,
@@ -562,6 +563,7 @@ export function Chat({
   onResolveSdkInstall,
   onPluginInstall,
   onPluginManage,
+  onCordisCommand,
   onTeamCommand,
   kernelPinned,
   fullscreen = false,
@@ -601,6 +603,7 @@ export function Chat({
   extensionShortcuts?: TuiShortcutHost
   /** Plugin `@` completion providers; absent, `@` completes files only. */
   extensionMentions?: TuiMentionHost
+  completeSessionMentions?: CompleteSessionMentions
   /** Optional runtime theme host; static JSON themes work without it. */
   themeHost?: TuiThemeHost
   onExit: () => void
@@ -676,6 +679,7 @@ export function Chat({
    * service is not mounted. `undefined` on a backend without it.
    */
   onTeamCommand?: (args: string, sink: TeamCommandSink) => Promise<readonly string[]>
+  onCordisCommand?: (dialogs: TuiDialogStore) => Promise<readonly string[]>
   /** 启动参数（Config 行 / DSH_TUI_BACKEND）压过了记忆：选择器明说。 */
   kernelPinned?: boolean
   /**
@@ -791,8 +795,9 @@ export function Chat({
   // select/confirm/input request parks here until the panel settles it.
   // Priority sits right below the approval panel (a gated tool outranks a
   // plugin's question) and above the questionnaire. Hosts without the
-  // extensions row share one inert store that never holds a dialog.
-  const dialogs = extensionDialogs ?? (fallbackDialogStore ??= new TuiDialogStore())
+  // extensions row use a screen-owned queue for built-in prompts.
+  const [localDialogs] = React.useState(() => new TuiDialogStore())
+  const dialogs = extensionDialogs ?? localDialogs
   const subscribeDialogs = React.useCallback(
     (listener: () => void) => dialogs.subscribe(listener),
     [dialogs],
@@ -868,8 +873,13 @@ export function Chat({
     upId: null,
     downId: null,
   })
-  const [selectionActive, setSelectionActive] = React.useState(false)
-  const [selectedId, setSelectedId] = React.useState<number | null>(null)
+  const [selectedId, setSelectedIdState] = React.useState<number | null>(null)
+  const selectedIdRef = React.useRef<number | null>(null)
+  const setSelectedId = React.useCallback((id: number | null) => {
+    selectedIdRef.current = id
+    setSelectedIdState(id)
+  }, [])
+  const selectionActive = selectedId !== null
   const [expandedRows, setExpandedRows] = React.useState<ReadonlySet<number>>(
     () => new Set(),
   )
@@ -1361,7 +1371,7 @@ export function Chat({
     initialStep: { kind: 'done' },
     // 装了半截就关浮层会把 profile 留在半装状态：取消由服务自己结算（回滚）。
     cancelOnClose: flow => flow.cancel(),
-    failureLine: error => t('plugins-install-failed', { reason: cleanScalarText(error, COMMAND_RESULT_CELLS) }),
+    failureLine: error => t('plugins-install-failed', { reason: cleanCommandError(error) }),
     onDone: bumpPluginWriteRevision,
   })
   /** 开始一次安装；`false` 表示这段输入不是 install 形式（或本启动没有服务）。 */
@@ -1991,7 +2001,6 @@ export function Chat({
     setExpanded(false)
     setExpandedRows(new Set())
     setSelectedId(null)
-    setSelectionActive(false)
     setShowAllMessages(false)
     setLoadedContextOpen(false)
     setSearchQuery('')
@@ -3275,13 +3284,13 @@ export function Chat({
     return true
   }
 
-  /** Move the unsent draft to chat, inserting a newline at the launchpad caret. */
-  const newlineLaunchpad = (text: string, cursor: number): void => {
+  /** Move the unsent draft and its staged images to the main composer. */
+  const handoffLaunchpadDraft = (text: string, cursor: number): void => {
     promptDraftRef.current.current = {
       ownerAgentId: String(channel.agentId),
       bindingGeneration: resolveBindingGeneration(channel),
-      value: text.slice(0, cursor) + '\n' + text.slice(cursor),
-      cursor: cursor + 1,
+      value: text,
+      cursor,
       foldBlock: null,
       expanded: false,
       vimEnabled: false,
@@ -3687,7 +3696,6 @@ export function Chat({
           setExpandedRows(new Set())
           setStreamViewToggledRows(new Set())
           setSelectedId(null)
-          setSelectionActive(false)
           setShowAllMessages(false)
           setLoadedContextOpen(false)
           handle?.scrollTo(0)
@@ -3711,7 +3719,6 @@ export function Chat({
         setExpandedRows(new Set())
         setStreamViewToggledRows(new Set())
         setSelectedId(null)
-        setSelectionActive(false)
         return true
       case 'compact': {
         // The TUI's own transaction is the primary path: it owns the
@@ -3944,6 +3951,18 @@ export function Chat({
         backgroundToAgentView()
         return true
       }
+      case 'open-in': {
+        setHelpOpen(false)
+        if (rawInput.trim() !== '') {
+          channel.notify(t('open-in-usage'), { color: 'warning' })
+        } else {
+          void channel.openInApp(async (title, options, signal) => {
+            const selected = await dialogs.ask({ kind: 'select', title, options }, signal, DIALOG_DEFAULT_TIMEOUT_MS)
+            return typeof selected === 'string' ? selected : undefined
+          })
+        }
+        return true
+      }
       case 'workspace': {
         setHelpOpen(false)
         const trimmed = rawInput.trim()
@@ -4112,6 +4131,11 @@ export function Chat({
         setSettingsOpen(true)
         return true
       }
+      case 'schedules': {
+        setHelpOpen(false)
+        if (!channel.openPluginScene('dsh-tui-schedules')) channel.notify(t('schedules-unavailable'))
+        return true
+      }
       case 'continue': {
         // 落地页第四版的 Continue（最高频动作）：继续**最近一条可继续会话**。
         // 数据是真的——`agentViewRows`（含持久化名册，listing 落地后含全部历史）
@@ -4275,6 +4299,20 @@ export function Chat({
         pushPluginReport(rawInput)
         return true
       }
+      case 'cordis': {
+        setHelpOpen(false)
+        if (!onCordisCommand) {
+          channel.pushLocal('/cordis', [t('cordis-unavailable')])
+          return true
+        }
+        const generation = channel.agentBindingGeneration
+        void onCordisCommand(dialogs).catch((error: unknown) => [
+          t('plugins-manage-failed', { reason: cleanCommandError(error) }),
+        ]).then(lines => {
+          if (lines.length && generation === channel.agentBindingGeneration) channel.pushLocal('/cordis', [...lines])
+        })
+        return true
+      }
       case 'team': {
         // `/team`（team-mode.ts）：0.2.2-rc.2 选择宿主执行 on|off 写会话级开关；
         // 旧 bundle 宿主只报告并指向 /plugin enable|disable。
@@ -4295,6 +4333,17 @@ export function Chat({
         return true
       }
       case 'export': {
+        if (rawInput.trim() === 'zip') {
+          const generation = channel.agentBindingGeneration
+          const report = (target: string | null | undefined) => {
+            if (generation !== channel.agentBindingGeneration) return
+            if (target) channel.notify(t('export-saved', { target }))
+            else channel.notify(t(target === undefined ? 'export-zip-unavailable' : 'export-zip-failed'),
+              { color: 'error', timeoutMs: 8000 })
+          }
+          void channel.exportSessionZip().then(report, () => report(null))
+          return true
+        }
         const target = channel.exportSession()
         channel.notify(
           target === null
@@ -4891,6 +4940,10 @@ export function Chat({
         }
         return runExternalCommand(name, rawInput, images, { report: true, onSuccess: requestTaskTimelinePanelOpen })
       }
+      case 'changes':
+        setHelpOpen(false)
+        dispatchOverlay({ type: 'open', overlay: { kind: 'changes' } })
+        return true
       case 'tips':
         setHelpOpen(false)
         dispatchOverlay({ type: 'open', overlay: { kind: 'tips' } })
@@ -4917,15 +4970,12 @@ export function Chat({
   }
 
   // === Message-selection mode (Shift+↑ message actions) ===
-  // NOTE: rows is a live in-place array on the channel (no new reference per
-  // update), so derived lists must be computed per render — a useMemo keyed
-  // on `channel.rows` would freeze at the first empty snapshot forever.
-  // Both lists only feed their respective modes; computing them
-  // unconditionally cost an O(rows) scan + array allocation per render
-  // (every streamed chunk), so they are gated on the consuming mode.
-  const selectableRows = selectionActive
-    ? channel.rows.filter(row => SELECTABLE_KINDS.has(row.kind))
-    : NO_ROWS
+  const selectedRow = selectedId === null ? undefined : channel.rows.find(row => row.id === selectedId)
+  const selectedMessageSeq = selectedRow?.messageSeq
+  const selectedFeedbackTarget = React.useMemo(() => selectedRow === undefined
+    ? undefined
+    : channel.messageFeedbackTarget?.(selectedRow),
+  [channel, channel.sessionId, selectedRow, selectedMessageSeq, selectedRow?.streaming])
 
   // ctrl+r history search: substring match on the query, newest first.
   // The draft lives in the overlay variant; the derived '' while closed
@@ -5271,14 +5321,11 @@ export function Chat({
   }, [searchCurrent])
 
   const enterSelection = () => {
-    setSelectionActive(true)
-    const last = selectableRows[selectableRows.length - 1]
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: empty selectable list
-    setSelectedId(last ? last.id : null)
+    setSelectedId(channel.rows.findLast(row => SELECTABLE_KINDS.has(row.kind))?.id ?? null)
   }
   const moveSelection = (delta: 1 | -1) => {
-    if (selectedId === null) return
-    const index = selectableRows.findIndex(row => row.id === selectedId)
+    const selectableRows = channel.rows.filter(row => SELECTABLE_KINDS.has(row.kind))
+    const index = selectableRows.findIndex(row => row.id === selectedIdRef.current)
     if (index < 0) return
     const next = selectableRows[index + delta]
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: out-of-range index
@@ -5394,6 +5441,7 @@ export function Chat({
     if (
       btwOverlayVisible
       || overlay.kind === 'tips'
+      || overlay.kind === 'changes'
       || (recap !== null && (!recap.auto || recap.expanded))
     ) return
     // The first-run guide owns the whole terminal while it is up: it is a
@@ -5490,13 +5538,10 @@ export function Chat({
     // tree, settings, scenes, dashboards) already claimed the keyboard — those
     // surfaces page their own lists with these keys.
     //
-    // The question/approval/dialog panels deliberately do NOT yield: like the
-    // wheel branch above (whose comment spells this out), those panels mount
-    // BELOW the transcript — replacing the prompt, not covering it — so the
-    // transcript above them stays visible and scrollable while a decision is
-    // pending. The panels bind ↑/↓/Space/Tab/Enter/Esc and never these keys,
-    // so paging cannot steal anything from them.
+    // Plan review has its own paged body. Other prompts, approvals and
+    // dialogs let these keys continue to page the transcript above them.
     if ((key.pageUp || key.pageDown) && fullscreen) {
+      if (questionSnapshot?.question.intent?.kind === 'plan-review') return
       // 焦点在右栏时 PgUp/PgDn 属于活动面板（经侧栏键盘分发）。
       if (helpOpen || sidePanel.focus === 'panel') return
       const overlayModal =
@@ -5534,6 +5579,7 @@ export function Chat({
       }
       return
     }
+    if (overlay.kind === 'message-feedback') return
     if (overlay.kind === 'model') {
       if (actionMatches('sidePanel', input, key) || actionMatches('sidePanelZoom', input, key)) {
         if (sidePanel.handleKey(input, key, event)) return
@@ -6270,6 +6316,11 @@ export function Chat({
       }
       return
     }
+    if (overlay.kind === 'none' && !promptEditorOpen && !selectionActive && actionMatches('newSession', input, key)) {
+      event.stopImmediatePropagation()
+      void runCommand('new')
+      return
+    }
     if (actionMatches('trajectory', input, key)) {
       // The trajectory scene key (default Ctrl+T) opens it at any point in
       // the session.
@@ -6301,19 +6352,34 @@ export function Chat({
       })
       return
     }
-    if (key.shift && key.upArrow && !selectionActive && !helpOpen) {
+    // Adjacent keys can share a render batch. Use the selection updated by
+    // the preceding key before opening an action on a particular message.
+    const activeSelection = selectedIdRef.current
+    if (key.shift && key.upArrow && activeSelection === null && !helpOpen) {
       enterSelection()
-    } else if (selectionActive) {
+      event.stopImmediatePropagation()
+      event.stopImmediatePropagation()
+    } else if (activeSelection !== null) {
       if (key.upArrow) {
         moveSelection(-1)
       } else if (key.downArrow) {
         moveSelection(1)
-      } else if (plainReturn && selectedId !== null) {
-        toggleRowExpanded(selectedId)
+      } else if (plainReturn) {
+        toggleRowExpanded(activeSelection)
+      } else if (input === 'f' && !key.ctrl && !key.meta && !key.super && !event.isPasted) {
+        const row = channel.rows.find(candidate => candidate.id === activeSelection)
+        const target = row === undefined ? undefined : channel.messageFeedbackTarget?.(row)
+        if (target !== undefined) {
+          dispatchOverlay({ type: 'open', overlay: { kind: 'message-feedback', target } })
+        }
       } else if (key.escape) {
-        setSelectionActive(false)
         setSelectedId(null)
+      } else if (activeSelection === selectedId) {
+        // Let the selected row handle its own keys once it has rendered.
+        // During a batched selection change the old row still owns its listener.
+        return
       }
+      event.stopImmediatePropagation()
     } else if (key.escape && promptControllerRef.current?.consumeEscape()) {
       // Local menu/preview/selection/editor Esc stays with the composer even
       // though Chat's global listener runs first. Only an unconsumed Esc
@@ -7007,6 +7073,12 @@ export function Chat({
               />
             </Box>
           )}
+          {overlay.kind === 'message-feedback' && (
+            <MessageFeedbackPanel
+              target={overlay.target}
+              onClose={() => dispatchOverlay({ type: 'close-if', kind: 'message-feedback' })}
+            />
+          )}
           {overlay.kind === 'search' && <TranscriptSearch query={searchQuery} cursorOffset={searchCursor} count={searchCount} current={searchCurrent} />}
     </>
   )
@@ -7117,6 +7189,16 @@ export function Chat({
      * about which session is waiting for input.
      */
     const agentRowOf = (sessionId: string) => agentViewRows.find(row => row.id === sessionId)
+    const finishSupervisorNavigation = () => {
+      suppressLogoIntroRef.current = true
+      setAgentViewReturnId(undefined)
+      setSupervisorOpen(false)
+      // 显式进入另一个会话时收起落地页和会话列表，清掉旧会话的落地页草稿。
+      setLaunchpadOpen(false)
+      setLaunchpadFocus(-1)
+      changeLaunchpadDraft('', 0)
+      repaintTranscript()
+    }
     const supervisorNode = (
       <SessionSupervisor
         channel={channel}
@@ -7130,35 +7212,16 @@ export function Chat({
           const result = await channel.resumeTo(sessionId)
           if (!result.ok) return result
           channel.notify(t('resume-resumed'))
-          suppressLogoIntroRef.current = true
-          setAgentViewReturnId(undefined)
-          setSupervisorOpen(false)
-          // 第七版：明确选中一个会话 = 有意导航（与 Esc「退出」相对）——浏览页
-          // 与盖在它底下的落地页**一起收**，人落在那个会话的聊天页。只收浏览页
-          // 会露出启动页，正是用户实测的「选完会话还是回到启动页」。落地页的
-          // 草稿/焦点也按 submitLaunchpad 同一口径清掉（进入的是别的会话，旧草稿
-          // 不该跟过去）。
-          setLaunchpadOpen(false)
-          setLaunchpadFocus(-1)
-          changeLaunchpadDraft('', 0)
-          repaintTranscript()
+          finishSupervisorNavigation()
           return result
         }}
         onNewSession={async (target) => {
           const ok = await channel.switchWorkspace(target)
-          if (ok) {
-            suppressLogoIntroRef.current = true
-            setAgentViewReturnId(undefined)
-            setSupervisorOpen(false)
-            // 同 onOpenSession：新建/切工作区会话也是有意导航，落地页一并收。
-            setLaunchpadOpen(false)
-            setLaunchpadFocus(-1)
-            changeLaunchpadDraft('', 0)
-            repaintTranscript()
-          }
+          if (ok) finishSupervisorNavigation()
           return ok
         }}
         onStopSession={async (sessionId) => channel.stopBackgroundAgent?.(sessionId) ?? false}
+        onCurrentArchived={finishSupervisorNavigation}
         liveStateOf={(sessionId) => {
           const row = agentRowOf(sessionId)
           if (row !== undefined) return { status: row.status, live: row.live, current: row.current, summary: row.summary }
@@ -7350,6 +7413,7 @@ export function Chat({
     approvalPanelNode !== null
     || dialogSnapshot !== null
     || overlay.kind === 'tips'
+    || overlay.kind === 'changes'
     || (recap !== null && (!recap.auto || recap.expanded))
     || btwOverlayVisible
     || questionPanelNode !== null
@@ -7466,7 +7530,8 @@ export function Chat({
         }}
         onQueryChange={changeLaunchpadDraft}
         onSubmit={submitLaunchpad}
-        onNewline={newlineLaunchpad}
+        onNewline={(text, cursor) => handoffLaunchpadDraft(text.slice(0, cursor) + '\n' + text.slice(cursor), cursor + 1)}
+        onMention={handoffLaunchpadDraft}
         onHandoffInput={event => launchpadPendingInputRef.current.push(event.keypress)}
         onFocusChange={setLaunchpadFocus}
         onAction={(action, pauseInput) => {
@@ -7566,7 +7631,7 @@ export function Chat({
     effortOptionCount: effortOptions.length,
     presetOptionCount: presetOptions.length,
     panelCount: panelPickerRows.length,
-  }) && !(overlay.kind === 'permission'
+  }) && !((overlay.kind === 'permission' || overlay.kind === 'message-feedback')
     && (approvalSnapshot !== null || questionSnapshot !== null || dialogSnapshot !== null))
 
   // The sticky header pins the turn owning the viewport top row once its
@@ -7710,7 +7775,7 @@ export function Chat({
           failureHint={t('traj-hint-failure', { key: primaryComboString('trajectory') })}
           expanded={expanded}
           expandedRows={expandedRows}
-          selectedId={selectionActive ? selectedId : null}
+          selectedId={selectionActive && overlay.kind === 'none' ? selectedId : null}
           onToggleRow={toggleRowExpanded}
           streamViewToggledRows={streamViewToggledRows}
           onToggleStreamView={toggleStreamView}
@@ -7914,6 +7979,8 @@ export function Chat({
             onDecide={value => dialogs.decide(dialogSnapshot.key, value)}
             onCancel={() => dialogs.cancel(dialogSnapshot.key)}
           />
+        ) : overlay.kind === 'changes' ? (
+          <ChangesPanel key={channel.sessionId} rows={channel.rows} onClose={() => dispatchOverlay({ type: 'close-if', kind: 'changes' })} />
         ) : overlay.kind === 'tips' ? (
           <Box flexDirection="column" marginTop={1}>
             <TipsPanel onClose={() => dispatchOverlay({ type: 'close-if', kind: 'tips' })} />
@@ -7969,6 +8036,7 @@ export function Chat({
           key="prompt-input"
           channel={channel}
           mentionProviders={extensionMentions}
+          completeSessionMentions={completeSessionMentions}
           suspended={promptReplacementOpen}
           // 选择器、搜索框或侧栏持有键盘焦点时，让对应输入框接管原生
           // 光标与 IME 锚点，避免主输入框在后续提交中抢回声明。
@@ -8027,6 +8095,7 @@ export function Chat({
           channel={channel}
           activity={workingActivity}
           selectionActive={selectionActive}
+          messageFeedbackAvailable={selectedFeedbackTarget !== undefined}
           helpOpen={helpOpen}
           pluginFields={statusFields}
           // Backend-native permission modes: the footer mode segment always
@@ -8097,7 +8166,8 @@ export function Chat({
         />
       )}
       {couponVisible && coupon !== null && (
-        <WhaleCouponPrompt notice={coupon} onShown={markCouponShown} onClose={closeCoupon} />
+        <WhaleCouponPrompt notice={coupon} onShown={markCouponShown} onClose={closeCoupon}
+          onOpenAccount={bonusNotices?.openAccount} />
       )}
     </Box>
   )
@@ -8120,10 +8190,11 @@ function PinnedTurnHeader({
   onClick: () => void
 }): React.ReactNode {
   const { columns } = useTerminalSize()
-  if (text === null) return <Box flexShrink={0} width="100%" height={1} />
+  const displayText = React.useMemo(() => text === null ? null : maskUserText(text), [text])
+  if (displayText === null) return <Box flexShrink={0} width="100%" height={1} />
   // A one-row Box does not clip its children. Flatten hard line breaks before
   // truncating, otherwise later prompt lines paint down the transcript gutter.
-  const label = cleanRenderText(`${POINTER} ${text}`, Math.max(1, columns - 1))
+  const label = cleanRenderText(`${POINTER} ${displayText}`, Math.max(1, columns - 1))
   return (
     <Box
       flexShrink={0}

@@ -59,6 +59,15 @@ export interface BackendGoalsHost {
   clear(): Promise<boolean>
 }
 
+export interface SessionArchiveActivity {
+  readonly kind: string
+  readonly labels: readonly string[]
+}
+
+export type SessionArchiveResult =
+  | { readonly kind: 'active'; readonly activity: readonly SessionArchiveActivity[] }
+  | { readonly kind: 'archived'; readonly current?: 'switched' | 'attached' }
+
 /**
  * The public channel surface a screen renders: the full transcript and live
  * status snapshot (tokens, spinner, working activity, goals, todos, loaded
@@ -472,6 +481,7 @@ export interface ChannelUi {
   readonly subagents: readonly SubagentState[]
   /** Native control operations; unavailable providers safely return false. */
   readonly subagentControl: SubagentControl
+  messageFeedbackTarget(row: ChatRow): import('./message-feedback.js').MessageFeedbackTarget | undefined
   /**
    * Background jobs of the current session (`run_in_background` tool work),
    * live-tracked from the harness job registry. Empty when the composition
@@ -633,6 +643,11 @@ export interface ChannelUi {
   /** Provider-owned workspace subcommands. */
   workspaceCommands(): readonly Pick<TuiWorkspaceCommand, 'name' | 'aliases' | 'description'>[]
   runWorkspaceCommand(name: string, input: string): Promise<TuiWorkspaceCommandResult | undefined>
+  openInApp(select: (
+    title: string,
+    options: readonly { id: string; label: string }[],
+    signal: AbortSignal,
+  ) => Promise<string | undefined>): Promise<void>
   /** Switch the live model (`/model` picker): selects the next request's route
    *  on the same session; its ID, history, and agent are unchanged. */
   switchModel(provider: string, model: string): Promise<boolean>
@@ -777,6 +792,11 @@ export interface ChannelUi {
   /** Import one foreign conversation unless already present; a repeat
    *  request for a conversation being imported joins the running import. */
   importForeignSession(agentId: string, key: string): Promise<ForeignImportOutcome>
+  /** Change the Host's archive set without opening the session. */
+  readonly sessionArchive: {
+    archive?(sessionId: string, stopActivity?: boolean): Promise<SessionArchiveResult>
+    unarchive(sessionId: string): Promise<void>
+  } | undefined
   /** Trailing exchanges of a persisted session, for the browser's preview. */
   previewSession(sessionId: string): Promise<readonly PreviewEntry[]>
   /** Mark a session for `dsh-tui --resume` on the next launch. */
@@ -815,6 +835,8 @@ export interface ChannelUi {
   pushLocal(title: string, lines: readonly string[], options?: { readonly lineLimit?: number; readonly preserveWhitespace?: boolean }): void
   /** MCP server/tool status for /mcp: one line per server, or setup guidance. */
   mcpStatus(): string[]
+  /** DSH archive of the current log, descendants and attachments. Undefined means unsupported. */
+  exportSessionZip(): Promise<string | null | undefined>
   /** Write the conversation transcript to `dsh-tui-export-<ts>.md` in the
    *  session cwd; returns the written path, or null on failure. */
   exportSession(): string | null

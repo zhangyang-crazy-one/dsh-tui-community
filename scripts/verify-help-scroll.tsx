@@ -19,6 +19,7 @@ const [
   { Chat },
   { QuestionStore },
   { createChannel },
+  { appendHistory },
   { settle, settled, sleep, viewportLines },
 ] = await Promise.all([
   import('node:stream'),
@@ -30,6 +31,7 @@ const [
   import('../src/screens/Chat.js'),
   import('../src/dsh-adapter/questions.js'),
   import('../src/dsh-adapter/channel.js'),
+  import('../src/history.js'),
   import('./lib/term-test.mjs'),
 ])
 
@@ -371,6 +373,29 @@ try {
   check(chatChannel.commandCompletions('/').some(command => command.name === 'help'), 'slash typed in Help returns to command completion')
   await write('\x03')
   await write('\x0f')
+
+  // Enter selection from the composer through the actual Chat key route.
+  const samplePassword = 'fixtureSecret864'
+  const previousPrompt = 'unrelated-history-draft'
+  await appendHistory(previousPrompt, chatChannel.cwd)
+  onSessionEvent?.(agent.session, {
+    seq: 3,
+    time: Date.now(),
+    type: 'user/message',
+    data: { source: { kind: 'user' }, content: [{ type: 'text', text: `redis://fixture:${samplePassword}@unit.invalid` }] },
+  })
+  check(await settled(() => screenText().includes('Show secret 1') && !screenText().includes(samplePassword)),
+    'a new user message starts masked in Chat')
+  await write('\x1b[1;2A')
+  check(await settled(() => screenText().includes('› Show secret 1')),
+    'Shift+Up selects the latest message on entry')
+  check(!screenText().includes(previousPrompt), 'Shift+Up does not recall prompt history into the composer')
+  await write('s')
+  check(await settled(() => screenText().includes('Hide secret 1') && screenText().includes(samplePassword)),
+    'a selected message receives the reveal shortcut')
+  await write('s')
+  check(await settled(() => screenText().includes('› Show secret 1') && !screenText().includes(samplePassword)),
+    'the same shortcut hides that credential again')
 } finally {
   chat.unmount()
 }

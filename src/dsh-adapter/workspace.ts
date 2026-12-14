@@ -11,7 +11,20 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
+import { t } from '../i18n.js'
+import type { ResumeResult } from '../adapter/ports/channel-view.js'
 import { deferFreshWorkspace, type WorkspaceLease } from './fresh-agent.js'
+
+/** Read the Host's archive projection for both the listing and open paths. */
+export function archivedSessionIds(ctx: Context): readonly string[] {
+  return (ctx.get('workspaceRegistry') as WorkspaceRegistry | undefined)?.archivedSessionIds ?? []
+}
+
+export function archivedSessionRefusal(ctx: Context, sessionId: string): Extract<ResumeResult, { reason: 'failed' }> | undefined {
+  if (archivedSessionIds(ctx).includes(sessionId)) {
+    return { ok: false, reason: 'failed', error: t('resume-session-archived') }
+  }
+}
 
 /**
  * Find or create the Workspace for `cwd`, then durably account `sessionId`.

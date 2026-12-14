@@ -336,13 +336,17 @@ export function createModelActions(
         // both languages, without touching preset.yml or the managed copy.
         const deprecation = presetDeprecation(preset.id)
         const prefix = deprecation === undefined ? '' : t('preset-deprecated-prefix', { removeIn: deprecation.removeIn })
-        const base = preset.description === undefined
-          ? undefined
-          : localized ? tOr(`preset-desc-${presetDisplayId(preset.id)}`, preset.description) : preset.description
+        const displayId = presetDisplayId(preset.id)
+        const name = !localized && preset.name !== undefined
+          ? preset.name
+          : tOr(`preset-name-${displayId}`, preset.name ?? '') || undefined
+        const base = !localized && preset.description !== undefined
+          ? preset.description
+          : tOr(`preset-desc-${displayId}`, preset.description ?? '') || undefined
         const description = base === undefined ? undefined : prefix + base
         return {
           id: preset.id,
-          ...(preset.name === undefined ? {} : { name: localized ? tOr(`preset-name-${presetDisplayId(preset.id)}`, preset.name) : preset.name }),
+          ...(name === undefined ? {} : { name }),
           ...(description === undefined ? {} : { description }),
           ...(preset.broken === undefined ? {} : { broken: preset.broken }),
           isDefault: preset.id === presets.defaultId,

@@ -18,14 +18,15 @@ import { formatSessionRef } from '../../agent/refs.js'
 import { t } from '../../i18n.js'
 import { truncateWidth } from '../../sessions/format.js'
 import { normalizeWorkspaceCwd } from '../../sessions/view.js'
-import { visibleWorkspaceSessions } from '../../sessions/workspaceCounts.js'
+import { visibleWorkspaceSessions, type WorkspaceArchiveFilter } from '../../sessions/workspaceCounts.js'
 import { readSessionPins, sessionPinsDir, setSessionPinned } from '../../sessionPins.js'
 import { readSessionOwners, type SessionMountOwner } from '../../sessionMounts.js'
 import type { SessionSummary } from '../../dsh-adapter/sessions/index.js'
 import type { TuiWorkspaceEntry, TuiWorkspaceTarget } from '../../workspaces.js'
 import type { ChannelUi as Channel } from '../../adapter/channel/ui-policy.js'
 import type { ResumeResult } from '../../adapter/ports/channel-view.js'
-import { resumeFailureText } from '../../sessions/resumeFailure.js'
+import type { SessionArchiveActivity, SessionArchiveResult } from '../../adapter/ports/channel-ui.js'
+import { supervisorResumeFailure } from '../../sessions/resumeFailure.js'
 import { RAIL_CHROME_ROWS, WORKSPACE_ROW_LINES, RAIL_MIN_TOTAL_COLUMNS, RAIL_WIDTH_MIN, RAIL_WIDTH_MAX, SESSION_ROW_LINES, SESSION_PANE_CHROME_ROWS, noticeLines, menuActionsFor, SupervisorLiveState, RailEntry, UNREGISTERED_RAIL_ID, message, samePath, sessionMatchesQuery } from './model.js'
 
 /**
@@ -86,6 +87,7 @@ export interface SessionSupervisorInput {
   onNewSession(target: TuiWorkspaceTarget): Promise<boolean>
   /** Stop a background session of this terminal; false when it is not ours. */
   onStopSession(sessionId: string): Promise<boolean>
+  onCurrentArchived?(): void
   /** This terminal live state for a session, or undefined when it has none. */
   liveStateOf(sessionId: string): SupervisorLiveState | undefined
   readonly columns: number
@@ -98,7 +100,7 @@ export interface SessionSupervisorInput {
  * @returns Every value the screen renders from, plus the action callbacks.
  */
 export function useSessionSupervisor(input: SessionSupervisorInput) {
-  const { channel, home, onOpenSession, onNewSession, onStopSession, liveStateOf, columns, rows } = input
+  const { channel, home, onOpenSession, onNewSession, onStopSession, onCurrentArchived, liveStateOf, columns, rows } = input
   /**
    * The bound backend: the screen lists ITS sessions. A DSH
    * channel (or a partial headless one without a snapshot) keeps today's
@@ -111,7 +113,10 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime guard: headless hosts pass partial channels
   const workspaceLedger = channel.backendCapabilities?.commands.includes('workspace') ?? true
   const dshBackend = backendId === 'dsh'
-  const archiveSessions = channel.backendCapabilities?.deleteAction === 'archive'
+  const sessionArchive = dshBackend ? channel.sessionArchive : undefined
+  const archiveSession = sessionArchive?.archive
+  const canArchive = archiveSession !== undefined
+  const archiveSessions = canArchive || channel.backendCapabilities?.deleteAction === 'archive'
   const pinsDir = sessionPinsDir(backendId)
 
   const [entries, setEntries] = useState<readonly RailEntry[]>([])
@@ -134,6 +139,11 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   /** Live status and occupancy are re-read on their own clock, not the listing's. */
   const [pulse, setPulse] = useState(0)
   const [query, setQuery] = useState('')
+  const [archiveFilter, setArchiveFilter] = useState<WorkspaceArchiveFilter>('active')
+  const canUnarchive = sessionArchive !== undefined
+  const cycleArchiveFilter = (): void => {
+    setArchiveFilter(current => current === 'active' ? 'all' : current === 'all' ? 'archived' : 'active')
+  }
 
   /**
    * Cross-process occupancy, re-read on the SAME tick as the live state.
@@ -183,7 +193,8 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
    * well because its list has no live-state column to mark it with.
    */
   const listedSessions = useMemo(() =>
-    visibleWorkspaceSessions(sessions, channel.agentId), [sessions, channel.agentId])
+    visibleWorkspaceSessions(sessions, channel.agentId, canUnarchive ? archiveFilter : 'active'),
+    [sessions, channel.agentId, canUnarchive, archiveFilter])
 
   /**
    * The rail's rows: the durable registry, plus rows for sessions that live in
@@ -314,9 +325,13 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
    */
   const [activePane, setActivePane] = useState<'rail' | 'list'>('list')
   const [pins, setPins] = useState<ReadonlySet<string>>(() => readSessionPins(pinsDir))
-  /** A stored session being renamed / confirmed for deletion (non-DSH rows). */
+  /** A stored session being renamed or confirmed for deletion or archival. */
   const [sessionRename, setSessionRename] = useState<{ id: string; draft: string } | undefined>(undefined)
   const [confirmDelete, setConfirmDelete] = useState<string | undefined>(undefined)
+  const [stopArchive, setStopArchive] = useState<{ session: SessionSummary; activity: readonly SessionArchiveActivity[] }>()
+  const [archiving, setArchiving] = useState(false)
+  const archiveInFlight = useRef(false)
+  const [archivedAttachment, setArchivedAttachment] = useState<string>()
 
   const [menu, setMenu] = useState<{ path: string; col: number; row: number; item: number } | undefined>(undefined)
   const [rename, setRename] = useState<{ path: string; draft: string } | undefined>(undefined)
@@ -609,11 +624,12 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   }, [channel, reload, report])
 
   /**
-   * Delete a stored session through the backend's catalog (non-DSH rows):
-   * never the one this terminal is in, never one another terminal holds.
+   * Remove a stored row through the Host archive or the backend's catalog.
+   * A session attached to another terminal must be released first.
    */
-  const deleteSession = useCallback((session: SessionSummary): void => {
-    if (liveStateOf(session.id)?.current === true) {
+  const deleteSession = useCallback(async (session: SessionSummary, stopActivity = false): Promise<void> => {
+    if (dshBackend && (!canArchive || session.archived === true)) return
+    if (archiveSession === undefined && liveStateOf(session.id)?.current === true) {
       report(t(archiveSessions ? 'supervisor-archive-current' : 'supervisor-delete-current'), 'error')
       return
     }
@@ -622,17 +638,45 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
       report(t('supervisor-occupied', { pid: holder }), 'error')
       return
     }
-    void channel.deleteSession(session.id)
-      .then((ok) => {
-        if (!ok) {
-          report(t(archiveSessions ? 'supervisor-archive-failed' : 'supervisor-delete-failed', { name: session.title.text }), 'error')
-          return undefined
+    try {
+      if (archiveSession !== undefined) {
+        if (archiveInFlight.current) return
+        archiveInFlight.current = true
+        setArchiving(true)
+        setStopArchive(undefined)
+        let result: SessionArchiveResult
+        try {
+          result = await archiveSession(session.id, stopActivity)
+        } finally {
+          archiveInFlight.current = false
+          setArchiving(false)
         }
-        report(t(archiveSessions ? 'supervisor-archived' : 'supervisor-deleted', { name: session.title.text }), 'info')
-        return reload()
-      })
-      .catch(error => report(t(archiveSessions ? 'session-archive-failed' : 'session-delete-failed', { err: message(error) }), 'error'))
-  }, [archiveSessions, channel, holderOf, liveStateOf, reload, report])
+        if (result.kind === 'active') {
+          setStopArchive({ session, activity: result.activity })
+          return
+        }
+        if (result.current === 'switched') {
+          onCurrentArchived?.()
+          return
+        }
+        if (result.current === 'attached') {
+          setArchivedAttachment(session.id)
+          setArchiveFilter('all')
+          await reload()
+          setFocusSessionId(session.id)
+          report(t('supervisor-archive-needs-session'), 'error')
+          return
+        }
+      } else if (!await channel.deleteSession(session.id)) {
+        report(t(archiveSessions ? 'supervisor-archive-failed' : 'supervisor-delete-failed', { name: session.title.text }), 'error')
+        return
+      }
+      report(t(archiveSessions ? 'supervisor-archived' : 'supervisor-deleted', { name: session.title.text }), 'info')
+      await reload()
+    } catch (error) {
+      report(t(archiveSessions ? 'session-archive-failed' : 'session-delete-failed', { err: message(error) }), 'error')
+    }
+  }, [archiveSession, archiveSessions, canArchive, channel, dshBackend, holderOf, liveStateOf, onCurrentArchived, reload, report, setFocusSessionId])
 
   const selectEntry = useCallback((entry: RailEntry): void => {
     setActivePane('rail')
@@ -647,6 +691,19 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
     }
   }, [selected, mostRecentIn])
 
+  const unarchiveSession = (session: SessionSummary): void => {
+    if (sessionArchive === undefined || session.archived !== true) return
+    void sessionArchive.unarchive(session.id)
+      .then(async () => {
+        setArchivedAttachment(id => id === session.id ? undefined : id)
+        await reload()
+        setArchiveFilter(filter => filter === 'archived' ? 'all' : filter)
+        setFocusSessionId(session.id)
+        report(t('supervisor-unarchived', { name: session.title.text }), 'info')
+      })
+      .catch(error => report(t('supervisor-unarchive-failed', { err: message(error) }), 'error'))
+  }
+
   /**
    * Mount a session, refusing one another terminal holds.
    *
@@ -656,6 +713,7 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
    * failure, and keeps a refused row from looking like a broken one.
    */
   const openSession = useCallback((session: SessionSummary): void => {
+    if (archiveInFlight.current || stopArchive !== undefined) return
     const holder = holderOf(session.id)
     if (holder !== undefined) {
       report(t('supervisor-occupied', { pid: holder }), 'error')
@@ -667,16 +725,14 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
         // The reason is shown HERE, not in a channel notification: this
         // screen replaces the conversation, so the composer that draws
         // notifications is not mounted and a "see below" pointer led nowhere.
-        // `cancelled` stays silent (the user or a rival switch asked for it).
-        // A plain failure shows the bare error: "Could not enter" already says
-        // resuming failed, and the rows it would repeat are the error's own.
-        const reason = !result.ok && result.reason === 'failed' ? result.error : resumeFailureText(result)
-        if (reason !== undefined) report(t('supervisor-open-failed', { name: session.title.text, reason }), 'error')
+        const failure = supervisorResumeFailure(result, session.title.text)
+        if (failure !== undefined) report(failure, 'error')
       })
       .catch(error => report(t('session-resume-failed', { err: message(error) }), 'error'))
-  }, [holderOf, onOpenSession, report])
+  }, [holderOf, onOpenSession, report, stopArchive])
 
   const newSessionIn = useCallback((entry: TuiWorkspaceEntry): void => {
+    if (archiveInFlight.current || stopArchive !== undefined) return
     setNotice(undefined)
     void channel.resolveWorkspace(entry.path)
       .then((target) => {
@@ -690,7 +746,7 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
         })
       })
       .catch(error => report(t('new-session-failed', { err: message(error) }), 'error'))
-  }, [channel, onNewSession, report])
+  }, [channel, onNewSession, report, stopArchive])
 
   const renameEntry = useCallback((path: string, title: string): void => {
     const next = title.trim()
@@ -787,10 +843,19 @@ export function useSessionSupervisor(input: SessionSupervisorInput) {
   return {
     dshBackend,
     archiveSessions,
+    canArchive,
+    archiveFilter,
+    canUnarchive,
+    cycleArchiveFilter,
+    unarchiveSession,
     sessionRename,
     setSessionRename,
     confirmDelete,
     setConfirmDelete,
+    stopArchive,
+    setStopArchive,
+    archiving,
+    archivedAttachment: archivedAttachment === channel.agentId,
     renameSession,
     deleteSession,
     entries,

@@ -6,12 +6,77 @@
 
 全屏文本选区属于起始栏（聊天、侧栏或 diff 的一侧）。跨行对角拖选、双击选词和三击选行保持同一归属。复制跳过装饰列，只拼接该栏软换行，保留原文硬换行。另一栏滚动不移动或失效当前选区；分隔线拖动只调整宽度。
 
+## 管理 Desktop 自动化任务
+
+在 Linux 上，独立 TUI 的 `/schedules` 可以连接 Desktop 的调度服务。将本包加入 Desktop profile 的依赖。运行 `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-schedules"`，在 Desktop profile 的 `cordis.patch.yml` 加入下列配置，填入该目录下的绝对 socket 路径，再重启 Desktop。
+
+```yaml
+- insert:
+    - id: tui-schedule-host
+      name: '@deepseek-harness-tui/dsh-tui/schedule-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-schedules/desktop.sock
+```
+
+```sh
+DSH_TUI_SCHEDULE_SOCKET="$XDG_RUNTIME_DIR/dsh-tui-schedules/desktop.sock" dsh-tui --backend dsh
+```
+
+打开 `/schedules` 查看、编辑和删除任务，或查看投递历史。列表中按 `n` 手动创建任务，用 `Tab` 切换字段。一次性任务填写带时区的 ISO 日期时间，重复任务填写 `DTSTART` 和 `RRULE`。详情页按 `x` 确认立即投递，`r` 刷新列表或当前任务。投递由 Desktop 宿主执行。两端使用同一个 `DSH_HOME` 时，Desktop 释放写入权后，TUI 可以打开已有的投递目标会话。
+
+在任务详情按 `b` 修改投递目标。输入会话 ID 投递到已有会话，留空会在首次投递时新建会话并复用，输入 `new` 则每次投递都新建会话。按 `Tab` 编辑新会话的工作目录，按 `Enter` 保存或 `Esc` 取消。目标和目录都未改动时会保留已分配的会话。
+
+启用连接后，在 Desktop 运行时启动 TUI。使用 Standard、PTC 或 Cordis 预设的主会话可以请模型通过 `schedule_create`、`schedule_list`、`schedule_view` 和 `schedule_edit` 管理同一批任务。模型创建或修改任务时，Desktop 会记录发起操作的会话。Minimal 预设和委派的子代理无法使用这四项工具。
+
+未配置 socket 时，`/schedules` 使用当前宿主提供的调度服务。连接中断后可在面板按 `r` 重试。如果启动时无法读取 Desktop 的投递限制，恢复连接后需重启 TUI 才能加载模型工具。已有调度服务的混合宿主继续为模型提供本地服务。
+
+## 接续 Desktop 活动终端
+
+在 Linux 上，把包含 `terminal-handoff-host` 的本包构建作为依赖加入 Desktop profile。先用 `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-handoff"` 创建只有当前用户可访问的目录。在 Desktop profile 的 `cordis.patch.yml` 加入下列配置，将 `socketPath` 换成自己的绝对路径，再重启 Desktop。
+
+```yaml
+- insert:
+    - id: tui-terminal-handoff
+      name: '@deepseek-harness-tui/dsh-tui/terminal-handoff-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-handoff/desktop.sock
+```
+
+在 Desktop 启动终端，从会话菜单复制 Session ID。先列出该会话的终端，再用返回的 `id` 接管。
+
+```sh
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID --id TERMINAL_ID
+```
+
+接管后可查看宿主保留的输出并继续输入。按 `Ctrl+]` 分离，在 Desktop 点 **Take control** 可继续使用同一个 shell。切换客户端时需保持 Desktop 宿主运行。该 socket 只向当前系统用户提供终端列表和接续。
+
+## 接续 Desktop 活动浏览器标签
+
+使用支持 `DSH_DESKTOP_BROWSER_SOCKET` 的 Linux Desktop 构建。在终端中创建私有目录、设置环境变量，再从这个终端启动 Desktop。保持 Desktop 运行，在会话侧栏的 Browser 打开 HTTP 或 HTTPS 页面。
+
+```sh
+install -d -m 700 "$XDG_RUNTIME_DIR/dsh-browser"
+export DSH_DESKTOP_BROWSER_SOCKET="$XDG_RUNTIME_DIR/dsh-browser/control.sock"
+```
+
+从 Desktop 复制会话 ID。在同一环境中先列出标签，再用返回的标签 ID 接管。也可以用 `--socket` 指定套接字绝对路径。
+
+```sh
+dsh-tui browser --session SESSION_ID
+dsh-tui browser --session SESSION_ID --tab TAB_ID
+```
+
+终端默认显示彩色预览，支持 Sixel 的终端可加 `--sixel`。`click 50 50` 按百分比坐标点击页面中心，`text hello` 向焦点输入框写入文字，`key Enter` 发送回车，`scroll 300` 向下滚动 300 像素。`back`、`forward`、`reload`、`refresh` 分别后退、前进、重载页面和刷新预览。同一标签只允许一个终端控制。Desktop 切换会话或标签后，用 `reveal` 重新显示原页面。输入 `quit` 或按 Ctrl+C 分离。
+
+活动页面、表单和历史由 Desktop 持有。刷新应用窗口或退出 Desktop 会断开接续。之后在 Desktop 点 **Restore page**，会用保存的地址打开新页面。
+
 ## 输入与全局快捷键
 
 | 按键 | 行为 |
 | --- | --- |
 | `Enter` | 空闲时发送；输入构成已知 `/` 命令时执行该命令（可带参数，回合运行中由该命令自己的门禁裁决）；模型工作时把其余文本 steer 到当前回合的下一步边界；菜单打开时确认选项 |
-| `Tab` | 补全 `/` 命令或 `@` 文件；模型工作且输入非空时排入当前回合之后的 follow-up |
+| `Tab` | 补全 `/` 命令或 `@` 提及。模型工作且输入非空时排入当前回合之后的 follow-up |
 | `Ctrl+Enter` | 打断当前回合并立即处理输入消息 |
 | `Shift+Enter` / `Ctrl+J` | 在光标处插入换行；终端无法上报 Shift 修饰键时可用 `Ctrl+J`（LF）兜底，macOS Terminal.app 用 `Option+Enter` |
 | `Shift+Tab` | 在配置的会话模式间循环（默认：默认 → 计划模式 → 完全访问）；运行时可用的第三方 permission preset 按 registry 顺序追加到循环末尾，`custom`/`status`、canonical 预设、重复 identity 和不安全 token 不加入 |
@@ -45,6 +110,7 @@
 - 填 `alt+v` 这类组合，多个用逗号分隔；留空恢复默认，保存即生效。
 - 与固定编辑键或其它动作冲突的组合会被拒绝。
 - cordis.yml 可用 `shortcuts.<action>` 静态指定。
+- 「新建会话快捷键」可在启动页和聊天页执行 `/new`，默认不绑定。配置键为 `shortcuts.newSession`。
 
 **macOS 修饰键**
 
@@ -224,7 +290,8 @@ Bracketed paste（右键或终端原生粘贴）保留普通文本与换行。
 
 ## @ 文件引用
 
-在消息**任意位置**输入 `@` 打开文件补全菜单。
+在词首输入 `@` 可补全工作区路径。DSH 宿主提供会话引用时，同一菜单也列出其他会话。选中会话会把引用插入草稿，发送时由 DSH 附加源会话的快照。
+从启动页输入提及时，草稿会随补全菜单一起进入聊天编辑器。
 
 - 输入即过滤，`Tab`/`Enter` 选择，目录可继续深入。
 - 普通片段走**模糊匹配**（`@ment` 命中 `src/utils/mentions.ts`；前缀/边界命中优先，短路径优先）。
@@ -239,6 +306,7 @@ Bracketed paste（右键或终端原生粘贴）保留普通文本与换行。
 发送消息时：
 
 - 文本文件内容或目录列表会自动附加到消息。
+- 在 DSH 会话中，文本快照作为模型上下文保存。Desktop 打开该会话时，聊天气泡显示引用和输入文字，Trajectory 显示快照。
 - PNG、JPEG、WebP、GIF 经 Harness 附件库作为真正的图片块发送。
 - 文件读取走当前 workspace 的 FS 服务；提供者管理的 workspace 同样适用。
 
@@ -548,6 +616,8 @@ Windows `dsh-tui.cmd --resume` 使用 `~/.dsh-tui/resume.txt` 中最后选择的
 - 未声明 TUI 区块的命名空间以只读形式列出。
 - 需手工编辑 profile 配置（旧版为 `~/.dsh/settings.yaml`）。
 
+当 DSH 宿主提供会话日志上传设置时，在 **通用 → 会话日志** 切换「使用官方模型 API 时上传会话日志」。修改保存到当前 DSH profile 的 `session-log-deepseek.config.enabled`，立即影响后续官方 DeepSeek 模型请求。使用独立 profile 启动的 Desktop 和 TUI 各自保存这个值。
+
 ### Model 与 preset
 
 `/model` 在同一页展示模型列表与当前高亮模型的推理等级。DSH 额外显示提供商标签，首个为「最近使用」；打开时将当前模型记为最近一次使用并去重置顶，目录中仍可选的当前模型排在第一项并默认高亮。
@@ -789,6 +859,8 @@ dsh-tui 不修改 `~/.claude/settings.json`；会话启动时若其中的 `ANTHR
 
 ## 工具审批（approval）
 
+TUI 和 Web 共同使用启用了远程事件服务的 DSH 宿主时，两端都可以处理待决的工具审批、问卷和计划评审。宿主接受先到的决定，另一端关闭同一提示。
+
 权限层发起 `approval/request` 时，审批面板暂时拥有键盘（同时挂起问卷时审批优先）。
 
 - 显示工具名、从配对 tool call 提取的命令与原因预览；极矮终端自动压缩间距，并在固定高度区域保留完整预览。
@@ -825,7 +897,9 @@ Claude 后端的审批来自 CLI：CLI 给出建议时多一个「始终允许�
 - `/recap`：最近活动摘要 + 建议标题一键应用。
 - 设置 `recapOnOpen` 开启时打开会话自动出分隔线 + `回顾：` 摘要行，发送新消息后消失，默认开。
 - `/workspace resume|rename|open`。
+- `/export` 保存 Markdown。`/export zip` 调用 DSH 日志导出器，将原始会话日志、子会话日志和引用附件写入初始工作区的 `dsh-session-<id>.zip`，文件重名时追加唯一后缀。宿主需要提供导出包以及会话查询、持久化和附件服务，目标目录需支持硬链接。
 - `/clear`、`/compact`、`/export`、`/copy [N]`（复制倒数第 N 条助手回复）、`/btw`。
+- `/changes` 按回合列出已加载记录中成功执行且返回差异的文件改动。用 ↑↓ 选择文件，Enter 或点击查看差异，Esc 返回列表，再按一次退出。重复编辑按执行顺序显示，增删行数按各次差异累计。需要更早的记录时，先加载历史再打开列表。
 - `/trace`：轨迹场景，亦可 `Ctrl+T`。
 - `/rewind`：时间回溯，同空输入双击 `Esc`。
 
@@ -834,7 +908,7 @@ Claude 后端的审批来自 CLI：CLI 给出建议时多一个「始终允许�
 - `/context`、`/status`、`/cost`。
 - `/balance`：DeepSeek 官方余额，摘要行 + hover 明细，点击刷新。
 - `/config`、`/doctor`、`/init`、`/agents`。
-- `/jobs`：后台任务面板，状态/时长/退出码，`k` 停止；分栏开启且宽度足够时改为打开右栏面板，窄屏 / inline 回退整屏。
+- `/jobs`：后台任务面板，状态/时长/退出码，连按两次 `k` 停止。已停止与失败单独计数。分栏开启且宽度足够时改为打开右栏面板，窄屏 / inline 回退整屏。
 - `/settings`。
 
 **模型与显示**
@@ -852,6 +926,8 @@ Claude 后端的审批来自 CLI：CLI 给出建议时多一个「始终允许�
 
 - `/provider`、`/login`、`/logout`、`/permission`、`/add-dir`、`/hooks`、`/mcp`。
 - `/auth login deepseek-account` 或 `/provider` 完成 DeepSeek 登录后，若 Platform 返回尚未展示的登录赠金，鲸鱼女仆娘弹窗会显示“鲸鱼券”的金额与到期时间；按 Enter/Esc 关闭。
+- `/cordis` 列出当前 DSH 宿主上本会话的动态插件。选择版本可运行纯 Host 包或切换版本。含 Client 代码的包需在图形端启动。停止操作针对运行中的版本。确认移除会停止插件并移除全部版本，Esc 取消。这些定义随宿主退出而消失。
+- 若通知或鲸鱼券带有账号操作，按 `A` 或点击操作名称可查看宿主提供的账号资料、充值余额和赠送余额。资料和余额分别加载，按 `↑` / `↓` 滚动。按 `Enter` / `Esc` 返回原通知，再按一次关闭。打开详情会向宿主上报一次点击，返回时保留通知。
 - `/plugin`：`list` 简洁列出你装的额外插件（不含安装自带）；`install <spec>` 把插件装进当前 profile（装前提醒 + 信任确认，嫡系包按随包清单免确认；`esc` 收起面板，安装中尝试取消并等待写操作结束，来不及时等待安装完成，已登记的版本豁免保留；构建脚本被拦时在面板里批准，版本不兼容可登记精确版本豁免）；`remove <bundle>` / `enable <名称|id>` / `disable <名称|id>` 是生命周期动作（bundle 名优先于行身份，模块名匹配多行时须改用具体行 ID；门禁 2 对提供本应用的 bundle、宿主层 `dsh-base` 与本包自己的行硬拒并给原因，任何启用与卸载都要确认（已装包来源无法验证）；**没有取消**——`esc` 只关面板，写入继续，卸载不删你自己的数据）；`check <路径>` 校验插件清单、`info <id>` 查已装条目或待装 spec、`registries` 列安装源；`diagnostics` 始终输出完整诊断（信任横幅、host 描述符、授权矩阵、台账尾、bundle 与行）；无参 `/plugin` 在分栏可用、`plugins` 面板启用且宿主提供插件服务时打开该侧栏面板；否则输出同一份完整诊断，宿主没有插件服务时面板显示说明（按 `d` 打印诊断）。
 
 **Skills**
@@ -923,7 +999,7 @@ dsh-TUI 不预装通用技能；技能内容与发现规则由 DSH 及当前组�
     记住的选择 > Claude 设置 > `default`。按记住的选择以 `bypassPermissions` 启动时，转录里
     会提示一句。
 - `/lang` 切换中英界面语言（见「界面语言」）。
-- `/compact` 压缩会话历史；内核「极简模式」预设（Agent preset `minimal`，只有一个持久 shell 工具）既不挂载压缩服务也不剪枝工具结果，长会话可能撞上下文上限、超长工具输出整段留在上下文里，`/compact` 因此不可用（Help 与 `/` 补全标注「不可用」，进入该预设时提示一次）——与界面设置的「极简界面」无关。
+- `/compact` 压缩会话历史。可用性取决于当前 Agent 预设在宿主中挂载的压缩服务或注册的命令。DSH `0.2.2-rc.5` 内置的 `minimal` 支持此命令。Help 和 `/` 补全会标注当前不可用的命令。
 - `/thinking` 扩展思考显示开关，仅本次界面状态、**不持久化**。
 - 启动后后台检查 npm 新版本，发现更新时提示。
   - 检测遵循 npm registry 配置（`NPM_CONFIG_REGISTRY` 或 `~/.npmrc`）。

@@ -1,10 +1,13 @@
 import type { SessionSummary } from '../adapter/ports/channel-session.js'
 import { normalizeWorkspaceCwd } from './view.js'
 
+export type WorkspaceArchiveFilter = 'active' | 'all' | 'archived'
+
 /** Conversations shown by the workspace supervisor, including the live tip. */
 export function visibleWorkspaceSessions(
   sessions: readonly SessionSummary[],
   currentId: string,
+  archiveFilter: WorkspaceArchiveFilter = 'active',
 ): readonly SessionSummary[] {
   const byId = new Map(sessions.map(session => [session.id, session]))
   const ancestors = new Set<string>()
@@ -16,7 +19,8 @@ export function visibleWorkspaceSessions(
     cursor = byId.get(parent)
   }
   return sessions.filter(session =>
-    !session.archived && session.hasPrompt && session.kind.kind !== 'subagent' && !ancestors.has(session.id))
+    (archiveFilter === 'all' || (session.archived === true) === (archiveFilter === 'archived'))
+    && session.hasPrompt && session.kind.kind !== 'subagent' && !ancestors.has(session.id))
 }
 
 /** Count an already-filtered listing by exact normalized working directory. */

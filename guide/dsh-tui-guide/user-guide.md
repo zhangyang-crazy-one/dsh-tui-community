@@ -339,9 +339,11 @@ dsh-tui
 | `/workspace` | `resume` / `rename <名称>` / `open <路径或URI>` | 管理工作区；`open` 支持绝对路径、file URI、插件 scheme |
 | `/clear` | 无 | 清空当前会话视图（重置展开/选择状态） |
 | `/compact` | 无 | 压缩会话历史（无可压缩内容时会提示） |
+| `/export zip` | DSH | 在会话工作区打包 DSH 日志、子会话日志和引用附件 |
 | `/export` | 无 | 导出会话为 Markdown 到会话启动时的项目目录（不跟随 Agent 的 `working_directory` cd） |
 | `/copy` | `[N]` | 复制最近一条助手回复（原始 Markdown）到剪贴板；`N` = 倒数第 N 条（1 = 最新，默认 1）；回复仍在生成时拒绝，已折叠且无法从会话记录恢复时提示改用 `/export` |
 | `/btw` | `<问题>` | 侧问：单轮、无工具、不打断主回合、不写历史 |
+| `/changes` | 无 | 按回合查看已加载的文件改动，↑↓ 选择文件，Enter 查看差异，Esc 返回 |
 | `/trace` | 无 | 打开轨迹场景（同 `Ctrl+T`） |
 | `/rewind` | 无 | 回退选择器（同空输入双击 Esc 的时间回溯）；**回合运行中会先取消当前回合**再回溯 |
 | `/exit`（别名 `/quit` `/q`） | 无 | 退出 dsh-tui |
@@ -359,6 +361,7 @@ dsh-tui
 | `/migrate` | `[agent] [--dry-run]` | 从其他编程代理（claude-code/codex/omp/zcode/grok-build）导入对话历史，子进程运行不卡界面，详见[会话迁移](migrate.md) |
 | `/init` | 无 | 在工作目录创建 `AGENTS.md`（created / exists / failed 三态提示） |
 | `/agents` | 无 | 本会话子代理列表 |
+| `/cordis` | 无 | 管理当前会话的动态 Cordis 插件。选择版本后可运行、切换或停止，移除插件需要确认。 |
 | `/team` | `status`（默认）\| `on` \| `off [force]` | Agent Teams：`/team`（或 `/team status`）报告会话级选择、服务与本会话子代理；`/team on` / `/team off` 写入本会话（根会话及其整棵子代理树）的团队选择，跨重启保持。关闭不停止子代理也不删任务；仍有子代理在运行时 `off` 会先提示，确认用 `/team off force`。旧宿主（0.2.2-rc.1 及更早）上开关仍是 `/plugin enable\|disable @deepseek-ai/dsh-experimental-agent-team-profile`，`/team` 只报告并给出迁移提示 |
 | `/jobs` | 无 | 后台任务面板：状态/运行时长/退出码实时跟踪，`↑/↓` 选择、`k` 停止；面板打开时 `Esc` **只关面板**不打断回合（想中断先关面板再 `Ctrl+C`） |
 | `/settings` | 无 | 打开插件设置编辑器（命名空间读取/编辑） |
@@ -477,7 +480,7 @@ dsh-TUI 不预装通用技能；`/skills` 浏览 DSH 发现的技能，可直调
   `provider`/`model` 只是首次启动的部署默认值）。
 - DSH 的顶部标签以「最近使用」开头，再列各提供商，`Tab` / `Shift+Tab` 切换提供商；Codex 与 Claude 直接显示模型目录，不显示这些标签。所有后端均用 `↑/↓` 选模型、`←/→` 调推理等级、`Enter` 一并应用、`Esc` 取消草稿，支持点击可用的标签、模型、档位与选择/取消提示，以及滚轮移动模型焦点。点击推理档位会立即应用当前聚焦模型与该强度，并关闭选择器。
 - 回合运行中切换会被拒绝。
-- `/preset` 可选：`standard`（默认全功能）、`ptc`、`minimal`（内核「极简模式」：只暴露一个持久 shell 工具，无 compaction、无计划模式；也因此没有压缩、工具结果不剪枝——长会话可能撞上下文上限，`/compact` 与问卷不可用，Help 与 `/` 补全会标注，进入该预设时提示一次）、
+- `/preset` 可选：`standard`（默认全功能）、`ptc`、`minimal`（内核「极简模式」：使用持久 shell 和精简系统提示，具体工具和压缩能力取决于宿主预设）、
   `cordis`、`liangshen`（梁神模式，已弃用，0.22.0 移除；届时旧偏好、`DSH_TUI_PRESET`
   与旧会话日志回落到 `standard`）。
   **已产生对话的会话不能切换**（blank-only）：选择只保存为下次 `/new` 的默认。

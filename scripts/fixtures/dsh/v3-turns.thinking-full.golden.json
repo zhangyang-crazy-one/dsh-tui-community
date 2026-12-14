@@ -28,6 +28,7 @@
       "streaming": false,
       "fresh": false,
       "seq": 6,
+      "messageSeq": 6,
       "time": 1767576601020
     },
     {
@@ -65,6 +66,7 @@
       "seq": 16,
       "fresh": false,
       "tool": {
+        "turn": 2,
         "callId": "call_list_1",
         "name": "list_dir",
         "argsText": "{\"path\":\".\"}",
@@ -83,6 +85,7 @@
       "streaming": false,
       "fresh": false,
       "seq": 21,
+      "messageSeq": 21,
       "time": 1767576661470
     },
     {
@@ -120,6 +123,7 @@
       "streaming": false,
       "fresh": false,
       "seq": 29,
+      "messageSeq": 29,
       "time": 1767618000100
     },
     {
@@ -288,6 +292,7 @@
       "streaming": false,
       "fresh": true,
       "seq": 6,
+      "messageSeq": 6,
       "time": 1767576601020
     },
     {
@@ -325,6 +330,7 @@
       "seq": 16,
       "fresh": true,
       "tool": {
+        "turn": 2,
         "callId": "call_list_1",
         "name": "list_dir",
         "argsText": "{\"path\":\".\"}",
@@ -343,6 +349,7 @@
       "streaming": false,
       "fresh": true,
       "seq": 21,
+      "messageSeq": 21,
       "time": 1767576661470
     },
     {
@@ -380,6 +387,7 @@
       "streaming": false,
       "fresh": true,
       "seq": 29,
+      "messageSeq": 29,
       "time": 1767618000100
     },
     {

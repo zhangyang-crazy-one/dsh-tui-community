@@ -23,6 +23,7 @@ const clean = (value: string): string => cleanRenderText(value, NOTICE_CELLS)
  * hints, which are exactly what the person needs to answer the question.
  */
 const TARGET_CELLS = 80
+const SOURCE_CELLS = 160
 
 /**
  * `/plugin install <spec>`: the pane that asks what the flow cannot answer on
@@ -54,21 +55,24 @@ export function PluginInstallPane({ step, busy }: { step: PluginInstallStep; bus
     )
   }
   if (step.kind === 'confirm') {
-    const { artifact, trust, notice, grants } = step
+    const { artifact, trust, notice, grants, market } = step
     const spec = artifact.name === undefined
       ? t('plugins-install-unidentified')
       : cleanRenderText(
         `${artifact.name}${artifact.version === undefined ? '' : `@${artifact.version}`}`,
         TARGET_CELLS,
       )
-    const title = t('plugins-install-pane-title')
-    const configure = t('plugins-install-configure', {
+    const title = t(market?.from ? 'plugins-market-update-title' : 'plugins-install-pane-title')
+    const configure = market?.from ? t('plugins-market-update-target', { from: clean(market.from), spec }) : t('plugins-install-configure', {
       spec,
       kind: artifact.kind,
       bundle: artifact.bundle === true ? 'bundle' : artifact.bundle === false ? 'not a bundle' : 'unknown',
     })
     const trustText = trust.kind === 'third-party' ? t('plugins-install-trust-third-party') : undefined
-    const noticeText = notice.kind === 'declared' ? t('plugins-install-notice-declared')
+    const source = market === undefined ? undefined : t('plugins-market-source', { source: cleanRenderText(market.source, SOURCE_CELLS) })
+    const noticeText = market?.from ? t('plugins-market-update-notice')
+      : market ? t('plugins-market-install-notice')
+      : notice.kind === 'declared' ? t('plugins-install-notice-declared')
       : notice.kind === 'undeclared' ? t('plugins-install-notice-undeclared')
         : notice.kind === 'invalid' ? t('plugins-install-notice-invalid', { err: notice.error })
           : notice.kind === 'unjudged' ? t('plugins-install-notice-unjudged')
@@ -76,12 +80,13 @@ export function PluginInstallPane({ step, busy }: { step: PluginInstallStep; bus
     const grantCount = grants?.entries.length ?? 0
     const hint = grantCount > 0
       ? t('plugins-install-key-confirm-grant', { count: String(grantCount) })
-      : t('plugins-install-key-confirm')
+      : t(market?.from ? 'plugins-market-update-key' : 'plugins-install-key-confirm')
     // Everything the overlay draws besides the permission rows: Pane's top line
     // and padding, the title and its gap, the configure line, the facts gap, the
     // trust/notice copy and the hint. Measured at this width, so the list folds
     // itself instead of pushing them off a short terminal.
     const frameRows = 2 + textRows(title) + 1 + textRows(configure) + 1
+      + (source === undefined ? 0 : textRows(source))
       + (trustText === undefined ? 0 : textRows(trustText))
       + (noticeText === undefined ? 0 : textRows(noticeText)) + textRows(hint)
     return (
@@ -91,6 +96,7 @@ export function PluginInstallPane({ step, busy }: { step: PluginInstallStep; bus
             <Text color="remember" bold>{title}</Text>
           </Box>
           <Text>{configure}</Text>
+          {source !== undefined && <Text dimColor>{source}</Text>}
           <Box marginTop={1} flexDirection="column">
             {trustText !== undefined && <Text>{trustText}</Text>}
             {noticeText !== undefined && <Text dimColor={notice.kind === 'declared'}>{noticeText}</Text>}

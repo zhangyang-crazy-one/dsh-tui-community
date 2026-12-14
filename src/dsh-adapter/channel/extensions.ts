@@ -59,6 +59,7 @@ import { createJobProjection } from './job-projection.js'
 import { createDetachedHandleFactory } from './lifetime-resources.js'
 import { createLocalActions } from './local-actions.js'
 import { mentionAttachments } from './mentions.js'
+import { captureMessageFeedback } from './message-feedback.js'
 import { createModelSelection } from './model-selection.js'
 import { createToolScope } from '../tool-scope.js'
 import { createModelActions } from './model-actions.js'
@@ -67,6 +68,7 @@ import { autoPresetConfirmed, createPermissionModeActions } from './mode-permiss
 import { createPermissionModeRoster } from './mode-roster.js'
 import { legacyPermissionPresetSnapshot, permissionPresetSnapshotFromService, unavailablePermissionPresetSnapshot } from './permissions.js'
 import type { PermissionPresetSnapshot } from './types.js'
+import { exportSessionZip } from '../session-zip.js'
 import { createReportActions } from './reports.js'
 import { pluginManagerOf } from '../plugin-manager.js'
 import { createRewindPromptAction } from './session-actions.js'
@@ -77,7 +79,7 @@ import { createSessionMetadataActions } from './session-metadata.js'
 import { createSessionResumeActions } from './session-resume.js'
 import { createRewindToAction } from './session-rewind.js'
 import { createSessionTreeReader } from './session-tree.js'
-import { webSettingsSections } from './settings-host.js'
+import { sessionLogSettingsSections, webSettingsSections } from './settings-host.js'
 import { createTreeRewindAction } from './session-tree-actions.js'
 import { createSkillCatalog } from './skill-catalog.js'
 import { createSubagentProjection, type SubagentsServiceView } from './subagent-projection.js'
@@ -88,6 +90,7 @@ import { ensureUpstreamRetry } from './upstream-retry.js'
 import { foldBack } from './transcript.js'
 import type { BackgroundResult, ResumeResult } from './types.js'
 import { createWorkspaceActions } from './workspace-actions.js'
+import { createOpenInAppAction } from './open-in-app.js'
 
 /** Actions the core serves for a DSH session too (with the hooks below). */
 type CoreServedAction =
@@ -113,14 +116,16 @@ export function attachDshExtensions(
   state.settingsSections = () => {
     const registered = registeredSettingsSections()
     const claimed = new Set(registered.map(section => section.ns))
-    return [...registered, ...webSettingsSections(ctx, state.settingsHost()?.listNamespaces() ?? [])
-      .filter(section => !claimed.has(section.ns))]
+    const namespaces = state.settingsHost()?.listNamespaces() ?? []
+    const hostSections = [...sessionLogSettingsSections(namespaces), ...webSettingsSections(ctx, namespaces)]
+    return [...registered, ...hostSections.filter(section => !claimed.has(section.ns))]
   }
   const pluginBundleListeners = new Set<() => void>()
   owner.own(() => { pluginBundleListeners.clear() })
   // The DSH specialists read the binding through its DSH view (the bound
   // session is a DSH session for this whole composition).
   const binding = dshChannelBinding(core.binding)
+  const openInApp = createOpenInAppAction(ctx, { binding, owner, notify })
   /** The bound session's DSH escape hatch. */
   const dshNative = (): DshNative => {
     const native = binding.session.capabilities.native.dsh
@@ -199,7 +204,7 @@ export function attachDshExtensions(
   // Job projection owns registry callbacks and transcript rows. The optional
   // service attachment has no authority after its injected lifetime ends.
   const jobProjection = createJobProjection(() => state, {
-    owner, notify: (...args) => notify(...args), rowIds, agent: () => binding.agent, steer: text => channelCommands(state).steer(text),
+    owner, notify: (...args) => notify(...args), rowIds, agent: () => binding.agent,
     history: () => dshNative().rawHistory(),
   })
 
@@ -291,6 +296,9 @@ export function attachDshExtensions(
     },
   })
   state.subagentControl = subagentProjection.control
+  if (adapterRuntime.mode !== 'passive-shadow' && adapterRuntime.mode !== 'replay-shadow') {
+    state.messageFeedbackTarget = row => captureMessageFeedback(ctx, binding, row)
+  }
   state.jobControl = jobProjection.control
   /**
    * The `tui/rewind-prompt` decision event (pi's `session_before_fork`):
@@ -490,6 +498,11 @@ export function attachDshExtensions(
   const { viewOptions: skillViewOptions, registryFor: skillRegistryFor, sharedRegistryFor: sharedSkillRegistryFor, refreshCommands: refreshCommandList, refreshSkillCommands } = skillCatalog
   // Each helper captures binding/cwd at invocation, rather than receiving a
   // root-state bag. Its late completions are rejected by owner + binding.
+  const saveSessionZip = () => {
+    const capture = binding.capture()
+    return exportSessionZip(ctx, capture.agent.session.id, state.cwd, owner.signal,
+      () => owner.current() && binding.isCurrent(capture))
+  }
   const reportActions = createReportActions(ctx, {
     owner,
     capture: () => binding.capture(),
@@ -522,6 +535,7 @@ export function attachDshExtensions(
   const sessionMetadataActions = createSessionMetadataActions(ctx, {
     owner,
     binding,
+    newSession: () => core.sessionSwitch.newSession(),
     cwd: () => state.cwd,
     provider: () => state.provider,
     model: () => state.model,
@@ -830,6 +844,7 @@ export function attachDshExtensions(
     renameWorkspace: workspaceActions.renameWorkspace,
     workspaceCommands: workspaceActions.workspaceCommands,
     runWorkspaceCommand: workspaceActions.runWorkspaceCommand,
+    openInApp: openInApp.openInApp,
     switchModel: switchModelAction,
     listEfforts: modelActions.listEfforts,
     setEffort: modelActions.setEffort,
@@ -877,6 +892,7 @@ export function attachDshExtensions(
       () => externalCommands.invoke(name, rawInput, images)),
     mcpStatus: reportActions.mcpStatus,
     exportSession: reportActions.exportSession,
+    exportSessionZip: saveSessionZip,
     initWorkspace: reportActions.initWorkspace,
     doctorInfo: reportActions.doctorInfo,
     pluginsInfo: reportActions.pluginsInfo,
@@ -892,6 +908,7 @@ export function attachDshExtensions(
   let initialPersistedStarted = false
 
   core.extend({
+    sessionArchive: sessionMetadataActions.sessionArchive,
     completions: { workspaceCommands: () => workspaceService.commands(), model: modelActions, plugin: pluginCompletions },
     bind: {
       ...bindingEvents.hooks,
@@ -899,6 +916,7 @@ export function attachDshExtensions(
       // subscription is deliberately owner-agnostic, so this is what makes
       // the /jobs roster follow a session switch immediately.
       afterBind: () => {
+        openInApp.cancel()
         jobProjection.reanchor()
         manualCompaction.restore()
         // Trigger the single shared persisted-session scan right after the

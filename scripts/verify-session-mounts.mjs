@@ -91,7 +91,7 @@ const {
 // sink the interactive surfaces share, and the dictionary behind it. Both are
 // imported under the redirected HOME above, because the language module reads
 // its saved choice out of that data directory at import time.
-const { mountFailureText } = await import('../src/sessions/resumeFailure.ts')
+const { mountFailureText, supervisorResumeFailure } = await import('../src/sessions/resumeFailure.ts')
 const { i18nDict, setLang, t } = await import('../src/i18n.ts')
 // The wrap the screen itself applies to that sentence, plus the row cap it
 // applies it under (group 9 measures the sentence through these, not a copy).
@@ -614,6 +614,19 @@ function refusalRows(lang, width) {
 
 /** Whether `noticeLines` dropped anything: it fills the cap and marks the cut with `…`. */
 const cutOff = rows => rows.length === NOTICE_MAX_LINES && rows[NOTICE_MAX_LINES - 1].endsWith('…')
+
+for (const lang of ['zh', 'en']) {
+  setLang(lang)
+  const owned = { ok: false, reason: 'failed', code: 'owned-elsewhere', error: 'raw host message' }
+  const rows = noticeLines(supervisorResumeFailure(owned, 'long title '.repeat(20)), 46)
+  check(`a long title leaves the ${lang} writer refusal and retry visible at 56 columns`,
+    !cutOff(rows) && rows.join(' ').includes(lang === 'zh' ? '重试' : 'retry resume'))
+  const failure = { ok: false, reason: 'failed', error: 'invalid frame magic' }
+  check(`ordinary failures retain the session name and original cause (${lang})`,
+    supervisorResumeFailure(failure, 'fixture') === t('supervisor-open-failed', { name: 'fixture', reason: failure.error }))
+  check(`a cancelled switch stays silent (${lang})`,
+    supervisorResumeFailure({ ok: false, reason: 'cancelled' }, 'fixture') === undefined)
+}
 
 // 80 columns is what a 120-column terminal leaves the notice — the terminal the
 // wording is written for — so the refusal has to arrive whole there.

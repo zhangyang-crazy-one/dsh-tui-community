@@ -46,7 +46,7 @@ export type PreparedQuestionAnswerer =
   | {
       readonly kind: 'waterfall'
       /** Bind ownership after the mutable channel has been created. */
-      register(owner: { readonly agentId: string }): () => void
+      register(owner: { readonly agentId: string }, shared?: () => boolean): () => void
     }
 
 function hasLegacyProvider(service: unknown): service is LegacyUserQuestionService {
@@ -84,8 +84,8 @@ export function prepareQuestionAnswerer(
     const events = ctx as unknown as UserQuestionWaterfallContext
     return {
       kind: 'waterfall',
-      register: owner => events.on('user-questions/request', (request, next) => {
-        if (request.agent !== undefined && String(request.agent.id) !== owner.agentId) return next()
+      register: (owner, shared) => events.on('user-questions/request', (request, next) => {
+        if (request.agent !== undefined && (String(request.agent.id) !== owner.agentId || shared?.())) return next()
         return answerer.ask(request)
       }),
     }

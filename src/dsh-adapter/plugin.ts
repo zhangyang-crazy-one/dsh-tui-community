@@ -33,11 +33,14 @@ import type { AgentSession } from '../agent/session.js'
 import { createStartingSession } from '../agent/starting-session.js'
 import { mountFailureText } from '../sessions/resumeFailure.js'
 import { createChannelSceneOutlet } from './channel-scene-outlet.js'
+import { registerScheduleScene } from './schedule-scene.js'
+import { provideDesktopSchedules } from './schedule-connection/client.js'
 import { mountChannelUi } from './channel-ui.js'
 import { bindChannelCommands } from './channel/commands.js'
 import { registerTuiChannel } from '../adapter/channel/host-registry.js'
 import { createChildStderrReporter, installChildStderrGuard } from './childStderr.js'
 import { describeMissingHostService } from './host-service-diagnostics.js'
+import { startupResumeError } from './resume-diagnostics.js'
 import { removeClipboardImageDir } from '../utils/clipboard.js'
 import { appendCrashLog, serializeCrashDetail, unserializableCrashDetail, type CrashDetail } from '../utils/crashDetail.js'
 import { newInstallRequestId, pluginManagerOf, type PluginManagerView } from './plugin-manager.js'
@@ -53,6 +56,7 @@ import { QuestionStore, bindQuestionStore } from './questions.js'
 import type { QuestionItem, QuestionRequest } from '../channel/questions.js'
 import { prepareQuestionAnswerer } from './questions-answerer.js'
 import { observeQuestionWaits } from './question-wait-notice.js'
+import { mountSharedInteractions } from './shared-interactions.js'
 import { adapterRuntimeFor } from '../adapter/kernel/runtime-context.js'
 import { ApprovalStore, bindApprovalStore, reasonOf } from './approvals.js'
 import { PermissionStore } from '../channel/permissions.js'
@@ -103,13 +107,17 @@ import { createContextOccupancyStore } from './context-occupancy.js'
 import { createTeamRosterStore } from './team-roster.js'
 import { createTimelineStore } from './timeline.js'
 import { createExecutionHostStore } from './execution-host.js'
+import { manageCordisPlugins } from './cordis-plugins.js'
 import { createTeamCommandEntry, filterTeamReplacedTools } from './team-mode.js'
 import { getHostToastStore, type TuiToastRuntime } from './toast.js'
 import { getHostShortcuts, type TuiShortcutRuntime } from './shortcuts.js'
 import { getHostMentions, type TuiMentionRuntime } from './mention-providers.js'
+import type { SessionReferenceResolver } from '@deepseek-ai/dsh-session-reference'
+import type { CompleteSessionMentions } from '../adapter/ports/channel-catalog.js'
+import { cleanStatusFieldText } from './sanitize.js'
 import { getHostThemes, type TuiThemeHost, type TuiThemeRuntime } from './themes.js'
 import type { DshAuthService } from './oauth/service.js'
-import { attachSessionToWorkspace } from './workspace.js'
+import { archivedSessionRefusal, attachSessionToWorkspace } from './workspace.js'
 import { createLocalWorkspaceRuntime, getHostWorkspaceRuntime } from './workspaces.js'
 import { trackHostSettingsSection, type TuiSettingsField, type TuiSettingsFieldWrite, type TuiSettingsSection } from './settings-sections.js'
 import { compositionRoot, outsideActivation, withHostRootCapability } from './host-access.js'
@@ -1149,6 +1157,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
   // Modern hosts own a declarative registry; old hosts discover directories.
   // A modern bundle failure must not silently fall back to obsolete files.
   const installPresets = async (presetCtx: Context): Promise<void> => {
+    await provideDesktopSchedules(presetCtx)
     const priorityId = presetOverrideFromEnv() ?? readPresetPref() ?? startupRowPreset ?? config.preset
     if (!await registerBundledPresets(presetCtx, { priorityId, deferRest: true })) try {
       for (const result of ensurePackagedPresets()) {
@@ -1415,6 +1424,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
       'The bundle patch is older than the installed dsh-tui package — update the globally installed dsh-tui launcher to match the profile (issue #183).',
     )
   }
+  registerScheduleScene(ctx)
   // Same skew guard for the side-panel registry (dsh-tui-panels row): the
   // tuiPanels runtime is what admits plugin panels into the PanelStore, so
   // register() warns and returns undefined for every plugin when the row is
@@ -2009,6 +2019,25 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
   const bootAttemptId = `${process.pid.toString(36)}-${Date.now().toString(36)}`
   /** None before DSH has composed (the in-process DSH kernel) or off DSH. */
   const liveDshAgent = (): Agent | undefined => dshAgentOn(ctx, channel.agentId)
+  const completeSessionMentions: CompleteSessionMentions = async (query, signal) => {
+    const resolver: SessionReferenceResolver | undefined = ctx.get('sessionReferenceResolver')
+    const agent = liveDshAgent()
+    if (agent === undefined || typeof resolver?.remoteExportCandidates !== 'function') return []
+    try {
+      const rows = await resolver.remoteExportCandidates(agent, query, signal)
+      if (signal.aborted || agent !== liveDshAgent()) return []
+      return rows.map(row => ({
+        id: `session:${row.sessionId}`,
+        kind: 'session',
+        label: cleanStatusFieldText(row.displayTitle ?? row.label, 80) || row.sessionId,
+        detail: cleanStatusFieldText(`${row.sessionId.slice(-8)}${row.cwd ? ` · ${row.cwd}` : ''}`, 80),
+        insertText: row.mention,
+      }))
+    } catch (error) {
+      if (!signal.aborted) logForDebugging(`session mention lookup failed: ${String(error)}`)
+      return []
+    }
+  }
   const refreshLastRunRecord = (): void => {
     // An observational composition (replay/embedding) is not "the instance the
     // user ran last" — it must not overwrite the interactive record.
@@ -2089,11 +2118,6 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     })
   }
   bindToastSink()
-  if (questionSeams?.registration.kind === 'waterfall') {
-    // Ownership follows the mutable channel; registration cleanup belongs to
-    // this Cordis fiber.
-    questionSeams.registration.register(channel)
-  }
   // Fullscreen layout decision: the settings user layer (edited through the
   // /settings screen) overrides cordis.yml when set. The settings injection
   // below resolves it synchronously when the host settings service is up —
@@ -3000,29 +3024,38 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
   // A non-DSH backend answers its own permission prompts: the DSH answerer
   // is not registered for it.
   // The in-process DSH kernel installs it in `attachDsh`.
-  const mountDshApprovals = (dshCtx: Context): void => {
-    if (dshCtx.get('approval') !== undefined && backendStart === undefined) {
-      dshCtx.on('approval/request', (req, next) => {
-        // Park first: the ask must reach the panel even if announcing it fails.
-        const parked = approvalStore.park(req).catch(() => next())
-        // Only the attached session's ask belongs to this window: a background
-        // session or a subagent carries its own agent id, so it still parks for
-        // the panel and its needs-input badge but must not raise a toast here.
-        const agentId = String(req.agent.id)
-        const notice = dshApprovalNotice(
-          { agentId, toolName: req.toolName, reason: reasonOf(req) },
-          { attachedAgentId: channel.agentId, title: rawChannel.sessionTitle, backendId: rawChannel.sessionRef.backendId },
-        )
-        if (notice !== undefined) {
-          try {
-            announceApproval(notice, () => approvalStore.hasParkedRequest(req))
-          } catch (error) {
-            const detail = error instanceof Error ? error.message : String(error)
-            logForDebugging(`approval notification failed (${detail})`)
-          }
-        }
-        return parked
+  const parkDshApproval = (req: Parameters<ApprovalStore['park']>[0]) => {
+    const parked = approvalStore.park(req)
+    // Background asks still park but only the attached session raises a toast.
+    const notice = dshApprovalNotice(
+      { agentId: String(req.agent.id), toolName: req.toolName, reason: reasonOf(req) },
+      { attachedAgentId: channel.agentId, title: rawChannel.sessionTitle, backendId: rawChannel.sessionRef.backendId },
+    )
+    if (notice !== undefined) {
+      try {
+        announceApproval(notice, () => approvalStore.hasParkedRequest(req))
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        logForDebugging(`approval notification failed (${detail})`)
+      }
+    }
+    return parked
+  }
+  const mountDshAnswers = (dshCtx: Context, registration: ReturnType<typeof prepareQuestionAnswerer> | undefined): void => {
+    const shared = !shadow && backendStart === undefined && registration?.kind === 'waterfall'
+      ? mountSharedInteractions(dshCtx, {
+        agentFor: id => dshAgentOn(dshCtx, id),
+        get agentId() { return channel.agentId },
+        approve: parkDshApproval,
+        ask: request => questionStore.ask(request),
       })
+      : undefined
+    if (registration?.kind === 'waterfall') {
+      registration.register(channel, shared)
+      if (!shadow && backendStart === undefined) observeQuestionWaits(dshCtx, uiMount, questionStore, approvalStore)
+    }
+    if (dshCtx.get('approval') !== undefined && backendStart === undefined) {
+      dshCtx.on('approval/request', (req, next) => shared?.() ? next() : parkDshApproval(req).catch(() => next()))
       // Badge-flip push (P-4): React does not know the session log appended —
       // a source-badge verdict that only flips inside getSnapshot() surfaces
       // solely when something else re-renders. Feed the session firehose to
@@ -3035,12 +3068,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
       dshCtx.effect(() => () => approvalStore.settleAll('cancelled'))
     }
   }
-  if (!dshInEntry) {
-    mountDshApprovals(ctx)
-    if (!shadow && backendStart === undefined && questionSeams?.registration.kind === 'waterfall') {
-      observeQuestionWaits(ctx, uiMount, questionStore, approvalStore)
-    }
-  }
+  if (!dshInEntry) mountDshAnswers(ctx, questionSeams?.registration)
   // The agent view reads parked ask ids for its "needs input" state.
   rawChannel.bindApprovalStore(approvalStore)
   // A child waiting on a questionnaire is unsettled too, so its parent row
@@ -3524,6 +3552,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     extensionShortcuts: getHostShortcuts(ctx.get('tuiShortcuts') as TuiShortcutRuntime | undefined),
     // Plugin `@` completion rows (same row); absent ⇒ files only.
     extensionMentions: getHostMentions(ctx.get('tuiMentions') as TuiMentionRuntime | undefined),
+    completeSessionMentions,
     themeHost: liveThemeHost(),
     // Full-screen surfaces inside Chat — the trajectory scene and the session
     // browser — enter the alt screen themselves in inline mode; in fullscreen
@@ -3565,6 +3594,11 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     onPluginManage: createLazyPluginManageEntry(ctx, {
       profileName: profile ?? resolveDshProfileName(),
     }),
+    onCordisCommand: dialogs => {
+      const generation = channel.agentBindingGeneration
+      return manageCordisPlugins(() => ctx.get('dynamicCordisRunner', false), liveDshAgent(), dialogs,
+        () => channel.agentBindingGeneration === generation)
+    },
     // `/team [status|on|off]`: the live team report and, on hosts with a
     // per-session selection, its switch (team-mode.ts). A bundle host keeps
     // `/plugin enable|disable`, which shares the lifecycle flow.
@@ -3869,11 +3903,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
         await installPresets(dshCtx)
         const seams = mountDshQuestionSeams(dshCtx)
         if (seams.notice !== undefined) notifyChannel(seams.notice, { color: 'error' })
-        if (seams.registration.kind === 'waterfall') {
-          seams.registration.register(channel)
-          if (!shadow && backendStart === undefined) observeQuestionWaits(dshCtx, uiMount, questionStore, approvalStore)
-        }
-        mountDshApprovals(dshCtx)
+        mountDshAnswers(dshCtx, seams.registration)
         refreshHostServices()
       },
       readConfig: (rowRuntimeConfig) => { rowFacts.config = configValues<Config>(rowRuntimeConfig as RuntimeConfig<Config>) },
@@ -3983,8 +4013,10 @@ function createLazyPluginInstallEntry(
   return (args, sink) => {
     const trimmed = args.trim()
     const [sub, ...rest] = trimmed.split(/\s+/)
-    if (sub !== 'install' || rest.join(' ') === '') return undefined
+    const market = sub === 'market' && (rest[0] === 'install' || rest[0] === 'update')
+    if (!market && (sub !== 'install' || rest.join(' ') === '')) return undefined
     if (pluginManagerOf(ctx) === undefined) return undefined
+    const binding = sink.binding()
     const fallbackRequestId = newInstallRequestId()
     let realFlow: PluginInstallFlow | undefined
     let flowPromise: Promise<PluginInstallFlow | undefined> | undefined
@@ -3992,8 +4024,20 @@ function createLazyPluginInstallEntry(
     const loadFlow = (): Promise<PluginInstallFlow | undefined> => {
       if (flowPromise === undefined) {
         flowPromise = import('./plugin-install.js')
-          .then(({ createPluginInstallEntry }) => {
-            const flow = createPluginInstallEntry(ctx, options)(args, sink)
+          .then(async ({ createPluginInstallEntry }) => {
+            const target = market
+              ? await (await import('./plugin-market.js')).pluginMarketTarget(ctx, args)
+              : undefined
+            if (disposed || sink.binding() !== binding) return undefined
+            const flow = createPluginInstallEntry(ctx, {
+              ...options,
+              registry: target?.registry,
+              marketSelection: target === undefined ? undefined : {
+                name: target.name, version: target.version, update: target.update,
+              },
+            })(
+              target === undefined ? args : `install ${target.spec}`, sink,
+            )
             if (flow !== undefined) {
               realFlow = flow
               if (disposed) flow.dispose()
@@ -4002,6 +4046,7 @@ function createLazyPluginInstallEntry(
           })
           .catch(error => {
             flowPromise = undefined
+            if (disposed || sink.binding() !== binding) return undefined
             throw error
           })
       }
@@ -4150,6 +4195,12 @@ async function resolveAgent(
   // spawns (dsh-subagent inherits `parent.options.model`).
   const resumeRoute = explicitModelRoute(configuredRoute) ?? deploymentRoute
   if (requestedSessionId !== undefined) {
+    const assertUnarchived = (): void => {
+      if (archivedSessionRefusal(ctx, requestedSessionId) !== undefined) {
+        throw new StartupOpenError(t('startup-session-archived'), t('resume-session-unarchive-hint'))
+      }
+    }
+    assertUnarchived()
     const resumeId = SessionId(requestedSessionId)
     const existing = ctx.agents.get(resumeId)
     if (existing !== undefined) {
@@ -4209,6 +4260,7 @@ async function resolveAgent(
         provider: recorded?.provider ?? resumeRoute?.provider,
         model: recorded?.model ?? resumeRoute?.model,
       }
+      assertUnarchived()
       const resumed = await ctx.agents.resume({
         resumeSessionId: resumeId,
         agentOptions: resumeOptions,
@@ -4228,6 +4280,7 @@ async function resolveAgent(
       // A claim says "this process is driving the log". A resume that never
       // mounted must not leave one behind for a peer to see and refuse.
       reservation.abandon()
+      if (error instanceof StartupOpenError) throw error
       // A launch-time --resume is an explicit request: silently substituting a
       // fresh session presents a cold conversation as the resumed one (the
       // "resume did nothing" failure mode — the warn below never reached a
@@ -4250,12 +4303,7 @@ async function resolveAgent(
           { cause: error },
         )
       }
-      throw new Error(
-        `dsh-tui: cannot resume session "${requestedSessionId}": ${reason} — ` +
-        'the stored log is unreadable or corrupt; no fresh session was started instead. ' +
-        'Drop --resume to start fresh, or repair the session log first.',
-        { cause: error },
-      )
+      throw startupResumeError(error, requestedSessionId)
     } finally {
       // The reservation only has to outlive the mount. From here the agent is
       // in the registry, which is what the publisher derives the set from.

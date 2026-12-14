@@ -79,6 +79,7 @@ export function SessionListRow({
   onClick,
   onContextMenu,
   onTogglePin,
+  onUnarchive,
   liveStatus,
   current,
   occupiedPid,
@@ -101,6 +102,7 @@ export function SessionListRow({
   onContextMenu?(event: ContextMenuEvent): void
   /** 点击行内 ★/☆（fullscreen）：切换固定状态，不冒泡成"打开会话"。 */
   onTogglePin?(): void
+  onUnarchive?(): void
   /**
    * Live status of an agent THIS terminal is running, when there is one.
    * `working` animates instead of holding a static glyph, so a busy session
@@ -163,6 +165,9 @@ export function SessionListRow({
   })
 
   const facts: string[] = [formatWhen(session.updatedAt, now)]
+  if (session.archived === true) facts.unshift(t('supervisor-archived-badge'))
+  const unarchiveLabel = t('supervisor-unarchive-action')
+  const factsBudget = onUnarchive === undefined ? body : body - stringWidth(unarchiveLabel) - 1
   if (session.branch !== undefined) facts.push(session.branch)
   if (session.childCount > 0 && depth === 0) {
     facts.push(t('session-children', { n: session.childCount }))
@@ -234,8 +239,16 @@ export function SessionListRow({
             one green row, and `dimColor` stays off it or the green would wash
             out to grey. */}
         <Text color={focused ? 'success' : undefined} dimColor={!focused}>
-          {`${' '.repeat(indent + 2)}${truncateWidth(facts.join(' · '), body)}`}
+          {`${' '.repeat(indent + 2)}${truncateWidth(facts.join(' · '), Math.max(0, factsBudget))}`}
         </Text>
+        {onUnarchive !== undefined && (
+          <Box paddingLeft={1} onClick={event => {
+            event.stopImmediatePropagation()
+            onUnarchive()
+          }}>
+            <Text color="accent" underline>{unarchiveLabel}</Text>
+          </Box>
+        )}
       </Box>
     </Box>
   )

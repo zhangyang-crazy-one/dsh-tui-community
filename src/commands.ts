@@ -72,9 +72,10 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
   { name: 'rewind', description: 'Return the session to an earlier message' },
   { name: 'tree', description: 'Browse the session family tree (rewind / fork / adopt)' },
   { name: 'fork', description: 'Fork the current session into a resumable copy' },
-  { name: 'export', description: 'Save the session as a Markdown file' },
+  { name: 'export', description: 'Export Markdown or use /export zip for a DSH session archive' },
   { name: 'copy', description: 'Copy an assistant reply to the clipboard' },
   { name: 'btw', description: 'Ask a quick side question without interrupting the conversation' },
+  { name: 'changes', description: 'Browse edited files and diffs by turn' },
   { name: 'trace', description: 'Show the session event trace timeline' },
   { name: 'agentview', description: 'Open the agent view (all sessions)' },
   { name: 'bg', description: 'Open the session manager (DSH backgrounds this session first)' },
@@ -92,8 +93,10 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
   { name: 'migrate', description: 'Import conversations from other coding agents (claude-code / codex / omp / zcode / grok-build)' },
   { name: 'init', description: 'Create AGENTS.md in the working directory' },
   { name: 'agents', description: 'Show subagents of this session' },
+  { name: 'cordis', description: 'Manage dynamic Cordis plugins in this session' },
   { name: 'team', description: "Agent Teams: show status or switch this session's team (on/off)" },
   { name: 'jobs', description: 'Show background jobs of this session' },
+  { name: 'schedules', description: 'Manage automation tasks on the DSH host' },
   { name: 'panel', description: 'Side panel: toggle / focus / zoom / switch panels' },
   // Model / display
   { name: 'activity', description: 'Switch the working-activity indicator preset' },
@@ -123,6 +126,7 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
   { name: 'terminal-setup', description: 'Show terminal setup instructions' },
   { name: 'connect', description: 'Connect to a remote machine' },
   { name: 'workspace', description: 'Resume, rename, or open a workspace' },
+  { name: 'open-in', description: 'Open this session’s workspace in an installed application' },
   { name: 'home', description: 'Workspace home: manage workspaces and open their sessions' },
   // Help / exit
   { name: 'help', description: 'Show shortcuts and commands' },
@@ -212,7 +216,7 @@ const LOCAL_COMMAND_REQUIREMENTS: ReadonlyMap<string, LocalCommandRequirement> =
   ['recap', 'sideQuery'], ['btw', 'sideQuery'], ['rename', 'rename'], ['color', 'color'],
   // /trace opens on every backend; one without trajectory data shows the
   // unsupported state (channel.trajectorySource() decides, not this table).
-  ['trace', 'any'],
+  ['trace', 'any'], ['changes', 'any'],
   // /plugin reads DSH-side services (the plugin-host row and the profile
   // plugin service), so it stays on the `dsh` default: stated here rather than
   // inherited from the unlisted fallback.
@@ -220,6 +224,7 @@ const LOCAL_COMMAND_REQUIREMENTS: ReadonlyMap<string, LocalCommandRequirement> =
   // /team switches the DSH profile's Agent Teams bundle through the same
   // service; another kernel must not rewrite the DSH profile.
   ['team', 'dsh'],
+  ['cordis', 'dsh'],
 ])
 
 /** The requirement of one built-in command name (unlisted → `dsh`). */

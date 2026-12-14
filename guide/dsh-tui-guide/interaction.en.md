@@ -6,12 +6,77 @@
 
 Fullscreen text selection belongs to its starting pane (chat, sidebar or one diff column). Dragging diagonally across rows, double-clicking words and triple-clicking lines retain that ownership. Copy ignores gutters and joins only that pane’s soft wraps, preserving source newlines. Scrolling the other pane does not move or invalidate the selection. Divider dragging resizes without selecting text.
 
+## Manage Desktop automation tasks
+
+On Linux, `/schedules` in a standalone TUI can connect to the Desktop schedule service. Add this package as a dependency of the Desktop profile. Run `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-schedules"`, add the configuration below to the Desktop profile's `cordis.patch.yml`, set the absolute socket path in that directory, and restart Desktop.
+
+```yaml
+- insert:
+    - id: tui-schedule-host
+      name: '@deepseek-harness-tui/dsh-tui/schedule-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-schedules/desktop.sock
+```
+
+```sh
+DSH_TUI_SCHEDULE_SOCKET="$XDG_RUNTIME_DIR/dsh-tui-schedules/desktop.sock" dsh-tui --backend dsh
+```
+
+Open `/schedules` to view, edit, or delete tasks and see delivery history. Press `n` in the list to create a task and `Tab` to move between fields. Enter an ISO datetime with a time zone for a one-time task, or `DTSTART` and `RRULE` for a recurring task. In task details, press `x` to confirm immediate delivery or `r` to refresh. The Desktop host handles delivery. With the same `DSH_HOME`, the TUI can open an existing destination session once Desktop releases its write handle.
+
+Press `b` in task details to change the destination. Enter an existing session ID, leave the field blank to create a session on first delivery and reuse it, or type `new` for a new session on every delivery. Press `Tab` to edit the new session directory, `Enter` to save, or `Esc` to cancel. Saving the same destination and directory preserves the reserved session.
+
+Start the TUI while Desktop is running. In a Standard, PTC, or Cordis root session, you can ask the model to manage the same tasks with `schedule_create`, `schedule_list`, `schedule_view`, and `schedule_edit`. Desktop records the calling session for model changes. Minimal and delegated subagents cannot use these tools.
+
+With no socket configured, `/schedules` uses the schedule service of the current host. Press `r` in the panel to retry after a disconnect. If Desktop delivery limits were unavailable at startup, restart the TUI after reconnecting to load the model tools. In a mixed host with its own schedule service, model tools continue using that service.
+
+## Continue a live Desktop terminal
+
+On Linux, add a build of this package that includes `terminal-handoff-host` as a package dependency of the Desktop profile. Create a private directory with mode `0700`, for example `install -d -m 700 "$XDG_RUNTIME_DIR/dsh-tui-handoff"`. Add this entry to the Desktop profile's `cordis.patch.yml`, using your own absolute socket path, then restart Desktop.
+
+```yaml
+- insert:
+    - id: tui-terminal-handoff
+      name: '@deepseek-harness-tui/dsh-tui/terminal-handoff-host'
+      config:
+        socketPath: /run/user/1000/dsh-tui-handoff/desktop.sock
+```
+
+Start a terminal in Desktop and use **Copy Session ID** from the session menu. List the session's terminals, then attach using the `id` from the list.
+
+```sh
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID
+dsh-tui terminal --socket "$XDG_RUNTIME_DIR/dsh-tui-handoff/desktop.sock" --session SESSION_ID --id TERMINAL_ID
+```
+
+The terminal shows the Host's retained screen and takes input control. Press `Ctrl+]` to detach and use **Take control** in Desktop to continue the same shell. Keep the Desktop Host running while switching clients. The socket serves terminal discovery and attachment for the current operating-system user.
+
+## Live Desktop browser tabs
+
+Use a Linux Desktop build that supports `DSH_DESKTOP_BROWSER_SOCKET`. Create a private directory and launch Desktop with this environment variable set. Keep Desktop running and open an HTTP or HTTPS page in its Browser sidebar.
+
+```sh
+install -d -m 700 "$XDG_RUNTIME_DIR/dsh-browser"
+export DSH_DESKTOP_BROWSER_SOCKET="$XDG_RUNTIME_DIR/dsh-browser/control.sock"
+```
+
+Copy the session ID from Desktop. In a shell with the same environment, list its tabs and use a returned tab ID to take control. You can also supply the absolute socket path with `--socket`.
+
+```sh
+dsh-tui browser --session SESSION_ID
+dsh-tui browser --session SESSION_ID --tab TAB_ID
+```
+
+The terminal shows a color preview. Add `--sixel` on terminals with Sixel support. `click 50 50` clicks the center using percentages, `text hello` types into the focused field, `key Enter` sends a key and `scroll 300` scrolls down in pixels. Use `back`, `forward`, `reload` and `refresh` for history, reload and an updated preview. Only one terminal can control a tab. Use `reveal` after switching away in Desktop, then `quit` or Ctrl+C to detach.
+
+Desktop owns the live page, including its form and history. Reloading the application window or quitting Desktop ends the connection. Use **Restore page** in Desktop to open the saved address in a fresh page.
+
 ## Input and global shortcuts
 
 | Key | Behavior |
 | --- | --- |
 | `Enter` | Send while idle; run a known `/` command (with or without arguments — while a turn runs its own gate decides); steer the remaining text into the running turn at its next step boundary; confirm an open menu |
-| `Tab` | Complete a `/` command or `@` file; while the model is working, queue non-empty input as a post-turn follow-up |
+| `Tab` | Complete a `/` command or `@` mention. While the model is working, queue non-empty input as a post-turn follow-up |
 | `Ctrl+Enter` | Interrupt the running turn and process the input immediately |
 | `Shift+Enter` / `Ctrl+J` | Insert a newline at the caret; `Ctrl+J` (LF) is the fallback when the terminal cannot report the Shift modifier; macOS Terminal.app uses `Option+Enter` |
 | `Shift+Tab` | Cycle the configured session modes (default: default → plan → full-access) |
@@ -42,6 +107,9 @@ Fullscreen text selection belongs to its starting pane (chat, sidebar or one dif
 **Remapping shortcuts**: paste, history search, external editor, `Ctrl+O/T/P/R/L`,
 side panel (`Ctrl+B`/`Alt+Z`), subagent dashboard, show-all, and todo fold are remappable in
 `/settings` → `dsh-tui` → `Shortcuts`.
+
+**New session shortcut** runs `/new` from the launchpad or chat and starts unbound.
+The configuration key is `shortcuts.newSession`.
 
 - Enter combos like `alt+v`; comma-separate several; leave blank to restore defaults. Saves apply live.
 - Combos that clash with the fixed editing keys or another action are rejected.
@@ -247,7 +315,8 @@ prompt.
 
 ### File completion
 
-Type `@` at **any position** of the message to open file completion.
+Type `@` at the start of a word to complete workspace paths. When the DSH host provides session references, this menu also offers earlier sessions. Selecting a session inserts its reference into the draft. DSH attaches a snapshot when you send the message.
+Typing a mention on the launchpad opens the composer with your draft and the menu.
 
 - Keep typing to filter; `Tab`/`Enter` to pick; directories can be entered further.
 - Plain fragments match **fuzzily** — `@ment` matches `src/utils/mentions.ts` (prefix/boundary and short-path boosts).
@@ -258,6 +327,7 @@ Type `@` at **any position** of the message to open file completion.
 - Completion and the attachment produced on send share the same expansion: a `~/` path the menu can list resolves through the same home path.
 - `Esc` closes only the current `@` token's menu; async refreshes keep your selected candidate.
 - Text files and directory listings are attached as text; PNG, JPEG, WebP, and GIF files are sent as durable Harness image blocks.
+- For DSH sessions, the text snapshot is saved as model context. When Desktop opens the session, Chat shows the reference and your text. Trajectory shows the snapshot.
 - Reads use the active workspace filesystem, including provider-owned workspaces.
 
 ### Pasted files and staged image tokens
@@ -543,6 +613,8 @@ A full-screen scene (no scrollback pollution) over the whole session timeline:
 - Fields under the dsh-tui namespace are written to the active profile config (legacy: settings.yaml user layer) and take **effect immediately** (`lang`, `statusBar.*`, …).
 - Namespaces without a declared TUI section are listed read-only and need manual edits to the profile config (`~/.dsh/settings.yaml` on older hosts).
 
+When the DSH host exposes session-log upload settings, use **General → Session log** to toggle **Upload session log with the official model API**. The change is saved in the active DSH profile as `session-log-deepseek.config.enabled` and applies immediately to subsequent official DeepSeek model requests. Desktop and TUI each save their own value when they run separate profiles.
+
 ### Model and preset
 
 `/model` shows the model list and the highlighted model's reasoning effort on one page. DSH also has provider tabs, with **Recently used** first; opening records the current model as the latest use and moves it to the front without duplicates, initially focusing it when it is still in the catalog.
@@ -793,6 +865,8 @@ in the review panel (the dedicated decision layout for `intent: plan-review`):
 
 ## Tool approval
 
+When the TUI and Web share a DSH Host with the forwarded-event service, both can answer a pending tool approval, questionnaire or plan review. The Host accepts the first decision and closes the other prompt.
+
 When the permission layer issues an `approval/request`, the approval panel shows the tool
 name and previews the paired tool call's command and reason. Very short terminals use a
 compact layout with the full preview in a fixed-height area. The panel temporarily owns
@@ -830,7 +904,9 @@ The command menu merges local commands with the DSH command registry. Type `/` t
   auto-summary on session open, on by default — a divider + `Recap:` line appears at the
   bottom of the transcript when resuming, and bows out once you send a new message.
 - `/workspace resume|rename|open`.
+- `/export` saves Markdown. `/export zip` uses the DSH session log exporter to write the raw session log, subagent logs and referenced attachments to `dsh-session-<id>.zip` in the original workspace. A name collision adds a unique suffix. The host needs the export package, session query, persistence and attachment services. The destination must support hard links.
 - `/clear`, `/compact`, `/export`, `/copy [N]` (copy the Nth-latest assistant reply), `/btw`.
+- `/changes` lists successful edits with recorded diffs in the loaded conversation, grouped by turn. Select a file with ↑↓ and press Enter or click to view its diff. Esc returns to the list, then closes it. Repeated edits appear in order and the counts sum their added and removed lines. Load older history before reopening the list to include earlier edits.
 - `/trace` — trajectory scene, also `Ctrl+T`.
 - `/rewind` — time travel, same as double-`Esc` on an empty input.
 - `/tree` — session family tree: every fork branch stitched together; hover previews a node,
@@ -840,7 +916,7 @@ The command menu merges local commands with the DSH command registry. Type `/` t
 **Status**
 
 - `/context`, `/status`, `/cost`, `/balance` — official DeepSeek balance: summary row + hover details, click to refresh.
-- `/config`, `/doctor`, `/init`, `/agents`, `/jobs` — background jobs panel: status/elapsed/exit code, `k` kills; with the split layout on and the terminal wide enough it opens as a right-column panel instead (narrow terminals and inline mode keep the full-screen panel).
+- `/config`, `/doctor`, `/init`, `/agents`, `/jobs` — background jobs panel: status, elapsed time and exit code. Press `k` twice to stop a job. Stopped and failed jobs have separate counts. With the split layout on and the terminal wide enough it opens as a right-column panel instead (narrow terminals and inline mode keep the full-screen panel).
 - `/settings`.
 
 **Model and display**
@@ -855,8 +931,10 @@ The command menu merges local commands with the DSH command registry. Type `/` t
 
 **Account and policy**
 
+- `/cordis` lists the current session’s dynamic plugins on this DSH host. Select a version to run its Host code or switch versions. Start packages with Client code in the graphical client. Stop affects the active version. Removing the plugin stops it and removes every version after confirmation. Esc cancels. Definitions last until this host exits.
 - `/provider`, `/login`, `/logout`, `/permission`, `/add-dir`, `/hooks`, `/mcp`, `/plugin` — `list` shows the plugins you added (the installation-supplied bundles stay out); `install <spec>` installs a plugin into this profile (a pre-install notice and a trust confirmation; first-party packages on the packaged feed skip the confirmation; `esc` closes the pane, and during an install it attempts cancellation and waits for writes to settle, or for completion if too late; exemptions already written remain; blocked build scripts are approved in the pane, and an incompatible version can be exempted for that exact version); `remove <bundle>` / `enable <name|id>` / `disable <name|id>` are the lifecycle actions (a bundle name wins over a row identity; a module name matching multiple rows requires a specific row ID; gate 2 refuses the bundle providing this app, the host layer `dsh-base` and this package's own rows, with a reason and no service call, while every enable and removal asks first because installed sources cannot be verified; **no cancellation** — `esc` only closes the pane and the write goes on, and a removal does not delete your own data); `check <path>` validates a plugin manifest, `info <id>` describes an installed entry or an install spec, `registries` lists where installations ask; `diagnostics` always prints the full report (trust banner, host descriptor, grant matrix, ledger tail, bundles and rows); bare `/plugin` opens the `plugins` side panel when split is available, enabled, and the host provides the plugin service; otherwise it prints that same report, and a host without the service shows the explanation in the panel (`d` prints the report).
 - After `/auth login deepseek-account` or `/provider` signs in, a Platform-confirmed, unshown login bonus appears with its amount and expiry as a “Whale coupon” in the whale-maid dialog; Enter/Esc closes it.
+- When a notice or Whale coupon offers an account action, press `A` or click the label to see your profile, topped-up balance, and bonus balance. Profile and wallet data load independently. Scroll with `↑` / `↓`. Press `Enter` or `Esc` to return to the notice, then again to dismiss it. Opening details reports one click to the Host and keeps the notice available.
 
 **Skills**
 
@@ -946,7 +1024,7 @@ Additional forms:
   remembered pick > Claude settings > `default`. Starting in `bypassPermissions`
   from the remembered pick is announced in the transcript.
 - `/lang` toggles the interface language (see "Interface language").
-- `/compact` compresses the session history; unavailable under the kernel Minimal agent preset (`minimal`, a single persistent-shell tool), which mounts no compaction and does not prune tool results — a long session can hit the context limit and oversized tool output stays in full (Help and `/` completion mark the entry, and entering the preset says so once) — unrelated to the display-side Minimal UI switch.
+- `/compact` compresses session history. Availability depends on the active agent preset’s compaction service or registered command. The DSH `0.2.2-rc.5` built-in `minimal` preset supports it. Help and `/` completion mark commands that are currently unavailable.
 - `/thinking` toggles extended reasoning display; UI state only — **not persisted**.
 - After startup, the TUI checks npm for a newer version in the background and shows a notification when one is available.
 - The check follows the npm registry configuration (`NPM_CONFIG_REGISTRY` or `~/.npmrc`),

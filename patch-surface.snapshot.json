@@ -4,6 +4,8 @@
     "dsh-tui-storage-json",
     "dsh-tui-storage-domain",
     "dsh-tui-workspace",
+    "dsh-tui-session-reference",
+    "dsh-tui-message-feedback",
     "dsh-tui-code-runtime",
     "dsh-tui-model-selection-defaults",
     "dsh-tui-subagent-model-selection-settings",
@@ -18,6 +20,8 @@
     "dsh-tui-agent-preset-registry",
     "dsh-tui-cordis-host-runner",
     "dsh-tui-webserver",
+    "dsh-tui-open-in-connection",
+    "dsh-tui-open-in-app",
     "dsh-tui-auth",
     "dsh-tui",
     "working-activity"

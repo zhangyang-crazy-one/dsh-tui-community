@@ -1,8 +1,8 @@
-import type { AccountNotificationNotice } from '../dsh-adapter/oauth/account-notifications.js'
-import { sanitizeEditableText } from '../utils/inputPaste.js'
+import type { AccountNotificationNotice, NotificationAccount } from '../dsh-adapter/oauth/account-notifications.js'
+import { collapseToSingleLine, sanitizeEditableText } from '../utils/inputPaste.js'
 import React from 'react'
 import { afterNextTerminalFlush } from '../ink/flush-tick.js'
-import { Box, Text, ScrollBox, type ScrollBoxHandle, useApp, useInput, useTerminalImages, useTerminalSize } from '../ui.js'
+import { Box, Text, ScrollBox, type Key, type ScrollBoxHandle, useApp, useInput, useTerminalImages, useTerminalSize } from '../ui.js'
 import { getLang, subscribeLang, t } from '../i18n.js'
 import { Divider } from './design-system/Divider.js'
 import { HintLine } from './design-system/HintLine.js'
@@ -338,28 +338,62 @@ function couponExpiry(expiresAt: string): { month: string; day: string; time: st
 
 type CouponCardNotice = Pick<WhaleCouponNotice, 'orderId' | 'amount' | 'currency' | 'expiresAt'>
 
+interface AccountAction {
+  label: string
+  open(): void
+}
+
+function isAccountShortcut(input: string, key: Key): boolean {
+  return !key.ctrl && !key.meta && !key.super && !key.isPasted && input.toLowerCase() === 'a'
+}
+
+function AccountButton({ action }: { action: AccountAction }): React.ReactNode {
+  return (
+    <Box flexShrink={0} onClick={event => { event.stopImmediatePropagation(); action.open() }}>
+      <Text color="accent" bold wrap="truncate-end">A · {collapseToSingleLine(action.label)}</Text>
+    </Box>
+  )
+}
+
 /** One existing account-notice lane, with server copy when no coupon data exists. */
 export function WhaleCouponPrompt(props: {
   readonly notice: WhaleCouponNotice | AccountNotificationNotice
   readonly onShown: (orderId: string) => void
   readonly onClose: () => void
+  readonly onOpenAccount?: (notice: AccountNotificationNotice) => NotificationAccount | undefined
 }): React.ReactNode {
+  const [page, setPage] = React.useState<{ notice: AccountNotificationNotice; reads: NotificationAccount }>()
   const notice = props.notice
   if (notice.kind !== 'account-notification') return <LegacyWhaleCouponPrompt {...props} notice={notice} />
+  // A replacement account may receive the same ID. Bind the page to this exact offer.
+  if (page?.notice === notice) {
+    return <ServerAccountNotice {...props} notice={notice} details={page.reads} onClose={() => setPage(undefined)} />
+  }
+  const route = notice.actions.find(({ target }) => target.type === 'app_route' && target.name === 'account')
+  const { onOpenAccount } = props
+  const action = route && onOpenAccount ? {
+    label: route.label,
+    open: () => {
+      const reads = onOpenAccount(notice)
+      if (reads) setPage({ notice, reads })
+    },
+  } : undefined
   if (notice.amount !== undefined && notice.currency !== undefined && notice.expiresAt !== undefined) {
     // Keep the store's snapshot identity: allocating a presentation object here
     // would re-arm the write receipt on every unrelated Chat commit.
-    return <LegacyWhaleCouponPrompt {...props} notice={notice as CouponCardNotice} />
+    return <LegacyWhaleCouponPrompt {...props} notice={notice as CouponCardNotice} action={action} />
   }
-  return <ServerAccountNotice {...props} notice={notice} />
+  return <ServerAccountNotice {...props} notice={notice} action={action} />
 }
 
 function LegacyWhaleCouponPrompt({
   notice,
+  action,
   onShown,
   onClose,
 }: {
   readonly notice: CouponCardNotice
+  readonly action?: AccountAction
   readonly onShown: (orderId: WhaleCouponNotice['orderId']) => void
   readonly onClose: () => void
 }): React.ReactNode {
@@ -390,7 +424,11 @@ function LegacyWhaleCouponPrompt({
   receipt.current.orderId = notice.orderId
   React.useInsertionEffect(() => afterNextTerminalFlush(stdout,
     () => receipt.current.onShown(receipt.current.orderId)), [stdout, notice])
-  useInput((_input, key) => {
+  useInput((input, key, event) => {
+    if (action) {
+      event.stopImmediatePropagation()
+      if (isAccountShortcut(input, key)) action.open()
+    }
     if (key.return || key.escape) onClose()
   })
 
@@ -425,6 +463,7 @@ function LegacyWhaleCouponPrompt({
             )}
             <Box flexGrow={1} />
             <Divider width={textColumns} />
+            {action && <AccountButton action={action} />}
             <Text dimColor wrap="truncate-end"><HintLine text={t('coupon-modal-hint')} /></Text>
           </Box>
         </Box>
@@ -632,9 +671,36 @@ function useConfettiFrame(): number {
   return frame
 }
 
+function AccountFields({ details }: { details: NotificationAccount }): React.ReactNode {
+  const [profile, setProfile] = React.useState<Awaited<NotificationAccount['profile']>>()
+  const [balance, setBalance] = React.useState<Awaited<NotificationAccount['balance']>>()
+  React.useEffect(() => {
+    void details.profile.then(setProfile)
+    void details.balance.then(setBalance)
+  }, [details])
+  const name = profile?.status === 'ready' ? [profile.value.name, profile.value.contact].filter(Boolean).join(' · ') : ''
+  const loading = t('account-notice-loading')
+  const unavailable = t('account-notice-unavailable')
+  return <>
+    <Text bold>{t('account-notice-profile')}</Text>
+    <Text>{profile === undefined ? loading : collapseToSingleLine(name) || unavailable}</Text>
+    {(['value', 'bonusWallets'] as const).map(field => {
+      const wallets = balance?.status === 'ready' ? balance[field] : undefined
+      const amounts = wallets?.map(wallet => `${wallet.currency} ${wallet.balance}`).join(' · ')
+      const result = amounts === undefined ? unavailable : collapseToSingleLine(amounts) || t('account-notice-empty')
+      return <Box key={field} flexDirection="column" marginTop={1}>
+        <Text bold>{t(field === 'value' ? 'account-notice-balance' : 'account-notice-bonus')}</Text>
+        <Text>{balance === undefined ? loading : result}</Text>
+      </Box>
+    })}
+  </>
+}
+
 /** Server-authored account text uses the existing account-notice modal lane. */
-function ServerAccountNotice({ notice, onShown, onClose }: {
+function ServerAccountNotice({ notice, action, details, onShown, onClose }: {
   readonly notice: AccountNotificationNotice
+  readonly action?: AccountAction
+  readonly details?: NotificationAccount
   readonly onShown: (id: string) => void
   readonly onClose: () => void
 }): React.ReactNode {
@@ -653,13 +719,13 @@ function ServerAccountNotice({ notice, onShown, onClose }: {
   receipt.current.orderId = notice.orderId
   React.useInsertionEffect(() => afterNextTerminalFlush(stdout,
     () => receipt.current.onShown(receipt.current.orderId)), [stdout, notice])
-  useInput((_input, key, event) => {
+  useInput((input, key, event) => {
     event.stopImmediatePropagation()
     if (key.return || key.escape) onClose()
+    else if (action && isAccountShortcut(input, key)) action.open()
     else if (key.upArrow || key.wheelUp || key.pageUp) scroll.current?.scrollBy(key.pageUp ? -Math.max(1, height - 5) : -3)
     else if (key.downArrow || key.wheelDown || key.pageDown) scroll.current?.scrollBy(key.pageDown ? Math.max(1, height - 5) : 3)
   })
-  const accountAction = notice.actions.find(action => action.target.type === 'app_route')
   const dismiss = notice.actions.find(action => action.target.type === 'dismiss')
   return <>
     <Box position="absolute" bottom={0} left={0} width="100%" height={rows} backdrop="dim" onClick={onClose} />
@@ -667,12 +733,13 @@ function ServerAccountNotice({ notice, onShown, onClose }: {
       bottom={Math.max(0, Math.floor((rows - height) / 2))} width={width} height={height}
       flexDirection="column" borderStyle="round" borderColor="inactive" paddingX={1}
       backgroundColor={background} opaque overflow="hidden" onClick={event => event.stopImmediatePropagation()}>
-      <Box flexShrink={0}><Text bold color="accent" wrap="truncate-end">{sanitizeEditableText(notice.title)}</Text></Box>
-      <ScrollBox ref={scroll} flexDirection="column" flexGrow={1} height={Math.max(1, height - 5)}>
-        <Text wrap="wrap">{sanitizeEditableText(notice.body)}</Text>
-        {accountAction !== undefined && <Text dimColor wrap="wrap">{t('account-notice-account-route', { label: sanitizeEditableText(accountAction.label) })}</Text>}
+      <Box flexShrink={0}><Text bold color="accent" wrap="truncate-end">{details ? t('account-notice-details') : sanitizeEditableText(notice.title)}</Text></Box>
+      <ScrollBox key={details ? 'account' : 'notice'} ref={scroll} flexDirection="column" flexGrow={1} height={Math.max(1, height - 5)}>
+        {details ? <AccountFields details={details} /> : <Text wrap="wrap">{sanitizeEditableText(notice.body)}</Text>}
       </ScrollBox>
-      <Box flexShrink={0}><Text dimColor wrap="wrap">{t('account-notice-hint', { label: dismiss === undefined ? t('account-notice-close') : sanitizeEditableText(dismiss.label) })}</Text></Box>
+      {action && <AccountButton action={action} />}
+      <Box flexShrink={0}><Text dimColor wrap="wrap">{details ? t('account-notice-back')
+        : t('account-notice-hint', { label: dismiss === undefined ? t('account-notice-close') : sanitizeEditableText(dismiss.label) })}</Text></Box>
     </Box>
   </>
 }

@@ -29,6 +29,8 @@ dsh-tui   # or short alias: dst
 
 Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update` anytime for a one-shot aligned upgrade. Full setup and troubleshooting: [Getting started](docs/getting-started.en.md).
 
+When a DeepSeek notification offers an account action, press `A` or click the action to view your profile and balances. `Esc` returns to the notice. Press `Esc` again to dismiss it.
+
 > **Windows security note**: the default Windows profile runs with `danger-full-access` and `never` approval. Tighten it before launching near sensitive credentials or untrusted repos — see [Permissions and security boundary](docs/architecture.en.md#permissions-and-security-boundary).
 
 <br>
@@ -83,10 +85,38 @@ Sign in via `/auth` or `/provider` (or set `DEEPSEEK_API_KEY`), and run `/update
 | `dsh-tui` / `dst` · `dst -p "task"` | Launch TUI · headless automation CLI ([Automation CLI](docs/cli.en.md)) |
 | `dsh-tui update` · `doctor` · `safe` | One-shot aligned upgrade · pre-flight checks · diagnostics & rescue |
 | `dsh-tui migrate [agent]` | Read-only import from Claude Code, Codex, OMP, zcode, or Grok Build |
+| `dsh-tui browser --session ID [--tab ID]` | [List or control a live Desktop tab](docs/interaction.en.md#live-desktop-browser-tabs) over an opt-in local socket |
+| `/changes` | Review edited files by turn and open their recorded diffs |
+| `/cordis` | Manage dynamic Cordis plugins in the current session |
+| `/export zip` | Save the DSH log, subagent logs and referenced attachments as a ZIP in the session workspace |
 | `/model` `/kernel` `/resume` `/team` `/settings` | Model & effort · switch kernel · session manager · Agent Teams · settings |
+| `/schedules` | Manage automation tasks on the current DSH host or [connect the panel and model tools to Desktop](docs/interaction.en.md#manage-desktop-automation-tasks) |
+| `@` | Complete workspace paths and, when the DSH host provides session references, attach snapshots of earlier sessions |
+| `/open-in` | Open this DSH session’s workspace in an application detected by the host |
+| `/jobs` | Live job output and status · press `k` twice to stop a job |
+| `@path` / `@path#L2-4` | Attach a file snapshot or selected lines. DSH Desktop keeps the snapshot in Trajectory when it opens the session. |
+| `dsh-tui terminal` | List or attach to live terminals on an opted-in [Desktop Host](docs/interaction.en.md#continue-a-live-desktop-terminal) |
 | `Ctrl+B` · `Ctrl+O` · `Ctrl+R` · `Esc×2` · `?` | Side panel · toggle details · project history search · rewind · all shortcuts |
+| `Shift+↑` · `f` | Select a finalized assistant response, then open message feedback when the DSH host provides it |
+
+Message feedback lets you read the current rating, submit a rating with an optional category and note, or remove it. A DSH profile with `@deepseek-ai/dsh-message-feedback` shares ratings with Desktop through the session log.
+| `Ctrl+A` → `Transcript` | Open a subagent’s recorded prompts, replies, tool activity and turn errors on the DSH backend |
+| `PgUp` / `PgDn` during plan review | Page through the plan |
+
+In DSH's `/resume`, press `Ctrl+Y` or click the archive filter to cycle through active, all, and archived sessions. Use `Ctrl+U` or click **Unarchive** on an archived row, then press Enter to open it.
+Press `Ctrl+D` in the session list to archive the selected session. If the Host reports running work, a second confirmation stops that work and archives the session. Archiving the current session opens a fresh one. DSH keeps the transcript and blocks new model steps on the archived session until you unarchive it, including steps triggered by subagent completion.
+
+Bind **New session shortcut** under `/settings` → `Shortcuts` to run `/new` from the launchpad or chat.
+
+TUI and Web clients on the same DSH Host can answer shared approvals, questionnaires, and plan reviews.
+
+If another DSH process holds the session, finish any pending approval there and release the session. Then select it again in `/resume` or rerun `dsh-tui --resume <id>` with the same ID. Keep the session and lock files in place.
+
+On Linux, copying a selection allows the TUI to exit while the clipboard utility continues serving the copied text.
 
 Full commands, Mermaid / LaTeX / Kitty & Sixel images (with colored half-block transcript thumbnails when graphics are unavailable), notifications, and mouse controls: [Interaction and commands](docs/interaction.en.md) · [User guide](docs/user-guide.en.md).
+
+Sent prompts and queue previews mask credential formats recognized by DSH Desktop. In fullscreen, click **Show secret** or **Hide secret**. With the prompt selected via `Shift+↑`, use `←` and `→` to choose a value and `s` to toggle it. Masking applies to the displayed text. The session log and model input keep the original.
 
 ## Plugin Ecosystem
 
@@ -97,6 +127,19 @@ Install and manage extensions directly inside the TUI (community directory at [d
 /plugin install https://github.com/exam/ple.git
 /plugin install @scope/package@1.2.3
 ```
+
+If DSH supplies the experimental plugin index bundle, enable it and use the same profile indexes as Desktop.
+
+```sh
+/plugin enable @deepseek-ai/dsh-experimental-plugin-market-bundle
+/plugin market add https://example.com/index.json
+/plugin market search https://example.com/index.json queue
+/plugin market show https://example.com/index.json @scope/package
+/plugin market install https://example.com/index.json @scope/package 1.2.3
+/plugin market update https://example.com/index.json @scope/package 1.3.0
+```
+
+`/plugin market` lists configured indexes and commands. Searches accept category, label, sorting, pagination and refresh options. The TUI confirmation flow installs the selected version disabled and asks the index's registry first. Run `/plugin enable <package>` to activate it. On hosts that support updates, an indexed update carries forward the previous activation setting. Git updates use a commit from the installed copy's repository and package directory.
 
 ## Documentation
 

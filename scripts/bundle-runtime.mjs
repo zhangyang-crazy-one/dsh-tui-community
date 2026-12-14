@@ -29,7 +29,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(repoRoot, 'lib', 'bundle')
 
 const ENTRY_POINTS = [
-  // 15 JS package.json exports
+  // JS package.json exports
   'src/index.ts',
   'src/working-activity.ts',
   'src/oauth.ts',
@@ -38,6 +38,7 @@ const ENTRY_POINTS = [
   'src/preset-patch.ts',
   'src/dsh-adapter/model-selection-settings.ts',
   'src/settings-sections.ts',
+  'src/dsh-adapter/schedule-connection/host.ts',
   'src/scenes.ts',
   'src/panels.ts',
   'src/extensions.ts',
@@ -45,12 +46,15 @@ const ENTRY_POINTS = [
   'src/api.ts',
   'src/jsx-runtime.ts',
   'src/dsh-adapter/invariant.ts',
-  // 6 internal launcher / host / worker entry points
+  'src/dsh-adapter/terminal-handoff/host.ts',
+  // Internal launcher / host / worker entry points
   'src/dsh-adapter/host-entry.ts',
+  'src/dsh-adapter/browser-handoff/cli.ts',
   'src/dsh-adapter/plugin.ts',
   'src/update.ts',
   'src/dsh-adapter/migrate/entry.ts',
   'src/dsh-adapter/migrate/cli.ts',
+  'src/dsh-adapter/terminal-handoff/cli.ts',
   'src/ink/sixel-worker.ts',
 ]
 
@@ -82,12 +86,32 @@ const result = await build({
   target: 'node22',
   jsx: 'automatic',
   packages: 'external',
-  external: ['#tui-profile/*'],
+  external: ['#tui-profile/*', '#credential-matcher'],
   chunkNames: 'chunks/[name]-[hash]',
   metafile: true,
   logLevel: 'warning',
   plugins: [forceProductionReactPlugin],
 })
+
+// The published source subpath contains the pure matcher used by Desktop.
+// Build just that file and its local helpers. The browser plugin uses a
+// browser-only module loader, and must never enter the Node runtime bundle.
+const secretMaskManifest = new URL(import.meta.resolve('@deepseek-ai/dsh-client-ui-secret-mask/package.json'))
+const credentialMatcher = await build({
+  absWorkingDir: repoRoot,
+  entryPoints: [fileURLToPath(new URL(import.meta.resolve('@deepseek-ai/dsh-client-ui-secret-mask/src/client/secret-rule.ts')))],
+  outfile: 'lib/bundle/credential-matcher.js',
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node22',
+  banner: { js: `/*!\n${readFileSync(new URL('LICENSE', secretMaskManifest), 'utf8').trimEnd()}\n*/` },
+  metafile: true,
+  logLevel: 'warning',
+})
+if (Object.values(credentialMatcher.metafile.outputs).some(output => output.imports.length !== 0)) {
+  throw new Error('bundle-runtime: the credential matcher must have no runtime imports')
+}
 
 // Emit standalone `lib/bundle/force-production-react.js` directly from source.
 await build({

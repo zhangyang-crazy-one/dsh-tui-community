@@ -344,6 +344,26 @@ export function webSettingsSections(ctx: ServiceLookup, namespaces: readonly Set
   return sections
 }
 
+/** The same configuration namespace used by Desktop's General settings. */
+export function sessionLogSettingsSections(namespaces: readonly SettingsNamespaceView[]): TuiSettingsSection[] {
+  const ns = 'session-log-deepseek'
+  const view = namespaces.find(namespace => namespace.ns === ns)
+  if (typeof getPath(view?.value, ['enabled']) !== 'boolean') return []
+  return [{
+    ns,
+    title: 'Session log',
+    descriptions: { zh: '会话日志' },
+    fields: [{
+      path: ['enabled'],
+      kind: 'boolean',
+      label: 'Upload session log with the official model API',
+      descriptions: { zh: '使用官方模型 API 时上传会话日志' },
+      hint: 'Allows this DSH profile to include session history in official DeepSeek model requests.',
+      hintDescriptions: { zh: '允许当前 DSH profile 在官方 DeepSeek 模型请求中附带会话历史。' },
+    }],
+  }]
+}
+
 export function createSettingsHosts(ctx: ServiceLookup, assertActive: () => void = () => undefined): Pick<ChannelState, 'settingsHost' | 'providerSetup' | 'oauthProviderStatuses' | 'backendAuth'> {
   let settingsHostResolved = false
   let settingsHostCache: SettingsHost | undefined

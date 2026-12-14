@@ -39,6 +39,7 @@ type Hooks = {
   lookup?: () => ReturnType<Deps['binding']['capture']>['agent'] | undefined
   current?: Deps['binding']['isCurrent']
   open?: () => Promise<void>
+  archived?: () => readonly string[]
 }
 const targetId = 'resume-target'
 const fail = () => { throw new Error('injected preflight failure') }
@@ -60,6 +61,7 @@ function fixture(hooks: Hooks = {}) {
   const binding = dshChannelBinding(createChannelBinding(createDshSession(ctx, { agent: source as never, handle: sourceHandle as never }), owner))
   if (hooks.current !== undefined) binding.isCurrent = hooks.current
   const provide = (ctx as unknown as { provide(name: string, value: unknown): void }).provide.bind(ctx)
+  if (hooks.archived !== undefined) provide('workspaceRegistry', { get archivedSessionIds() { return hooks.archived?.() } })
   provide('agents', {
     get: () => hooks.lookup?.(),
     resume: async () => {
@@ -110,6 +112,34 @@ async function test(name: string, run: () => Promise<void>) {
 }
 
 try {
+  for (const archiveDuringVeto of [false, true]) {
+    await test(`an archived disk session is refused ${archiveDuringVeto ? 'after preflight' : 'at entry'}`, async () => {
+      let archived = !archiveDuringVeto
+      let archiveNext = archiveDuringVeto
+      const f = fixture({
+        archived: () => archived ? [targetId] : [],
+        veto: async () => {
+          if (archiveNext) {
+            archived = true
+            archiveNext = false
+          }
+          return false
+        },
+      })
+      try {
+        assert.deepEqual(await f.actions.resumeTo(targetId), {
+          ok: false, reason: 'failed', error: 'Archived sessions cannot be opened. Unarchive it to view.',
+        })
+        assert.equal(f.opens, 0)
+        assert.equal(f.binding.agent, f.source)
+        assertFree('archived target')
+        archived = false
+        assert.deepEqual(await f.actions.resumeTo(targetId), { ok: true })
+        assert.equal(f.binding.agent, f.target)
+      } finally { await f.close() }
+    })
+  }
+
   // A slow disk resume retains the foreground binding across awaits. Another
   // navigation must not start a second writer against that same capture.
   for (const nextId of [targetId, 'another-resume-target']) {
@@ -249,6 +279,35 @@ try {
       // must not be parked in the background ledger under the id it now owns.
       assert.equal(f.backgroundHandles.size, 0, 'the replaced disposed handle is not parked')
     } finally { await f.close() }
+  })
+
+  await test('startup names a live writer before the id and offers the same session on retry', async () => {
+    const { startupResumeError } = await import('../src/dsh-adapter/resume-diagnostics.js')
+    const { StartupOpenError } = await import('../src/dsh-adapter/channel/state.js')
+    const { setLang } = await import('../src/i18n.js')
+    const id = 'session-268cf3a5-8cd7-4430-8415-a2108fdd677d'
+    const owned = { name: 'SessionAlreadyOwnedError' }
+    try {
+      for (const lang of ['en', 'zh'] as const) {
+        setLang(lang)
+        const error = startupResumeError(owned, id)
+        assert.ok(error instanceof StartupOpenError)
+        assert.equal(error.cause, owned)
+        assert.match(error.message.split('\n')[0]!, lang === 'en' ? /^In use/ : /^会话被占用/)
+        assert.ok(error.message.includes(`dsh-tui --resume ${id}`))
+        assert.deepEqual(error.hint.split('\n'), ['dsh-tui --resume <id>', id])
+        assert.doesNotMatch(error.message, /corrupt|repair|损坏|修复/)
+      }
+    } finally { setLang('en') }
+    for (const name of ['SessionPersistenceCorruptionError', 'SessionFormatUnsupportedError', 'Error']) {
+      const cause = new Error('SessionAlreadyOwnedError in an unrelated message')
+      cause.name = name
+      const error = startupResumeError(cause, id)
+      assert.equal(error.cause, cause)
+      assert.ok(error.message.startsWith(cause.message))
+      assert.ok(error.message.includes(id))
+      assert.doesNotMatch(error.message, /In use|Release it|repair|corrupt/)
+    }
   })
 
   for (const errorName of ['SessionAlreadyOwnedError', 'SessionFormatError', 'Error']) {

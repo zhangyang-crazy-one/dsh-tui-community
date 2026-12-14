@@ -22,6 +22,7 @@ export type ChannelActionDelegates = Pick<ChannelState,
   | 'renameWorkspace'
   | 'workspaceCommands'
   | 'runWorkspaceCommand'
+  | 'openInApp'
   | 'switchModel'
   | 'listEfforts'
   | 'setEffort'
@@ -70,6 +71,7 @@ export type ChannelActionDelegates = Pick<ChannelState,
   | 'pushLocal'
   | 'mcpStatus'
   | 'exportSession'
+  | 'exportSessionZip'
   | 'initWorkspace'
   | 'doctorInfo'
   | 'pluginsInfo'
@@ -109,6 +111,7 @@ export function createChannelActionMethods(
     renameWorkspace: title => getReadyActions().renameWorkspace(title),
     workspaceCommands: () => getReadyActions().workspaceCommands(),
     runWorkspaceCommand: (name, input) => getReadyActions().runWorkspaceCommand(name, input),
+    openInApp: select => getReadyActions().openInApp(select),
     switchModel: (provider, model) => getReadyActions().switchModel(provider, model),
     listEfforts: route => getReadyActions().listEfforts(route),
     setEffort: id => getReadyActions().setEffort(id),
@@ -157,6 +160,7 @@ export function createChannelActionMethods(
     pushLocal: (title, lines, options) => getReadyActions().pushLocal(title, lines, options),
     mcpStatus: () => getReadyActions().mcpStatus(),
     exportSession: () => getReadyActions().exportSession(),
+    exportSessionZip: () => getReadyActions().exportSessionZip(),
     initWorkspace: () => getReadyActions().initWorkspace(),
     doctorInfo: () => getReadyActions().doctorInfo(),
     pluginsInfo: args => getReadyActions().pluginsInfo(args),
@@ -229,6 +233,7 @@ export function createUnavailableActionDelegates(
     renameWorkspace: () => refuseAsync('workspace', false),
     workspaceCommands: () => [],
     runWorkspaceCommand: () => refuseAsync('workspace', undefined),
+    openInApp: () => refuseAsync('open-in', undefined),
     switchModel: () => refuseAsync('model', false),
     listEfforts: () => refuseAsync('effort', { efforts: [], defaultEffort: undefined }),
     setEffort: () => refuseAsync('effort', false),
@@ -291,6 +296,7 @@ export function createUnavailableActionDelegates(
     // The report lines are the explicit answer for these three reports.
     mcpStatus: () => unavailableLines('mcp'),
     exportSession: () => refuse('export', null),
+    exportSessionZip: async () => refuse('export', null),
     initWorkspace: () => refuse('init', null),
     doctorInfo: () => unavailableLines('doctor'),
     pluginsInfo: () => Promise.resolve(unavailableLines('plugin')),

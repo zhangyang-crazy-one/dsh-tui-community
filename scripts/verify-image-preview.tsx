@@ -8,6 +8,10 @@
 import { fileURLToPath } from 'node:url'
 process.env.DSH_TUI_LANG = 'en'
 process.env.FORCE_COLOR = '0'
+// Selection gestures can copy before the explicit file-action check, too.
+// Route every copy in this test process to the headless terminal.
+process.env.SSH_CONNECTION = 'fixture'
+delete process.env.TMUX
 // The channel-level cases below drive a REAL `/new` session switch, which
 // persists resume/last-used markers — keep them out of the user's ~/.dsh-tui.
 // fileURLToPath (not URL.pathname) keeps the drive letter intact on Windows.
@@ -1368,11 +1372,7 @@ for (const columns of [32, 80]) {
       clipboardWrites.push(data)
       return true
     })
-    const savedEnv = { SSH_CONNECTION: process.env.SSH_CONNECTION, TMUX: process.env.TMUX }
     try {
-      // Copy through the terminal without touching the host clipboard or tmux buffer.
-      process.env.SSH_CONNECTION = 'fixture'
-      delete process.env.TMUX
       const copy = screen.find('Copy absolute path')!
       click(copy.col, copy.row)
       check('file actions: copy closes the menu and writes the absolute path to the terminal clipboard once',
@@ -1381,10 +1381,6 @@ for (const columns of [32, 80]) {
         JSON.stringify(clipboardWrites))
     } finally {
       listener.dispose()
-      for (const [key, value] of Object.entries(savedEnv)) {
-        if (value === undefined) delete process.env[key]
-        else process.env[key] = value
-      }
     }
     channel.rows = originalRows
     channel.version++

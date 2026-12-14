@@ -466,12 +466,12 @@ function oldNewDiffLines(diff: ToolTextDiff): BodyLine[] {
  *  and `⋯` separates scattered hunks of one file (upstream DiffBlock). An
  *  old/new file diff is re-diffed into git-style hunks (#1777); a patch file
  *  (`ToolFileDiff.patch`) renders through {@link patchLines}. */
-function diffLines(diffs: readonly ToolFileDiff[]): BodyLine[] {
+export function diffLines(diffs: readonly ToolFileDiff[]): BodyLine[] {
   const out: BodyLine[] = []
   let prevPath: string | undefined
   for (const diff of diffs) {
     if (isPatchDiff(diff)) {
-      out.push(...patchLines(diff, diffs.length > 1))
+      for (const line of patchLines(diff, diffs.length > 1)) out.push(line)
       prevPath = diff.path
       continue
     }

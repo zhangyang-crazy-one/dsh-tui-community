@@ -70,7 +70,8 @@ const stdin = new FakeStdin(), stdout = new FakeStdout(), stderr = new FakeStder
 // 多行 user + CJK/emoji/长行：置顶摘要只能占一行，正文必须保留换行。
 // assistant 各 8 行，保证上滚时 user 正文退出视口后仍可检查左侧出血。
 const promptDetails = ['学业信息', '所在学校', '所在学院', '成绩排名', '奖励情况', '社会实践']
-const promptText = (turn: number) => `问题 ${turn}\r\n${promptDetails.join('\n')}\n附注\t中文👩‍💻${'宽字符测试'.repeat(30)}`
+const samplePassword = 'fix864'
+const promptText = (turn: number) => `问题 ${turn} ssh://test:${samplePassword}@unit.invalid\r\n${promptDetails.join('\n')}\n附注\t中文👩‍💻${'宽字符测试'.repeat(30)}`
 const rows: any[] = []
 for (let turn = 1; turn <= 8; turn++) {
   rows.push({ id: turn * 2 - 1, kind: 'user', text: promptText(turn) })
@@ -195,6 +196,7 @@ function assertHeaderFollowsViewport(label: string): number | null {
   const leaked = screenLines().slice(1).filter(line => /^[学所成奖社附]/u.test(line))
   check(`${label}: 多行置顶头不向左侧出血`, leaked.length === 0, JSON.stringify(leaked))
   if (header !== null) {
+    check(`${label}: 置顶摘要遮挡凭据`, header.includes('ssh://test:******@') && !header.includes(samplePassword))
     check(`${label}: 置顶摘要折叠换行`, header.includes('学业信息 所在学校'), header)
     check(`${label}: 长摘要截断带省略号`, header.endsWith('…'), header)
   }
@@ -248,6 +250,8 @@ check('下滚过程中至少观察到一次置顶头跟随', seenAny)
   // 见 render-node-to-output 的 sticky-restore）——那不是本测试要覆盖的
   // 场景，避开它。
   await wheel(true, 3)
+  // 摘要出现的格数随凭据控件、折行与视口高度变化。
+  for (let step = 0; step < 6 && headerText() === null; step++) await wheel(true, 1)
   const header = headerText()
   const pinned = header?.match(/问题 (\d+)/)
   if (header !== null && pinned) {

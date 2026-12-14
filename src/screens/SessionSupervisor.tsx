@@ -69,6 +69,7 @@ export function SessionSupervisor({
   onOpenSession,
   onNewSession,
   onStopSession,
+  onCurrentArchived,
   approval,
   onApprove,
   liveStateOf,
@@ -84,6 +85,7 @@ export function SessionSupervisor({
   onNewSession(target: TuiWorkspaceTarget): Promise<boolean>
   /** Stop a background session of this terminal; false when it is not ours. */
   onStopSession(sessionId: string): Promise<boolean>
+  onCurrentArchived?(): void
   /**
    * The parked approval ask (any session's), so a background session's
    * permission prompt is answerable without leaving this screen — the one
@@ -105,10 +107,19 @@ export function SessionSupervisor({
   const {
     dshBackend,
     archiveSessions,
+    canArchive,
+    archiveFilter,
+    canUnarchive,
+    cycleArchiveFilter,
+    unarchiveSession,
     sessionRename,
     setSessionRename,
     confirmDelete,
     setConfirmDelete,
+    stopArchive,
+    setStopArchive,
+    archiving,
+    archivedAttachment,
     renameSession,
     deleteSession,
     entries,
@@ -164,7 +175,7 @@ export function SessionSupervisor({
     moveRail,
     moveSession,
     focusedSession,
-  } = useSessionSupervisor({ channel, home, onOpenSession, onNewSession, onStopSession, liveStateOf, columns, rows })
+  } = useSessionSupervisor({ channel, home, onOpenSession, onNewSession, onStopSession, onCurrentArchived, liveStateOf, columns, rows })
   const menuEntry = menu === undefined ? undefined : railEntries.find(entry => samePath(entry.path, menu.path))
   const menuActions = menuEntry === undefined ? [] : menuActionsFor(menuEntry)
 
@@ -182,6 +193,7 @@ export function SessionSupervisor({
   const [filterFocused, setFilterFocused] = useState(false)
   const cursorActive = approval === null && menu === undefined && tabMenu === undefined
     && rename === undefined && confirmRemove === undefined && sessionRename === undefined && confirmDelete === undefined
+    && !archiving && stopArchive === undefined
   const searchCursor = filterFocused || (!railVisible && activePane === 'rail')
   const nativeCursor = useNativeCursor()
   const newSessionCursorRef = useDeclaredCursor({
@@ -246,6 +258,12 @@ export function SessionSupervisor({
   }, [tabs, tab, switchTab])
 
   useInput((input, key) => {
+    if (archiving) return
+    if (stopArchive !== undefined) {
+      if (isPlainReturn(key)) void deleteSession(stopArchive.session, true)
+      else if (key.escape) setStopArchive(undefined)
+      return
+    }
     // Modal layers own the keyboard, in the same order they render.
     // The draft is read through a ref: keystrokes that arrive in one batch
     // (typing, then Enter) must commit everything typed, not the last render.
@@ -278,7 +296,7 @@ export function SessionSupervisor({
       if (isPlainReturn(key)) {
         const target = listedSessions.find(candidate => candidate.id === confirmDelete)
         setConfirmDelete(undefined)
-        if (target !== undefined) deleteSession(target)
+        if (target !== undefined) void deleteSession(target)
       } else if (key.escape) {
         setConfirmDelete(undefined)
       }
@@ -362,7 +380,7 @@ export function SessionSupervisor({
         setQuery('')
         return
       }
-      onClose()
+      if (!archivedAttachment) onClose()
       return
     }
     if (key.tab) {
@@ -420,12 +438,19 @@ export function SessionSupervisor({
       void reload()
       return
     }
+    if (canUnarchive && isMod(key) && input === 'y') {
+      cycleArchiveFilter()
+      return
+    }
+    if (canUnarchive && isMod(key) && input === 'u') {
+      if (activePane === 'list' && focusedSession !== undefined) unarchiveSession(focusedSession)
+      return
+    }
     if (isMod(key) && input === 'x') {
       if (focusedSession !== undefined) stopSession(focusedSession)
       return
     }
-    // Another backend's stored sessions are renamed / deleted through its
-    // catalog (the DSH screen keeps its keys exactly as they were).
+    // Another backend's stored sessions are renamed through its catalog.
     if (!dshBackend && isMod(key) && input === 'r') {
       if (activePane === 'list' && focusedSession !== undefined) {
         const next = { id: focusedSession.id, draft: focusedSession.title.text }
@@ -434,8 +459,10 @@ export function SessionSupervisor({
       }
       return
     }
-    if (!dshBackend && isMod(key) && input === 'd') {
-      if (activePane === 'list' && focusedSession !== undefined) setConfirmDelete(focusedSession.id)
+    if ((canArchive || !dshBackend) && isMod(key) && input === 'd') {
+      if (activePane === 'list' && focusedSession !== undefined && !(dshBackend && focusedSession.archived)) {
+        setConfirmDelete(focusedSession.id)
+      }
       return
     }
     if (isPlainReturn(key)) {
@@ -543,7 +570,12 @@ export function SessionSupervisor({
   const tabMenuWidth = Math.max(12, ...tabLayout.hidden.map(hidden => stringWidth(hidden.label) + 6))
   const withTabHint = (text: string): string => (tabs.length < 2 ? text : `${text} · ${t('supervisor-hint-tabs')}`)
 
-  const listHint = dshBackend ? t('supervisor-hint-list') : t(archiveSessions ? 'supervisor-hint-list-archive' : 'supervisor-hint-list-backend')
+  const listHint = canUnarchive && focusedSession?.archived === true
+    ? t('supervisor-hint-unarchive')
+    : dshBackend ? t(canArchive ? 'supervisor-hint-list-dsh-archive' : 'supervisor-hint-list')
+      : t(archiveSessions ? 'supervisor-hint-list-archive' : 'supervisor-hint-list-backend')
+  const archiveFilterLabel = t(archiveFilter === 'all' ? 'supervisor-archive-filter-all'
+    : archiveFilter === 'archived' ? 'supervisor-archive-filter-only' : 'supervisor-archive-filter-active')
   const railHint = rename !== undefined
     ? t('home-hint-rename')
     : confirmRemove !== undefined
@@ -722,7 +754,7 @@ export function SessionSupervisor({
           onMouseEnter={focusList}
         >
           <Box height={1} flexShrink={0} overflow="hidden">
-            <Box flexShrink={1} overflow="hidden">
+            <Box flexGrow={1} flexShrink={1} overflow="hidden">
               <Text color="remember" bold>{truncateWidth(` ${t('home-sessions-title', { name: selected?.title ?? t('supervisor-title') })}`, Math.max(4, sessionWidth - 3))}</Text>
               <Text dimColor>
                 {`  ${truncateWidth(
@@ -733,6 +765,14 @@ export function SessionSupervisor({
                 )}`}
               </Text>
             </Box>
+            {canUnarchive && (
+              <Box flexShrink={0} paddingRight={1} onClick={event => {
+                event.stopImmediatePropagation()
+                cycleArchiveFilter()
+              }}>
+                <Text color="accent" underline>{`Ctrl+Y ${archiveFilterLabel}`}</Text>
+              </Box>
+            )}
           </Box>
           <Box height={1} flexShrink={0} paddingX={1} onClick={event => {
             event.stopImmediatePropagation()
@@ -811,6 +851,7 @@ export function SessionSupervisor({
                   liveStatus={state?.live === true ? state.status : undefined}
                   current={state?.current === true}
                   occupiedPid={holder}
+                  onUnarchive={canUnarchive && session.archived === true ? () => unarchiveSession(session) : undefined}
                   onClick={(event): void => {
                     event.stopImmediatePropagation()
                     setFocusSessionId(session.id)
@@ -865,6 +906,19 @@ export function SessionSupervisor({
           <Text color="error">
             {truncateWidth(` ${t(archiveSessions ? 'supervisor-archive-confirm' : 'supervisor-delete-confirm', { name: listedSessions.find(candidate => candidate.id === confirmDelete)?.title.text ?? confirmDelete })}`, columns - 3)}
           </Text>
+        </Box>
+      )}
+      {stopArchive !== undefined && (
+        <Box flexShrink={0} flexDirection="column" paddingX={1}>
+          <Text color="error">{t('supervisor-stop-archive-confirm')}</Text>
+          <Text>{truncateWidth(stopArchive.session.title.text, columns - 2)}</Text>
+          {stopArchive.activity.map(({ kind, labels }, index) => {
+            const title = kind === 'turn' ? t('supervisor-archive-turn')
+              : kind === 'job' ? t('supervisor-archive-job')
+                : kind === 'subagent' ? t('supervisor-archive-subagent')
+                  : kind === 'schedule' ? t('supervisor-archive-schedule') : kind
+            return <Text key={`${kind}-${index}`}>{truncateWidth([title, ...labels].join(' '), columns - 2)}</Text>
+          })}
         </Box>
       )}
       {rename !== undefined && (
