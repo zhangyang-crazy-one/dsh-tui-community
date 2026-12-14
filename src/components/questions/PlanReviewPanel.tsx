@@ -104,6 +104,7 @@ function layoutFeedback(display: string, width: number, focused: boolean) {
  * purpose; the inline error names the bound.
  */
 const ANSWER_PASTE_MAX_POINTS = 8000
+const MIN_PLAN_BODY_ROWS = 4
 
 export type PlanReviewPanelProps = {
   /** The plan-review question (intent.kind === 'plan-review'). */
@@ -198,22 +199,31 @@ export function PlanReviewPanel({
   // charged on top so a long markdown detail cannot push them off-screen.
   // A definite `height` (not just maxHeight) is required: otherwise the
   // ScrollBox grows with the markdown and scrollBy is a no-op.
-  const optionRows = React.useMemo(() => {
+  const { labelRows, descriptionRows } = React.useMemo(() => {
     // Option text starts one cell earlier than the feedback. Long labels
     // and descriptions take several rows when a split pane narrows.
     const width = feedbackWidth + 1
     const height = (text: string): number => wrapText(text, width, 'wrap').split('\n').length
-    return options.reduce((sum, option, i) =>
-      sum + height(`${i + 1}. ${option.label}`) + (option.description === undefined ? 0 : height(option.description)), 0)
-  }, [options, feedbackWidth]) + 1 /* focused-row gap */ + 1 /* feedback row */
-  const reservedRows = 12 + optionRows + (error === null ? 0 : 2)
+    return {
+      labelRows: options.reduce((sum, option, i) => sum + height(`${i + 1}. ${option.label}`), 0),
+      descriptionRows: options.reduce((sum, option) =>
+        sum + (option.description === undefined ? 0 : height(option.description)), 0),
+    }
+  }, [options, feedbackWidth])
+  const controlRows = 12 + labelRows + 1 /* focused-row gap */ + 1 /* feedback row */ + (error === null ? 0 : 2)
+  const hasDetail = question.detail !== undefined
+  // At narrow widths the wrapped descriptions can consume the whole body
+  // budget. Drop them when doing so gives the plan a usable scroll window.
+  const bodyRows = terminalRows - controlRows
+  const showDescriptions = !hasDetail || bodyRows <= 0 || bodyRows - descriptionRows >= MIN_PLAN_BODY_ROWS
+  const reservedRows = controlRows + (showDescriptions ? descriptionRows : 0)
   // Floor at zero, not four: on a short terminal the decision rows fill the
   // budget and no plan-body rows remain. Forcing four here would re-inflate
   // the panel past the viewport and push the controls off-screen again — the
   // exact regression this panel exists to prevent. When nothing remains, the
   // body viewport is omitted entirely (a zero-height ScrollBox is neither
   // readable nor a useful wheel target).
-  const bodyReserve = question.detail === undefined ? 0 : 1
+  const bodyReserve = hasDetail ? Math.min(MIN_PLAN_BODY_ROWS, Math.max(0, terminalRows - reservedRows)) : 0
   const feedbackRows = Math.min(lines.length, Math.max(1, terminalRows - reservedRows + 1 - bodyReserve))
   const firstLine = Math.max(0, caretLine - feedbackRows + 1)
   const detailMax = Math.max(0, terminalRows - reservedRows - (feedbackRows - 1))
@@ -336,6 +346,14 @@ export function PlanReviewPanel({
     // dispatchWheelAt miss. Up/Down stay on the decision rows.
     if (key.wheelUp || key.wheelDown) {
       detailScrollRef.current?.scrollBy(key.wheelUp ? -3 : 3)
+      event.stopImmediatePropagation()
+      return
+    }
+    if (key.pageUp || key.pageDown) {
+      const detail = detailScrollRef.current
+      if (detail === null) return
+      const page = Math.max(1, detail.getViewportHeight() - 1)
+      detail.scrollBy(key.pageUp ? -page : page)
       event.stopImmediatePropagation()
       return
     }
@@ -505,7 +523,7 @@ export function PlanReviewPanel({
                 >
                   {index + 1}. {option.label}
                 </Text>
-                {option.description !== undefined && (
+                {showDescriptions && option.description !== undefined && (
                   <Text dimColor wrap="wrap">
                     {option.description}
                   </Text>
@@ -556,7 +574,11 @@ export function PlanReviewPanel({
         </Box>
       )}
       <Box marginTop={1}>
-        <Text dimColor>{t('plan-review-hint', { paste: comboDisplay(primaryComboString('paste')) })}</Text>
+        <Text dimColor>
+          {t(hasDetail && detailMax > 0 ? 'plan-review-scroll-hint' : 'plan-review-hint', {
+            paste: comboDisplay(primaryComboString('paste')),
+          })}
+        </Text>
       </Box>
     </Box>
   )
