@@ -13,6 +13,8 @@ import { createChannel } from '../src/dsh-adapter/channel.js'
 import { setLang } from '../src/i18n.js'
 import { Chat } from '../src/screens/Chat.js'
 import { AlternateScreen, render } from '../src/ui.js'
+import { createSession, sessionLayer } from './lib/dsh-runtime.mjs'
+import { snapshotLiveSessionEvents } from '../src/dsh-adapter/compat/liveSession.js'
 import { settled, viewportLines } from './lib/term-test.mjs'
 
 const { Terminal } = await import('@xterm/headless')
@@ -34,21 +36,21 @@ async function run(columns: number, fullscreen: boolean): Promise<void> {
   const event = events[0]
   assert.equal(event?.type, 'assistant/message')
   const messageId = event.data.message.id
-  ctx.provide('sessions', { get: () => undefined } as never)
-  ctx.provide('sessionPersistence', {
-    stat: async () => ({}),
-    open: async () => ({
-      read: async () => ({ events: events.slice() }),
-      append: async (records: SessionEvent[]) => { events.push(...records) },
-      flush: async () => undefined,
-      close: async () => undefined,
-    }),
-  } as never)
+  for (const plugin of [...sessionLayer(), (await import('@deepseek-ai/dsh-session-projection')).default]) {
+    await ctx.plugin(plugin)
+  }
   await ctx.plugin(FeedbackService, { maxNoteBytes: 8192 })
+  const session = createSession(id, events, undefined, undefined, ctx.get('sessionData'))
+  const detach = ctx.sessions.enter(session)
+  ctx.sessions.announce(session)
+  ctx.on('session/flush', current => {
+    assert.equal(current.id, id)
+    events.splice(0, events.length, ...snapshotLiveSessionEvents(current))
+  })
   const stored = await ctx.messageFeedback.put({ sessionId: id, messageId, rating: 'positive', ifVersion: null })
   assert(stored.ok)
   const agent = {
-    id, status: 'idle', session: { id, get seq() { return events.length }, events, header: {} },
+    id, status: 'idle', session,
     ctx: { on: () => () => undefined },
     followup() {}, steer() {}, inbox: { remove: () => true },
   }
@@ -122,6 +124,7 @@ async function run(columns: number, fullscreen: boolean): Promise<void> {
   } finally {
     app.unmount()
     channel.releaseContributions()
+    detach()
     await ctx.fiber.dispose()
     terminal.dispose()
   }

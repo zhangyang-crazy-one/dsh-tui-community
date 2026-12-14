@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { WebServer } from '@deepseek-ai/dsh-host-webserver'
+import type { WebEntryUrl, WebServer } from '@deepseek-ai/dsh-host-webserver'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { isAbsolute } from 'node:path'
@@ -10,7 +10,23 @@ import type { ChannelOwner } from './owner.js'
 import type { ChannelState } from './types.js'
 
 interface Connection {
-  authenticatedUrl(baseUrl: string): string
+  authenticatedUrl?(baseUrl: string): string
+}
+
+/** 0.2 signs the URL on Connection. Later hosts collect it from the
+ * authentication provider mounted beside that same WebServer. */
+function connectUrl(ctx: Context, server: WebServer, connection: Connection, origin: string): URL | undefined {
+  const target = new URL('/connect', origin)
+  let signed = connection.authenticatedUrl?.(target.href)
+  if (signed === undefined) {
+    const entries: WebEntryUrl[] = []
+    ctx.emit(server, 'webserver/entry-url', target.href, entries)
+    signed = entries.find(entry => entry.open)?.url
+  }
+  if (!signed) return undefined
+  const url = new URL(signed)
+  if (url.origin !== target.origin || url.pathname !== target.pathname || url.username || url.password) return undefined
+  return url
 }
 
 // Application IDs and launch behavior belong to the official Host catalog.
@@ -105,8 +121,8 @@ export function createOpenInAppAction(ctx: Context, deps: {
   const openInApp: ChannelState['openInApp'] = async select => {
     if (pending !== undefined || !deps.owner.current()) return
     const connection = ctx.get('connection') as Connection | undefined
-    const server = ctx.get('webServer') as Pick<WebServer, 'getOrigin'> | undefined
-    if (typeof connection?.authenticatedUrl !== 'function' || typeof server?.getOrigin !== 'function') {
+    const server = ctx.get('webServer') as WebServer | undefined
+    if (!connection || typeof server?.getOrigin !== 'function') {
       deps.notify(t('open-in-unavailable'), { color: 'warning' })
       return
     }
@@ -126,8 +142,12 @@ export function createOpenInAppAction(ctx: Context, deps: {
       if (auth?.connection !== connection || auth.origin !== origin) {
         // The launch token is exchanged by the official Connection route.
         // The redirect is only the exchange result and is never followed.
-        const connectUrl = new URL(connection.authenticatedUrl(new URL('/connect', origin).href))
-        const response = await request(connectUrl, signal)
+        const url = connectUrl(ctx, server, connection, origin)
+        if (!url) {
+          deps.notify(t('open-in-unavailable'), { color: 'warning' })
+          return
+        }
+        const response = await request(url, signal)
         if (response.status !== 302 || response.cookie === undefined) throw new Error('connect')
         auth = { connection, origin, cookie: response.cookie }
       }

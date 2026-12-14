@@ -149,9 +149,9 @@ Cordis 插件消费公开服务，不复刻领域逻辑或日志格式。厂商�
   `plugin-package-inventory-deepseek` 与 `session-log-deepseek` 继承官方组合，
   上报默认值、导出配置与版本差异由上游拥有；三项均可经用户补丁覆盖。
   遥测环境变量只控制 `session-telemetry-otel`，不控制两项 API 请求元数据。
-- **inserts** 共 25 行，包含插件入口、存储、工作区、预设、模型选择、会话引用、消息反馈、插件互通和本机服务，完整 ID 和顺序见 `patch-surface.snapshot.json`。
+- **inserts** 共 26 行，包含插件入口、存储、工作区、预设、模型选择、会话引用、消息反馈、插件互通和本机服务，完整 ID 和顺序见 `patch-surface.snapshot.json`。
   `dsh-tui-webserver` 在账号回调或 Open in App 可用时监听动态回环端口，在 Web 混合 profile 中让位官方 `webserver`。
-  `/open-in` 使用 `connection` 的官方 `/connect` 交换和 Host 的 `/open-in-app` 路由，目录解析、来源鉴权与启动由宿主完成。
+  `/open-in` 使用宿主的 `/connect` 交换与 `/open-in-app` 路由。0.2.2 由 Connection 提供入口，0.3 使用宿主认证插件经 `webserver/entry-url` 提供的同源入口。已加载认证插件的宿主拥有该服务。
   `dsh-tui-subagent-model-selection-settings` 还直接探测自己的包子路径,
   不依赖可被用户禁用的 inventory 行;预设 roster 在 rc.2 显式恢复 dsh CLI
   roots,0.1.2 线则省略 roots 并使用包内 `includeShippedRoot`

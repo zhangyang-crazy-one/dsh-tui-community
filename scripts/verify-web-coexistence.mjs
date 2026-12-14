@@ -276,17 +276,19 @@ for (const baseline of baselines) {
   )
 
   for (const [scopedId, name] of [
+    ['dsh-tui-open-in-authentication', '@deepseek-ai/dsh-host-authentication-token'],
     ['dsh-tui-open-in-connection', '@deepseek-ai/dsh-client-connection'],
     ['dsh-tui-open-in-app', '@deepseek-ai/dsh-host-open-in-app'],
   ]) {
     const row = composed.find(row => row?.id === scopedId && row?.name === name)
     assert.equal(typeof row?.disabled, 'string', `${baseline.label}: ${scopedId} needs a package/ownership predicate`)
-    assert.equal(Boolean(evaluateFor(baseline, row.disabled)), !hasOpenInApp,
+    const available = hasOpenInApp && resolvePackage(name) !== undefined
+    assert.equal(Boolean(evaluateFor(baseline, row.disabled)), !available,
       `${baseline.label}: ${scopedId} follows the installed carrier, connection and catalog packages`)
     const official = { options: { id: 'configured-by-host', name }, disabled: false }
     assert.equal(Boolean(evaluateFor(baseline, row.disabled, [official])), true,
       `${baseline.label}: ${scopedId} yields to an enabled package row at any host id`)
-    assert.equal(Boolean(evaluateFor(baseline, row.disabled, [{ ...official, disabled: true }])), !hasOpenInApp,
+    assert.equal(Boolean(evaluateFor(baseline, row.disabled, [{ ...official, disabled: true }])), !available,
       `${baseline.label}: a disabled row does not own ${scopedId}`)
   }
 

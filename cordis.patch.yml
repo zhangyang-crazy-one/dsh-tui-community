@@ -487,6 +487,25 @@
           }
           return false
         })()
+    # DSH 0.3 moved the /connect exchange out of Connection.
+    - id: dsh-tui-open-in-authentication
+      name: '@deepseek-ai/dsh-host-authentication-token'
+      disabled: !!js >-
+        (() => {
+          const reqs = (globalThis[Symbol.for('dsh-tui.patch-require')] ??= new Map())
+          let require = reqs.get(ctx.baseUrl)
+          if (!require) reqs.set(ctx.baseUrl, require = process.getBuiltinModule('node:module').createRequire(ctx.baseUrl))
+          try {
+            require.resolve('@deepseek-ai/dsh-host-authentication-token')
+            require.resolve('@deepseek-ai/dsh-client-connection')
+            require.resolve('@deepseek-ai/dsh-host-open-in-app')
+            require.resolve('@deepseek-ai/dsh-host-webserver/package.json')
+          } catch { return true }
+          for (const entry of ctx.loader.entries()) {
+            if (entry.options.id !== 'dsh-tui-open-in-authentication' && entry.options.name === '@deepseek-ai/dsh-host-authentication-token' && !entry.disabled) return true
+          }
+          return false
+        })()
     - id: dsh-tui-open-in-app
       name: '@deepseek-ai/dsh-host-open-in-app'
       disabled: !!js >-
