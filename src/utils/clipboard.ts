@@ -378,8 +378,10 @@ async function isPasteToolInstalled(tool: LinuxPasteTool): Promise<boolean> {
 function isKnownEmptySelection(tool: LinuxPasteTool, stderr: string): boolean {
   // wl-paste with an empty clipboard: "Nothing is copied".
   if (tool === 'wl-paste') return /nothing is copied|clipboard is empty/i.test(stderr)
-  // xclip with no selection owner: "Error: target TARGETS not available";
-  // xsel: "xsel: No selection" on some builds.
+  // Fedora's xclip reports an unowned selection explicitly. Falling through
+  // would cache text-only xsel and hide the next image or file offer.
+  if (tool === 'xclip' && /no owner for the CLIPBOARD selection/i.test(stderr)) return true
+  // Other xclip builds: "Error: target TARGETS not available"; xsel: "No selection".
   return /target \S+ not available|no selection/i.test(stderr)
 }
 
