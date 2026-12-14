@@ -28,6 +28,9 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// An unexpected update restart can exec this script again before onSpawn runs.
+assert.notEqual(process.env.DSH_TUI_RESUME_SESSION, 'fixture-session', 'update restarted the verification script')
+
 // Real path: macOS tmpdir() is a symlink, and the host detection reports realpaths.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'verify-update-host-')))
 const HOME_BACKUP = process.env.HOME
@@ -567,12 +570,22 @@ try {
     process.env.PATH = `${wrongCli.bin}${delimiter}${npmNoop.bin}${delimiter}${PATH_BACKUP}`
     const cliMismatch = await runStep(() => '0.2.1-rc.5')
     check('verify: a PATH still running the old dsh fails verification', cliMismatch.verified === false && cliMismatch.cliVersion === '0.2.1-rc.4')
+    // Fake installers need node, but its bin directory may also contain a
+    // global dsh that would mask a missing or damaged fixture installation.
+    const nodeOnly = join(root, 'node-only')
+    mkdirSync(nodeOnly)
+    if (process.platform === 'win32') {
+      writeFileSync(join(nodeOnly, 'node.cmd'), `@echo off\r\n"${process.execPath}" %*\r\nexit /b %ERRORLEVEL%\r\n`)
+    } else {
+      symlinkSync(process.execPath, join(nodeOnly, 'node'))
+    }
+
     // No dsh on PATH at all: the explicit manifest read is the last gate.
-    process.env.PATH = `${npmNoop.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmNoop.bin}${delimiter}${nodeOnly}`
     const manifestOld = await runStep(undefined)
     check('verify: manifest fallback refuses a no-op install', manifestOld.verified === false && manifestOld.cliVersion === undefined)
     const npmAdvance = makeFakeNpm('fake-npm-d', { exit: 0 })
-    process.env.PATH = `${npmAdvance.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmAdvance.bin}${delimiter}${nodeOnly}`
     const manifestNew = await runStep(undefined)
     check('verify: manifest fallback accepts a real advance', manifestNew.verified === true)
 
@@ -588,11 +601,6 @@ try {
     // Boot picks `dsh` by existence, so one it cannot execute is a broken engine,
     // not an absent one. Windows has no execute bit to take away.
     if (process.platform !== 'win32') {
-      // A real `dsh` beside node would answer for these entries: the probe walks
-      // past what it cannot run. Keep only node on the tail of PATH.
-      const nodeOnly = join(root, 'node-only')
-      mkdirSync(nodeOnly, { recursive: true })
-      symlinkSync(process.execPath, join(nodeOnly, 'node'))
       const unrunnable = makeFakeDsh('fake-dsh-not-executable')
       chmodSync(join(unrunnable.bin, 'dsh'), 0o644)
       process.env.PATH = `${unrunnable.bin}${delimiter}${npmAdvance.bin}${delimiter}${nodeOnly}`
@@ -632,7 +640,7 @@ try {
     // ---- 3. Engine failure: compatible → keep going, incompatible → stop ----
     const host14b = makeHostPrefix('prefix-b', '0.2.1-rc.4')
     const npmFail = makeFakeNpm('fake-npm-b', { exit: 1 })
-    process.env.PATH = `${npmFail.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmFail.bin}${delimiter}${nodeOnly}`
     const failingPlan = await update.resolveUpdatePlan({
       hostPackageDir: host14b.packageDir,
       installedHost: '0.2.1-rc.4',
@@ -646,7 +654,7 @@ try {
     // `engineSurvivesFailure` must not treat a readable package.json as proof.
     const hostPartial = makeHostPrefix('prefix-partial', '0.2.1-rc.4', { bin: false })
     const npmPartial = makeFakeNpm('fake-npm-partial', { exit: 1 })
-    process.env.PATH = `${npmPartial.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmPartial.bin}${delimiter}${nodeOnly}`
     const partialPlan = await update.resolveUpdatePlan({
       hostPackageDir: hostPartial.packageDir,
       installedHost: '0.2.1-rc.4',
@@ -662,7 +670,7 @@ try {
     // not stand in for a runtime probe.
     const hostBrokenDeps = makeHostPrefix('prefix-broken-deps', '0.2.1-rc.4', { brokenDependency: true })
     const npmBrokenDeps = makeFakeNpm('fake-npm-broken-deps', { exit: 1 })
-    process.env.PATH = `${npmBrokenDeps.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmBrokenDeps.bin}${delimiter}${nodeOnly}`
     const brokenDepsPlan = await update.resolveUpdatePlan({
       hostPackageDir: hostBrokenDeps.packageDir,
       installedHost: '0.2.1-rc.4',
@@ -690,7 +698,7 @@ try {
     const oldStore = makeHostPrefix('prefix-old-store', '0.2.1-rc.4')
     const newBroken = makeHostPrefix('prefix-new-broken', '0.2.1-rc.5', { brokenDependency: true })
     const npmStillFails = makeFakeNpm('fake-npm-link', { exit: 1 })
-    process.env.PATH = `${npmStillFails.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmStillFails.bin}${delimiter}${nodeOnly}`
     const linkPlan = {
       tui: { kind: 'latest', current: repoVersion },
       host: {
@@ -730,7 +738,7 @@ try {
     const npmRemovesDsh = makeFakeNpm('fake-npm-removes-dsh', {
       exit: 1, removePath: join(doomedDsh.bin, process.platform === 'win32' ? 'dsh.cmd' : 'dsh'),
     })
-    process.env.PATH = `${doomedDsh.bin}${delimiter}${npmRemovesDsh.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${doomedDsh.bin}${delimiter}${npmRemovesDsh.bin}${delimiter}${nodeOnly}`
     const removedPathDsh = await update.updateTui('fixture-profile', linkPlan, undefined, {
       nextLaunchDir: () => oldStore.packageDir,
     })
@@ -743,7 +751,7 @@ try {
     const linkStep = next => update.installHostStep(linkPlan.host, {
       env: process.env, onCleanupError: () => {}, nextLaunchDir: () => next,
     })
-    process.env.PATH = `${npmLinkNoop.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmLinkNoop.bin}${delimiter}${nodeOnly}`
     const brokenLink = await linkStep(newBroken.packageDir)
     check('verify: a link at the target that cannot start is negative proof', brokenLink.verified === false,
       JSON.stringify(brokenLink))
@@ -766,7 +774,7 @@ try {
       manual: ['pnpm add -g @deepseek-ai/dsh@0.2.1-rc.5'],
     }
     const pnpmLinkBin = makeFakePnpm('fake-pnpm-next-link')
-    process.env.PATH = `${pnpmLinkBin.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${pnpmLinkBin.bin}${delimiter}${nodeOnly}`
     const pnpmNextRuns = await update.installHostStep(pnpmLinkedStep, {
       env: process.env, onCleanupError: () => {}, nextLaunchDir: () => nextLink.packageDir,
     })
@@ -1477,7 +1485,7 @@ appendFileSync(join(${JSON.stringify(noopBin)}, 'calls.jsonl'), JSON.stringify({
     // engine, so the update must stop with the repair command.
     const hostE = makeHostPrefix('prefix-e', '0.2.1-rc.4')
     const npmDestroy = makeFakeNpm('fake-npm-e', { exit: 1, destroy: true })
-    process.env.PATH = `${npmDestroy.bin}${delimiter}${dirname(process.execPath)}`
+    process.env.PATH = `${npmDestroy.bin}${delimiter}${nodeOnly}`
     const destroyPlan = {
       tui: { kind: 'latest', current: repoVersion },
       host: {
