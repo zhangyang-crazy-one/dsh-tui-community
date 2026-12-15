@@ -6,6 +6,8 @@ import { desktopScheduleClient } from './schedule-connection/client.js'
 import { getHostSceneRuntime } from './scenes.js'
 
 export type ScheduleDirectory = Pick<ScheduleService, 'catalog' | 'view' | 'history' | 'edit' | 'create' | 'run'>
+  & Partial<Pick<ScheduleService, 'deleteInactive'>>
+export type SubscribeSchedules = (listener: (connected?: boolean) => void) => () => void
 
 /** The terminal surface consumes the scheduler already owned by this Host. */
 export function registerScheduleScene(ctx: Context): void {
@@ -14,6 +16,7 @@ export function registerScheduleScene(ctx: Context): void {
   ctx.inject(['tuiScenes'], sceneCtx => {
     const scenes = getHostSceneRuntime(sceneCtx.tuiScenes)
     if (scenes === undefined) return
+    const subscribe: SubscribeSchedules = desktop?.subscribe ?? (listener => sceneCtx.on('schedule/changed', listener))
     sceneCtx.effect(() => scenes.register({
       id: 'dsh-tui-schedules',
       component: ({ close, channel }) => {
@@ -23,8 +26,11 @@ export function registerScheduleScene(ctx: Context): void {
           && typeof service.create === 'function' && typeof service.run === 'function'
         return React.createElement(SchedulesPanel, {
           service: desktop ?? (compatible ? service : undefined),
+          subscribe,
+          listWorkspaces: channel.listWorkspaceRegistry,
           close,
           openSession: channel.resumeTo,
+          previewSession: channel.previewSession,
         })
       },
     }))

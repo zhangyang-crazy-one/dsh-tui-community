@@ -89,6 +89,7 @@ import { agentViewStore } from '../components/sidePanel/agentViewStore.js'
 import { subagentFailureRead, subagentFailureScope } from '../components/sidePanel/subagentFailureRead.js'
 import { agentComposeTargetOf, type AgentComposeTarget, type AgentMessageView, type AgentViewSource } from '../components/messages/agentTeam.js'
 import { resolveBindingGeneration, type PromptDraftCache } from '../components/promptDraftCache.js'
+import { ScheduleDraftContext } from '../components/scheduleDraft.js'
 import type { InjectController } from '../dsh-adapter/inject-channel.js'
 import { PromptEditorLayer, usePromptEditorOpen } from '../components/PromptEditor.js'
 import { useSidePanel } from '../components/sidePanel/useSidePanel.js'
@@ -7124,6 +7125,24 @@ export function Chat({
   // the whole TUI down through ink's app-level boundary.
   const pluginScene = channel.pluginScene
   if (pluginScene !== undefined) {
+    const startScheduleDraft = async (text: string) => {
+      const parked = promptDraftRef.current.current
+      if (channel.working || historyFill || launchpadDraft || launchpadImagesRef.current.size) return false
+      if (channel.rows.length === 0) {
+        if (parked) {
+          const value = parked.value ? `${parked.value}\n${text}` : text
+          promptDraftRef.current.current = { ...parked, value, cursor: value.length, foldBlock: null }
+        } else setHistoryFill(text)
+      } else {
+        if (parked?.value || parked?.images.length || channel.attachedContexts.length) return false
+        if (!await channel.newSession()) return false
+        pendingFillRef.current = String(channel.agentId)
+        setHistoryFill(text)
+      }
+      setSupervisorOpen(false)
+      setLaunchpadOpen(false)
+      return true
+    }
     const node = (
       <PluginSceneBoundary
         id={pluginScene.id}
@@ -7135,7 +7154,10 @@ export function Chat({
         {renderScene ? renderScene(pluginScene.id, channel) : <Text>Scene unavailable: {pluginScene.id}</Text>}
       </PluginSceneBoundary>
     )
-    return withTitle(fullscreen ? node : <AlternateScreen>{node}</AlternateScreen>)
+    const scene = pluginScene.id === 'dsh-tui-schedules'
+      ? <ScheduleDraftContext.Provider value={startScheduleDraft}>{node}</ScheduleDraftContext.Provider>
+      : node
+    return withTitle(fullscreen ? scene : <AlternateScreen>{scene}</AlternateScreen>)
   }
 
   /**

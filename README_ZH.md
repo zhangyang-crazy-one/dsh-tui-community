@@ -91,7 +91,7 @@ DeepSeek 通知带有账号操作时，按 `A` 或点击该操作可查看账号
 | `/cordis` | 管理当前会话的动态 Cordis 插件 |
 | `/export zip` | 在会话工作区打包 DSH 日志、子会话日志和引用附件 |
 | `/model` `/kernel` `/resume` `/team` `/settings` | 模型与推理强度 · 切内核 · 统一会话管理 · Agent Teams · 设置 |
-| `/schedules` | 管理当前 DSH 宿主的自动化任务，也可[将面板和模型工具接入 Desktop](docs/interaction.md#管理-desktop-自动化任务) |
+| `/schedules` | 管理当前 DSH 宿主的自动化任务，实时查看任务和投递历史、复核冲突、打开投递会话或从模板起草，也可[将面板和模型工具接入 Desktop](docs/interaction.md#管理-desktop-自动化任务) |
 | `@` | 补全工作区路径。DSH 宿主提供会话引用时，也可附上其他会话的快照 |
 | `/open-in` | 从宿主检测到的应用中选择一个，打开当前 DSH 会话的工作目录 |
 | `/jobs` | 后台作业的实时输出与状态 · 连按两次 `k` 停止 |
