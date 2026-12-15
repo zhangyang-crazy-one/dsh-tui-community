@@ -1,6 +1,40 @@
 # DSH GUI 与社区 TUI 的接续能力
 
-2026-12-11 至 2026-12-14。在 GUI 与终端之间切换后，用户能否找到同一对象、查看状态、继续操作并在另一端看到结果，是本次比对的验收标准。
+2026-12-11 至 2026-12-15。在 GUI 与终端之间切换后，用户能否找到同一对象、查看状态、继续操作并在另一端看到结果，是本次比对的验收标准。
+
+## 2026-12-15 · DSH 0.3.0-rc.2
+
+在 Fedora 44 上实测本地 AppImage、同版官方 Web 和社区 TUI 0.21.2 的 [#69](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/69) 分支。宿主适配基线为 [#67](https://github.com/zhangyang-crazy-one/dsh-tui-community/pull/67)。终端安装包来自 `f2cd0750`。测试使用隔离的配置、工作区和会话目录。
+
+### 桌面和终端共用自动化任务
+
+| 操作 | 在另一端核对的结果 |
+| --- | --- |
+| Web 修改任务标题时，在 TUI 编辑指令 | 终端保留 `LOCAL-DRAFT-729` 和宿主当前值。按 `r` 复核并保存后，Web 读回新的标题和指令。[冲突画面](evidence/rc2-tui-conflict.png) |
+| TUI 修改任务名、设置时区和投递目标 | Desktop 读到 `Fedora-Desktop-0315`、工作日 09:15、关联工作区和每次新建会话。Desktop 暂停后 TUI 自动显示已暂停。 |
+| TUI 恢复并确认立即运行 | Desktop 记录中出现 11:36 的第三次投递。打开会话可见通过 Magpie 转发的 WorkBuddy DeepSeek V4.1 Flash 回复 `SCHEDULE_B0D7_OK`。[桌面回复](evidence/rc2-appimage-reply.png) |
+| TUI 停在历史页，Desktop 点击 Run now | 11:52 的第四次投递自动出现在 56×19 终端。两端的日期为 2026-12-15，桌面显示上海本地时间，终端显示 UTC。计划时间 `03:52:43.549Z`，宿主确认投递 `03:52:43.563Z`。[桌面四条记录](evidence/rc2-desktop-four-records.png) · [终端记录 1/4](evidence/rc2-tui-live-deliveries.png) |
+| 从 TUI 打开第四条记录 | Desktop 持有会话时只读预览显示同一回复。Desktop 退出后按 `r` 恢复该会话。V4 记录中模型为 `workbuddy/deepseek-v4.1-flash`，第 17 号 `turn/end` 原因为 `completed`。 |
+
+桌面和终端均通过 Linux Computer Use 观察。桌面使用窗口定向点击，终端按键通过专用 PTY 发送。自动接入使用同一 `DSH_HOME` 下的用户专属 socket。本机启动器在打开终端时检测当前用户持有的 socket 并配置连接，显式环境变量优先。任务执行和会话写锁由宿主管理。
+
+### 组件和运行时回归
+
+[0.3.0-rc.2 清单](gui-components-0.3.0-rc.2.tsv) 来自桌面包和同版 Web 内容一致的 `@deepseek-ai/dsh-web-app/cordis.patch.yml`。与 [0.2.2-rc.5 清单](gui-components.tsv) 比较，保留 54 个声明，新增 14 个，移除 `settings-plugin-inventory` 和 `settings-plugins` 两个独立声明。React、布局与插槽也在清单中。每行最后一列限定本次实际操作的范围。
+
+| 检查 | 结果 |
+| --- | --- |
+| GUI 组件 | 默认组合的 68 个组件共 769 个文件、14,057 项用例通过，其中调度组件 784 项。可选插件市场另有 6 个文件、72 项通过。 |
+| 浏览器 | 使用 `vitest.web.config.ts` 和匹配版本的 Chromium 单独执行 `ui-device-info/tests/built-lib.e2e.ts`，1 项通过。 |
+| 宿主 | `vitest run packages/schedule/ apps/desktop-host/ packages/host/authentication-desktop/` 的 38 个文件共 972 项通过。 |
+| 桌面运行时 | `verifyDesktopRuntime` 和 ASAR 核对覆盖 392 个共享包、21,664 个运行时文件。`smokePrimaryRuntime` 与 `smokePreparedRuntime` 验证解释器、PTY、搜索、图片处理、离线安装及移除插件、Office 技能、文档渲染、转换和重算。 |
+| 终端 | `npm run typecheck`、`npm run compile:src`、108 项构建检查、两个调度回归、22 个手册文件、冒烟和打包检查通过。发布包包含 2,853 个文件和 45 个入口。历史分页重叠、无效游标、迟到响应、指令折叠及保留期限由无头终端夹具验证。 |
+
+统计按 `cordis.patch.yml` 的包名匹配。`vitest run packages/client/ui-` 首轮通过 14,082 项。React、文档预览、终端和轨迹的四个测试文件需要发布产物，使用同版 npm 包的 `lib/client*.js` 和 source map 补跑这四个文件，14 项通过。按文件替换跳过项后共 14,096 项。扣除可选市场的 72 项，再计入 `vitest run packages/extensions/ui-cordis` 的 33 项，即为默认组合的总数。
+
+本地 Linux x64 包使用官方标签 `dsh-v0.3.0-rc.2`（`3c8592f5`）的主进程、preload 和 Desktop Host，配合同版 npm 运行时和 Electron 44.11.5。整仓并行构建遇到内存压力后改用分包构建，复用了先前本地 AppImage 的 Type 2 启动器和同版 Python 与 pnpm 组件，更新了 Node 和 Python 依赖。该本地包未签名，SHA-256 为 `7396ca7236e181856951118ed12f5f386595781c6c1a435a8a08fcd80a71c82a`。
+
+终端仍通过文本规则编辑频率。桌面引导式日期选择、会话列表的调度时钟标记、从工具卡直达任务和离开面板后的草稿恢复尚待逐项对齐。
 
 ## 2026-12-14 版本复测
 
