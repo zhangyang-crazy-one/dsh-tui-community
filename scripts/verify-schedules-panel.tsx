@@ -295,13 +295,12 @@ try {
   })
   key('s')
   assert.ok(await settled(() => resumed[0] === 'last-session'))
+  const archived = { ...receipt, messageId: 'message-2' as typeof receipt.messageId, targetSessionId: 'archived' as typeof receipt.targetSessionId }
+  const older = { ...receipt, messageId: 'message-3' as typeof receipt.messageId, prompt: 'Older instruction' }
   service.history = async ({ before }) => ({
     id, earlierRecordsUnavailable: false, earlierRecordsPruned: false, retention: { days: 30, records: 100 },
-    records: before ? [{ ...receipt, prompt: 'Older instruction' }] : [
-      { ...receipt, prompt: 'Current instruction' },
-      { ...receipt, messageId: 'message-2' as typeof receipt.messageId, targetSessionId: 'archived' as typeof receipt.targetSessionId },
-    ],
-    ...(!before ? { nextBefore: receipt.messageId } : {}),
+    records: before ? [archived, older] : [{ ...receipt, prompt: 'Current instruction' }, archived],
+    ...(!before ? { nextBefore: archived.messageId } : {}),
   })
   key('h')
   await see('Current instruction')
@@ -316,10 +315,60 @@ try {
   key('\r')
   await see('Could not open')
   assert.equal(opened.at(-1), 'archived')
+  const readPage = service.history
+  service.history = async () => ({ id, code: 'delivery_cursor_not_found' })
   key('n')
+  await see('History changed')
+  await see('archived')
+  service.history = async () => { throw new Error('Offline history') }
+  key('r')
+  await see('Offline history')
+  await see('archived')
+  service.history = readPage
+  key('n')
+  await see('Older instruction')
+  await see('3/3')
+  key('\x1b[A')
+  await see('archived')
+  key('\x1b[B')
   await see('Older instruction')
   key('s')
   assert.ok(await settled(() => resumed.length === 2))
+  const latest = { ...receipt, messageId: 'message-4' as typeof receipt.messageId, deliveredAt: '2099-12-11T15:51:12.000Z' }
+  const newestPage = {
+    id, earlierRecordsUnavailable: false, earlierRecordsPruned: true, retention: { days: 30, records: 100 },
+    records: [{ ...latest, prompt: 'New delivery\n第二行\nHidden until expanded' }],
+  }
+  service.history = async () => newestPage
+  stored = { ...stored, lastDelivery: latest }
+  changed?.()
+  await see('New delivery')
+  console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
+  await see('1/1')
+  await see(latest.scheduledAt)
+  await see(latest.deliveredAt)
+  await see('30 days')
+  assert.ok(!screenHas(terminal, 'Hidden until expanded'))
+  key(' ')
+  await see('Hidden until expanded')
+  key(' ')
+  assert.ok(await settled(() => !screenHas(terminal, 'Hidden until expanded')))
+
+  // A newer delivery can supersede a pending history read, even if the earlier read finishes last.
+  const delayed = Promise.withResolvers<typeof newestPage>()
+  let pending = false
+  service.history = () => { pending = true; return delayed.promise }
+  key('r')
+  assert.ok(await settled(() => pending))
+  const next = { ...receipt, messageId: 'message-5' as typeof receipt.messageId }
+  service.history = async () => ({ ...newestPage, records: [{ ...next, prompt: 'Latest delivery' }] })
+  stored = { ...stored, lastDelivery: next }
+  changed?.()
+  await see('Latest delivery')
+  delayed.resolve(newestPage)
+  key('s')
+  assert.ok(await settled(() => resumed.length === 3))
+  assert.ok(screenHas(terminal, 'Latest delivery'))
   key('\x1b')
   await see('Schedule rule')
   key('b')
@@ -374,4 +423,4 @@ try {
 }
 assert.equal(changed, undefined)
 
-console.log('PASS: 80/54 columns, live catalog, conflicts, rules, templates, destinations, history, preview, run and cleanup')
+console.log('PASS: 80/54 columns, live catalog and deliveries, pagination, stale reads, conflicts, rules, templates, destinations, preview, run and cleanup')

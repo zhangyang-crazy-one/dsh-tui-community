@@ -6,6 +6,7 @@ import type { TuiWorkspaceEntry } from '../adapter/ports/channel-workspace.js'
 import { cleanScalarText } from '../channel/sanitize.js'
 import type { ScheduleDirectory, SubscribeSchedules } from '../dsh-adapter/schedule-scene.js'
 import { t } from '../i18n.js'
+import wrapText from '../ink/wrap-text.js'
 import { sanitizePastedText } from '../utils/inputPaste.js'
 import { getGraphemeSegmenter } from '../utils/intl.js'
 import { isPlainReturnInput } from '../utils/modifiers.js'
@@ -13,6 +14,15 @@ import { draftTarget, linkedSession, nextRun, sameTarget, targetDraft, timingInp
 import { ScheduleDraftContext, recommendations } from './scheduleDraft.js'
 
 type HistoryPage = Extract<Awaited<ReturnType<ScheduleDirectory['history']>>, { records: unknown }>
+type HistoryView = {
+  kind: 'history'
+  task: Task
+  page?: HistoryPage
+  index: number
+  expanded?: boolean
+  load?: { before?: HistoryPage['nextBefore'] }
+  error?: string
+}
 type EditRequest = Parameters<ScheduleDirectory['edit']>[0]
 type EditChange = Omit<Extract<EditRequest, { action: 'update' }>, 'id' | 'expectedUpdatedAt'>
 const targetFields = ['destination', 'cwd'] as const
@@ -33,7 +43,7 @@ type View =
   | { kind: 'clear'; task?: undefined }
   | { kind: 'detail' | 'delete' | 'run'; task: Task }
   | Form
-  | { kind: 'history'; task: Task; page: HistoryPage; index: number }
+  | HistoryView
 
 const filters = ['all', 'active', 'paused', 'ended'] as const
 const labels = {
@@ -70,6 +80,18 @@ function formPatch(task: Task, field: Field, draft: Draft): EditChange['patch'] 
 
 function failure(error: unknown): string {
   return t('schedules-failure', { error: error instanceof Error ? error.message : String(error) })
+}
+
+function showDeliveries(view: HistoryView, page: HistoryPage): HistoryView {
+  const existing = view.load?.before && view.page ? view.page.records : []
+  const records = new Map(existing.map(record => [record.messageId, record]))
+  for (const record of page.records) {
+    if (!records.has(record.messageId)) records.set(record.messageId, record)
+  }
+  return {
+    kind: 'history', task: view.task, page: { ...page, records: [...records.values()] },
+    index: existing.length > 0 && records.size === existing.length ? view.index : existing.length,
+  }
 }
 
 export function SchedulesPanel({ service, subscribe, close, openSession, previewSession, listWorkspaces }: {
@@ -125,9 +147,12 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
       setReadError('')
       setTasks(catalog)
       setView(previous => {
-        if (previous.kind !== 'detail') return previous
+        if (previous.kind !== 'detail' && previous.kind !== 'history') return previous
         const latest = catalog.find(item => item.id === previous.task.id)
-        return latest ? { kind: 'detail', task: latest } : { kind: 'list' }
+        if (!latest) return { kind: 'list' }
+        if (previous.kind !== 'history') return { kind: 'detail', task: latest }
+        const delivered = latest.lastDelivery?.messageId !== previous.task.lastDelivery?.messageId
+        return { ...previous, task: latest, load: delivered ? {} : previous.load }
       })
     } catch (error) {
       if (readVersion.current === version) setReadError(failure(error))
@@ -185,17 +210,37 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
     })
   }
 
-  const history = (entry: Task, before?: HistoryPage['nextBefore']): void => {
-    void request(async client => {
-      const page = await client.history({ id: entry.id, limit: 20, ...(before === undefined ? {} : { before }) })
-      if ('code' in page) {
-        setNotice(t(page.code === 'schedule_not_found' ? 'schedules-missing' : 'schedules-history-changed'))
-      } else {
-        setView({ kind: 'history', task: entry, page, index: 0 })
-        scroll.current?.scrollTo(0)
+  // A new delivery invalidates an in-flight page without locking navigation.
+  const historyLoad = view.kind === 'history' ? view.load : undefined
+  const taskId = task?.id
+  React.useEffect(() => {
+    if (!service || !taskId || !historyLoad) return
+    let active = true
+    const load = async () => {
+      try {
+        const page = await service.history({ id: taskId, limit: 20, ...historyLoad })
+        if (!active) return
+        setView(previous => {
+          if (previous.kind !== 'history' || previous.load !== historyLoad) return previous
+          if ('code' in page) {
+            const error = t(page.code === 'schedule_not_found' ? 'schedules-missing' : 'schedules-history-changed')
+            return { ...previous, load: undefined, error }
+          }
+          return showDeliveries(previous, page)
+        })
+      } catch (error) {
+        if (!active) return
+        setView(previous => previous.kind === 'history' && previous.load === historyLoad
+          ? { ...previous, load: undefined, error: failure(error) } : previous)
       }
-    })
-  }
+    }
+    void load()
+    return () => { active = false }
+  }, [service, taskId, historyLoad])
+
+  const record = view.kind === 'history' ? view.page?.records[view.index] : undefined
+  const promptLines = React.useMemo(() => record?.prompt === undefined ? []
+    : wrapText(sanitizePastedText(record.prompt), Math.max(1, columns - 4), 'wrap').split('\n'), [record, columns])
 
   const open = (id?: string) => {
     if (!id) {
@@ -367,18 +412,26 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
     }
     if (!plain) return
     if (view.kind === 'history') {
-      if (step && view.page.records[view.index + step]) {
-        setView({ ...view, index: view.index + step })
-        scroll.current?.scrollTo(0)
-      } else if (input === 'n' && view.page.nextBefore !== undefined) history(view.task, view.page.nextBefore)
-      else if (input === 'r') history(view.task)
-      else if (enter || input === 's') open(view.page.records[view.index]?.targetSessionId)
+      if (view.load) return
+      if (step && view.page?.records[view.index + step]) {
+        setView({ ...view, index: view.index + step, expanded: false })
+      } else if (input === 'n' && view.page?.nextBefore !== undefined) {
+        setView({ ...view, load: { before: view.page.nextBefore } })
+      } else if (input === 'r') setView({ ...view, load: {} })
+      else if (input === ' ' && promptLines.length > 2) setView({ ...view, expanded: !view.expanded })
+      else if (enter || input === 's') return open(record?.targetSessionId)
+      else return
+      setNotice('')
+      scroll.current?.scrollTo(0)
       return
     }
     const entry = view.task
     if (step) scroll.current?.scrollBy(step)
     else if (input === 'r') detail(entry)
-    else if (input === 'h') history(entry)
+    else if (input === 'h') {
+      setNotice('')
+      setView({ kind: 'history', task: entry, index: 0, load: {} })
+    }
     else if (input === 's') open(entry.target.kind === 'new_once' ? undefined : linkedSession(entry))
     else if (entry.executionActive) setNotice(t('schedules-executing'))
     else if (input === 'd') setView({ kind: 'delete', task: entry })
@@ -396,10 +449,9 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
 
   const display = (text: string) => cleanScalarText(text, Math.max(1, columns - 4))
   const target = task && linkedSession(task)
-  const record = view.kind === 'history' ? view.page.records[view.index] : undefined
   const picker = view.kind === 'form' ? view.picker : undefined
   const start = picker ? Math.max(0, picker.index - Math.floor(listRows / 2) + 1) : 0
-  const loading = busy || (service && tasks === undefined && !readError)
+  const loading = busy || historyLoad !== undefined || (service && tasks === undefined && !readError)
   const hints = () => {
     if (preview) return t('schedules-preview-keys')
     if (!service) return t('schedules-exit')
@@ -450,7 +502,7 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
           </Box>
         </>
       ) : (
-        <ScrollBox key={view.kind} ref={scroll} flexGrow={1}>
+        <ScrollBox key={record?.messageId ?? view.kind} ref={scroll} flexGrow={1}>
           <Box flexDirection="column">
             {task && <Text bold>{display(task.title)}</Text>}
             {task && <Text>{String(task.id)}</Text>}
@@ -483,19 +535,24 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
             {view.kind === 'clear' && <Text color="warning">{t('schedules-clear')}</Text>}
             {view.kind === 'delete' && <Text color="warning">{t('schedules-delete')}</Text>}
             {view.kind === 'run' && <Text color="warning">{t('schedules-run')}</Text>}
-            {view.kind === 'history' && (
+            {view.kind === 'history' && view.page && (
               <>
                 <Text>{t('schedules-history')} {record && `${view.index + 1}/${view.page.records.length}`}</Text>
                 {!record ? <Text dimColor>{t('schedules-history-empty')}</Text> : (
                   <>
-                    <Text>{record.deliveredAt} · {record.targetSessionId}</Text>
-                    {record.prompt !== undefined && <Text>{sanitizePastedText(record.prompt)}</Text>}
+                    <Text>{t('schedules-occurrence')} {record.scheduledAt}</Text>
+                    <Text>{t('schedules-acknowledged')} {record.deliveredAt}</Text>
+                    <Text>{record.targetSessionId}</Text>
+                    {promptLines.length > 0 && <Text>{(view.expanded ? promptLines : promptLines.slice(0, 2)).join('\n')}</Text>}
+                    {promptLines.length > 2 && <Text dimColor>{t(view.expanded ? 'schedules-collapse' : 'schedules-expand')}</Text>}
                   </>
                 )}
                 {view.page.nextBefore !== undefined ? <Text dimColor>{t('schedules-history-more')}</Text> : (
                   <>
                     {view.page.earlierRecordsUnavailable && <Text dimColor>{t('schedules-history-unavailable')}</Text>}
-                    {view.page.earlierRecordsPruned && <Text dimColor>{t('schedules-history-pruned')}</Text>}
+                    {view.page.earlierRecordsPruned && <Text dimColor>{t('schedules-history-pruned', {
+                      days: view.page.retention.days, records: view.page.retention.records,
+                    })}</Text>}
                   </>
                 )}
               </>
@@ -505,6 +562,7 @@ export function SchedulesPanel({ service, subscribe, close, openSession, preview
       )}
       {offline && <Text color="warning">{t('schedules-offline')}</Text>}
       {readError && <Text>{display(readError)}</Text>}
+      {view.kind === 'history' && view.error && !view.load && !preview && <Text>{display(view.error)}</Text>}
       {notice && <Text>{display(notice)}</Text>}
       {loading && <Text dimColor>{t('schedules-loading')}</Text>}
       <Text dimColor>{hints()}</Text>
