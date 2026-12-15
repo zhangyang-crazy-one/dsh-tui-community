@@ -20,7 +20,7 @@
 
 ### 组件和运行时回归
 
-[0.3.0-rc.2 清单](gui-components-0.3.0-rc.2.tsv) 来自桌面包和同版 Web 内容一致的 `@deepseek-ai/dsh-web-app/cordis.patch.yml`。与 [0.2.2-rc.5 清单](gui-components.tsv) 比较，保留 54 个声明，新增 14 个，移除 `settings-plugin-inventory` 和 `settings-plugins` 两个独立声明。React、布局与插槽也在清单中。每行最后一列限定本次实际操作的范围。
+[0.3.0-rc.2 清单](gui-components-0.3.0-rc.2.tsv) 来自桌面包和同版 Web 内容一致的 `@deepseek-ai/dsh-web-app/cordis.patch.yml`。与 [0.2.2-rc.5 清单](gui-components.tsv) 比较，保留 54 个声明，新增 14 个，移除 `settings-plugin-inventory` 和 `settings-plugins` 两个独立声明。React、布局与插槽也在清单中。最后两列记录实际操作的范围和关联的浏览器测试文件。
 
 | 检查 | 结果 |
 | --- | --- |
@@ -35,6 +35,24 @@
 本地 Linux x64 包使用官方标签 `dsh-v0.3.0-rc.2`（`3c8592f5`）的主进程、preload 和 Desktop Host，配合同版 npm 运行时和 Electron 44.11.5。整仓并行构建遇到内存压力后改用分包构建，复用了先前本地 AppImage 的 Type 2 启动器和同版 Python 与 pnpm 组件，更新了 Node 和 Python 依赖。该本地包未签名，SHA-256 为 `7396ca7236e181856951118ed12f5f386595781c6c1a435a8a08fcd80a71c82a`。
 
 终端仍通过文本规则编辑频率。桌面引导式日期选择、会话列表的调度时钟标记、从工具卡直达任务和离开面板后的草稿恢复尚待逐项对齐。
+
+### Chromium 端到端复测
+
+使用 `vitest.web.config.ts`、`DSH_SNAPSHOT=replay` 和 Playwright 1.61.1 的 Chromium Headless Shell。运行官方标签下的 `apps/web/tests/` 用例，前端与宿主使用同版发布包构建产物。下表列出文件名，扩展名均为 `.e2e.ts`。这 42 个文件共通过 217 项，无失败或跳过。设备信息的单独测试见上表。
+
+| 场景 | 通过用例 | 文件 |
+| --- | ---: | --- |
+| 自动化任务 | 33 | `schedule-after`、`schedule-header`、`schedule-manual`、`schedule-phone`、`schedule-pickers` |
+| 对话输入、审批和问卷 | 21 | `approval-composer`、`composer-shortcuts`、`draft-attachment-session-switch`、`permission-policy-context`、`question-composer`、`question-composer-recommended` |
+| 工作区和文件 | 23 | `workspace-management`、`workspace-new-session-folding`、`file-browser-composition` |
+| 会话和侧栏 | 68 | `session-panel-layout`、`sidebar-alignment`、`sidebar-browser`、`sidebar-fullscreen`、`sidebar-right`、`sidebar-subagent-activity`、`sidebar-terminal` |
+| 插件、推荐卡和连接器 | 6 | `action-cards-setting`、`connector-recommendations`、`connectors-tab`、`cordis-tool-round`、`creation-recommendations`、`plugin-recommendations` |
+| 团队、任务、计划和技能 | 51 | `agent-team-panel`、`background-job-list`、`goal-bar`、`goal-command-presentation`、`jobs-panel-layering`、`plan-control-row`、`plan-review`、`skill-tool-row`、`skill-user-invoke`、`workflow-run` |
+| 桌面设置和按键 | 15 | `desktop-locale`、`desktop-onboarding`、`shortcuts-desktop`、`shortcuts-panels`、`shortcuts-workspace` |
+
+网页测试使用隔离宿主和测试夹具。带 Desktop 接口的浏览器用例使用测试用的 Electron 接口。原生窗口、真实模型与 TUI 的交互证据见本节开头的截图。
+
+另用真实 Cordis 上下文加载内置调度场景两次。每次均由宿主打开，另一个插件无法打开、读取或关闭它。销毁注册作用域后，当前场景和注册列表均清空。内置场景通过 `sceneCtx.effect` 管理释放，第三方插件的注册与释放由插件接口记入效应账本。
 
 ## 2026-12-14 版本复测
 
