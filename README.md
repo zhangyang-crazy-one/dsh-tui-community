@@ -90,7 +90,7 @@ When a DeepSeek notification offers an account action, press `A` or click the ac
 | `/cordis` | Manage dynamic Cordis plugins in the current session |
 | `/export zip` | Save the DSH log, subagent logs and referenced attachments as a ZIP in the session workspace |
 | `/model` `/kernel` `/resume` `/team` `/settings` | Model & effort · switch kernel · session manager · Agent Teams · settings |
-| `/schedules` | Manage automation tasks on the current DSH host or [connect the panel and model tools to Desktop](docs/interaction.en.md#manage-desktop-automation-tasks) |
+| `/schedules` | Manage live automation tasks, review conflicting edits, open deliveries, or start from a template on the current DSH host or [connect the panel and model tools to Desktop](docs/interaction.en.md#manage-desktop-automation-tasks) |
 | `@` | Complete workspace paths and, when the DSH host provides session references, attach snapshots of earlier sessions |
 | `/open-in` | Open this DSH session’s workspace in an application detected by the host |
 | `/jobs` | Live job output and status · press `k` twice to stop a job |

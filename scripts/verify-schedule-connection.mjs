@@ -1,6 +1,7 @@
 /** Run after compile: node scripts/verify-schedule-connection.mjs */
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { lstat, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -52,13 +53,15 @@ const connection = {
   }),
 }
 
-function startHost() {
+const events = new Context()
+function startHost(warn = assert.fail) {
   let close
   apply({
     schedule,
+    on: (event, listener) => events.on(event, listener),
     get: name => name === 'connection' ? connection : { onReady(listener) { listener(); return () => {} } },
     effect: register => { close = register() },
-    logger: { warn: assert.fail },
+    logger: { warn },
   }, { socketPath })
   return close
 }
@@ -67,6 +70,7 @@ const ctx = new Context()
 ctx.baseUrl = import.meta.url
 const originalSocket = process.env.DSH_TUI_SCHEDULE_SOCKET
 let close
+let unsubscribe
 try {
   delete process.env.DSH_TUI_SCHEDULE_SOCKET
   await provideDesktopSchedules(ctx)
@@ -99,10 +103,50 @@ try {
   assert.equal(local.get('schedule').create, schedule.create)
   const panel = desktopScheduleClient(socketPath)
   close = startHost()
+  assert.deepEqual(await panel.deleteInactive(), { method: 'schedule/deleteInactive', args: {} })
+  let refreshes = 0
+  const waitForUpdate = async count => {
+    for (let i = 0; i < 100 && refreshes < count; i++) await delay(30)
+    assert.equal(refreshes, count)
+  }
+  unsubscribe = panel.subscribe((connected = true) => { if (connected) refreshes++ })
+  await waitForUpdate(1)
+  events.emit('schedule/changed')
+  await waitForUpdate(2)
+  close()
+  close = startHost()
+  await waitForUpdate(3)
+  unsubscribe()
+  events.emit('schedule/changed')
+  await delay(50)
+  assert.equal(refreshes, 3)
   assert.deepEqual(await panel.view({ id: 'task' }), { method: 'schedule/view', args: { request: { id: 'task' } } })
   assert.deepEqual(await service.list(), { method: 'schedule/list', args: { request: {} } })
-  console.log('PASS: Desktop schedule tools, manual routes, caller, error codes, cancellation and reconnect')
+  const live = await lstat(socketPath)
+  const occupied = Promise.withResolvers()
+  const stopOther = startHost((_, reason) => occupied.resolve(reason))
+  try {
+    const reason = await Promise.race([occupied.promise, delay(2000, 'missing warning', { ref: false })])
+    assert.match(reason, /EADDRINUSE/)
+  } finally {
+    stopOther()
+  }
+  assert.equal((await lstat(socketPath)).ino, live.ino)
+  await panel.catalog()
+  close()
+  execFileSync(process.execPath, ['-e', `
+    require('node:net').createServer().listen(process.argv[1], () => process.exit(0))
+  `, socketPath])
+  assert.ok((await lstat(socketPath)).isSocket())
+  await assert.rejects(panel.catalog(), /Could not reach/)
+  close = startHost()
+  unsubscribe = panel.subscribe((connected = true) => { if (connected) refreshes++ })
+  await waitForUpdate(4)
+  assert.deepEqual(await panel.catalog(), { method: 'schedule/catalog', args: {} })
+  assert.equal((await lstat(socketPath)).mode & 0o777, 0o600)
+  console.log('PASS: Desktop schedule routes, caller, cancellation, change events, reconnect, active and stale sockets')
 } finally {
+  unsubscribe?.()
   close?.()
   if (originalSocket === undefined) delete process.env.DSH_TUI_SCHEDULE_SOCKET
   else process.env.DSH_TUI_SCHEDULE_SOCKET = originalSocket

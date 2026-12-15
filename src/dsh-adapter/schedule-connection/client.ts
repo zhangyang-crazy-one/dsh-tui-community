@@ -1,15 +1,17 @@
 import { lstatSync } from 'node:fs'
 import { request } from 'node:http'
 import { createRequire } from 'node:module'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ScheduleService, ScheduleInputErrorCode } from '@deepseek-ai/dsh-schedule'
-import type { ScheduleDirectory } from '../schedule-scene.js'
+import type { ScheduleDirectory, SubscribeSchedules } from '../schedule-scene.js'
 import { isRecord, readBody, RESPONSE_LIMIT, TIMEOUT_MS, type ScheduleMethod, validateSocketDirectory } from './protocol.js'
 
 type Limits = ReturnType<ScheduleService['deliveryLimits']>
-type DesktopSchedules = ScheduleDirectory & Pick<ScheduleService, 'list'> & {
+type DesktopSchedules = ScheduleDirectory & Pick<ScheduleService, 'list' | 'deleteInactive'> & {
   readLimits(): Promise<Limits>
+  subscribe: SubscribeSchedules
 }
 
 export function desktopScheduleClient(socketPath: string, baseUrl?: string): DesktopSchedules {
@@ -62,7 +64,36 @@ export function desktopScheduleClient(socketPath: string, baseUrl?: string): Des
     throw new Error('The Desktop schedules service returned an invalid response.')
   }
 
+  const subscribe: SubscribeSchedules = listener => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function watch(): Promise<void> {
+      let revision: string | undefined
+      let retry = 500
+      while (!signal.aborted) {
+        try {
+          const next = await call<string>('schedule/changed', { revision }, signal)
+          if (signal.aborted) return
+          if (typeof next !== 'string' || !next) throw new Error('Invalid schedule revision')
+          if (next !== revision) listener()
+          revision = next
+          retry = 500
+        } catch {
+          if (signal.aborted) return
+          listener(false)
+          revision = undefined
+          await delay(retry, undefined, { signal, ref: false }).catch(() => {})
+          retry = Math.min(retry * 2, TIMEOUT_MS)
+        }
+      }
+    }
+    void watch()
+    return () => controller.abort()
+  }
+
   return {
+    subscribe,
+    deleteInactive: () => call('schedule/deleteInactive', {}),
     readLimits: () => call('schedule/deliveryLimits', {}),
     list: (request = {}) => call('schedule/list', { request }),
     catalog: () => call('schedule/catalog', {}),

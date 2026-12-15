@@ -5,6 +5,7 @@ import { dirname, isAbsolute } from 'node:path'
 export const scheduleMethods = [
   'schedule/catalog', 'schedule/view', 'schedule/history', 'schedule/edit', 'schedule/create', 'schedule/run',
   'schedule/list', 'schedule/deliveryLimits', 'schedule/agent-create', 'schedule/agent-edit',
+  'schedule/changed', 'schedule/deleteInactive',
 ] as const
 export type ScheduleMethod = typeof scheduleMethods[number]
 

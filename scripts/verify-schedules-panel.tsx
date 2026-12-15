@@ -4,6 +4,8 @@ import { PassThrough, Writable } from 'node:stream'
 import React from 'react'
 import xterm from '@xterm/headless'
 import { SchedulesPanel } from '../src/components/SchedulesPanel.js'
+import { ScheduleDraftContext, recommendations } from '../src/components/scheduleDraft.js'
+import { nextRun, timingInput, timingText } from '../src/components/scheduleFields.js'
 import { isUnavailableLocalCommand, supportedLocalCommandNames } from '../src/commands.js'
 import type { ScheduleDirectory } from '../src/dsh-adapter/schedule-scene.js'
 import { setLang } from '../src/i18n.js'
@@ -29,12 +31,49 @@ const initial: Task = {
   involvedSessionIds: [],
   updatedAt: '2099-12-11T15:04:00.000Z',
 }
+const floor = '2099-12-11T15:55:00.000Z'
+assert.equal(nextRun({ ...initial, deliveryFloorEndsAt: floor }), floor)
+assert.equal(nextRun({ ...initial, status: 'ended', deliveryFloorEndsAt: floor }), initial.scheduledAt)
+for (const [task, timing] of [
+  [initial, { kind: 'rrule', rrule: initial.rrule }],
+  [{ ...initial, kind: 'after', afterSeconds: 123 }, { kind: 'after', after_seconds: 123 }],
+  [{ ...initial, kind: 'every', everySeconds: 127 }, { kind: 'every', every_seconds: 127 }],
+  [{ ...initial, kind: 'daily', timeZone: 'UTC', time: '09:03:02.055' },
+    { kind: 'daily', daily: { time_zone: 'UTC', time: '09:03:02.055' } }],
+  [{ ...initial, kind: 'weekly', timeZone: 'UTC', time: '09:03:02.055', weekdays: [2, 4] },
+    { kind: 'weekly', weekly: { time_zone: 'UTC', time: '09:03:02.055', weekdays: [2, 4] } }],
+  [{ ...initial, kind: 'cron', timeZone: 'Asia/Shanghai', expression: '0 8 * * 1-5' },
+    { kind: 'cron', cron: { time_zone: 'Asia/Shanghai', expression: '0 8 * * 1-5' } }],
+] satisfies [Task, Create['timing']][]) {
+  assert.deepEqual(timingInput(timingText(task)), timing)
+}
 let stored: Task | undefined = initial
 const attempts: Edit[] = []
 const created: Create[] = []
 let runs = 0
+let changed: (() => void) | undefined
+let readCount = 0
+let cleared = 0
+const opened: string[] = []
+const resumed: string[] = []
+const prompts: string[] = []
+let locked = false
+const receipt = {
+  deliveredAt: initial.scheduledAt, scheduledAt: initial.scheduledAt,
+  targetSessionId: 'last-session' as NonNullable<Task['lastDelivery']>['targetSessionId'],
+  messageId: 'message-1' as NonNullable<Task['lastDelivery']>['messageId'],
+}
 const service: ScheduleDirectory = {
-  catalog: async () => stored === undefined ? [] : [stored],
+  catalog: async () => {
+    readCount++
+    return stored === undefined ? [] : [stored]
+  },
+  deleteInactive: async () => {
+    cleared++
+    if (cleared === 1) throw new Error('Partial failure')
+    stored = undefined
+    return { deleted: 1 }
+  },
   view: async () => stored ?? { id, code: 'schedule_not_found' },
   history: async () => ({ id, records: [], earlierRecordsUnavailable: false, earlierRecordsPruned: false, retention: { days: 30, records: 100 } }),
   edit: async change => {
@@ -74,7 +113,24 @@ const stdin = Object.assign(new PassThrough(), {
   unref() { return this },
 })
 const app = await render(
-  <AlternateScreen><SchedulesPanel service={service} close={() => {}} openSession={async () => ({ ok: true })} /></AlternateScreen>,
+  <AlternateScreen>
+    <ScheduleDraftContext.Provider value={async prompt => { prompts.push(prompt); return true }}>
+    <SchedulesPanel
+      service={service}
+      subscribe={listener => { changed = listener; return () => { changed = undefined } }}
+      listWorkspaces={async () => [{ title: 'Sample project', path: '/tmp/project', present: true, sessionCount: 1, id: 'w' }]}
+      close={() => {}}
+      openSession={async target => {
+        opened.push(target)
+        if (locked) return { ok: false, reason: 'failed', code: 'owned-elsewhere', error: 'locked' }
+        if (target === 'archived') return { ok: false, reason: 'unavailable' }
+        resumed.push(target)
+        return { ok: true }
+      }}
+      previewSession={async target => [{ role: 'assistant', text: `Preview for ${target}`, at: undefined }]}
+    />
+    </ScheduleDraftContext.Provider>
+  </AlternateScreen>,
   { stdout: stdout as unknown as NodeJS.WriteStream, stdin: stdin as unknown as NodeJS.ReadStream, patchConsole: false, exitOnCtrlC: false },
 )
 const see = async (text: string): Promise<void> => {
@@ -93,6 +149,18 @@ const key = (value: string) => stdin.write(value)
 try {
   await see('Fixture reminder')
   console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
+  stored = { ...initial, title: 'Web update' }
+  changed?.()
+  await see('Web update')
+  key('/')
+  await see('Finish search')
+  key('instruction')
+  await see('instruction▏')
+  assert.ok(screenHas(terminal, 'Web update'))
+  key('\x15')
+  await see('Search ▏')
+  key('\r')
+  await see('Tab Filter')
   key('\r')
   await see('Initial instruction')
   key('i')
@@ -104,10 +172,19 @@ try {
   await see('stale draft')
   key('\r')
   await see('This task changed elsewhere')
+  await see('stale draft')
   assert.equal(attempts[0]?.expectedUpdatedAt, initial.updatedAt)
   assert.equal(stored.prompt, initial.prompt)
   key('r')
   await see('Edited in Web')
+  await see('stale draft▏')
+  assert.equal(attempts.length, 1)
+  key('\r')
+  await see('Schedule rule')
+  assert.equal(stored.prompt, 'stale draft')
+  assert.deepEqual(attempts[1], {
+    id, action: 'update', expectedUpdatedAt: stored.updatedAt, patch: { prompt: 'stale draft' },
+  })
   key('h')
   await see('No recorded deliveries.')
   key('\x1b')
@@ -116,13 +193,18 @@ try {
   await see('Permanently delete')
   key('\x1b')
   await see('Schedule rule')
-  assert.equal(attempts.length, 1)
+  assert.equal(attempts.length, 2)
   key('d')
   await see('Permanently delete')
   key('\r')
   await see('No matching tasks.')
-  assert.equal(attempts[1]?.action, 'delete')
-  assert.equal(attempts[1]?.expectedUpdatedAt, '2099-12-11T15:05:00.000Z')
+  await see('Daily brief')
+  assert.equal(recommendations.length, 8)
+  key('1')
+  assert.ok(await settled(() => prompts[0]?.includes('weekday brief')))
+  assert.equal(created.length, 0)
+  assert.equal(attempts[2]?.action, 'delete')
+  assert.equal(attempts[2]?.expectedUpdatedAt, '2099-12-11T15:05:00.000Z')
   key('n')
   await see('Tab Next field')
   console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
@@ -166,7 +248,7 @@ try {
   await see('new▏')
   key('\r')
   await see('Schedule rule')
-  assert.equal(attempts.length, 2, 'saving an unchanged target must not reserve a new session')
+  assert.equal(attempts.length, 3, 'saving an unchanged target must not reserve a new session')
   key('b')
   await see('new▏')
   key('\x15')
@@ -176,7 +258,7 @@ try {
   console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
   key('\r')
   await see('Target session session-fixture')
-  assert.deepEqual(attempts[2], {
+  assert.deepEqual(attempts[3], {
     id, action: 'update', expectedUpdatedAt: initial.updatedAt,
     patch: { target: { kind: 'session', sessionId: 'session-fixture' } },
   })
@@ -190,13 +272,106 @@ try {
   stored = { ...initial, updatedAt: '2099-12-11T15:07:00.000Z' }
   key('\r')
   await see('This task changed elsewhere')
-  assert.deepEqual(attempts[3], {
+  assert.deepEqual(attempts[4], {
     id, action: 'update', expectedUpdatedAt: initial.updatedAt,
     patch: { target: { kind: 'new_once', create: { cwd: '/tmp/next' } } },
   })
+  await see('/tmp/next')
+  key('\x1b')
+  await see('Schedule rule')
+  stored = { ...initial, kind: 'at', title: 'One shot', lastDelivery: receipt }
+  changed?.()
+  await see('One shot')
+  key('e')
+  await see(`${initial.scheduledAt}▏`)
+  key('\x15')
+  assert.ok(await settled(() => !screenHas(terminal, `${initial.scheduledAt}▏`)))
+  key('2099-12-12T14:30:00Z')
+  await see('14:30:00Z▏')
+  key('\r')
+  await see('Schedule rule')
+  assert.deepEqual(attempts.at(-1), {
+    id, action: 'update', expectedUpdatedAt: initial.updatedAt, patch: { timing: { kind: 'at', at: '2099-12-12T14:30:00Z' } },
+  })
+  key('s')
+  assert.ok(await settled(() => resumed[0] === 'last-session'))
+  service.history = async ({ before }) => ({
+    id, earlierRecordsUnavailable: false, earlierRecordsPruned: false, retention: { days: 30, records: 100 },
+    records: before ? [{ ...receipt, prompt: 'Older instruction' }] : [
+      { ...receipt, prompt: 'Current instruction' },
+      { ...receipt, messageId: 'message-2' as typeof receipt.messageId, targetSessionId: 'archived' as typeof receipt.targetSessionId },
+    ],
+    ...(!before ? { nextBefore: receipt.messageId } : {}),
+  })
+  key('h')
+  await see('Current instruction')
+  locked = true
+  key('s')
+  await see('Preview for last-session')
+  key('\x1b')
+  await see('Current instruction')
+  locked = false
+  key('\x1b[B')
+  await see('archived')
+  key('\r')
+  await see('Could not open')
+  assert.equal(opened.at(-1), 'archived')
+  key('n')
+  await see('Older instruction')
+  key('s')
+  assert.ok(await settled(() => resumed.length === 2))
+  key('\x1b')
+  await see('Schedule rule')
+  key('b')
+  await see('new▏')
+  await nextField('New session directory')
+  key('\x17')
+  await see('Sample project')
+  key('\r')
+  await see('/tmp/project▏')
+  key('\x1b')
+  await see('Schedule rule')
+  key('\x1b')
+  await see('Tab Filter')
+  terminal.resize(54, 21)
+  stdout.columns = 54
+  stdout.rows = 21
+  stdout.emit('resize')
+  key('/')
+  await see('Finish search')
+  key('LAST-session')
+  await see('LAST-session▏')
+  assert.ok(screenHas(terminal, 'One shot'))
+  key('\r')
+  await see('Tab Filter')
+  key('\t')
+  await see('[Enabled]')
+  stored = { ...stored, status: 'ended' }
+  changed?.()
+  await see('No matching tasks.')
+  key('\x1b[Z')
+  await see('One shot')
+  key('c')
+  await see('all ended tasks')
+  console.log(viewportLines(terminal).filter(line => line.trim()).join('\n'))
+  key('\x1b')
+  await see('One shot')
+  assert.equal(cleared, 0)
+  key('c')
+  await see('all ended tasks')
+  const reads = readCount
+  key('\r')
+  await see('Partial failure')
+  assert.ok(readCount > reads)
+  key('c')
+  await see('all ended tasks')
+  key('\r')
+  await see('Cleared 1')
+  assert.equal(cleared, 2)
 } finally {
   await app.unmount()
   terminal.dispose()
 }
+assert.equal(changed, undefined)
 
-console.log('PASS: 80-column schedule catalog, stale edit, history, confirmed deletion, manual creation and Run now')
+console.log('PASS: 80/54 columns, live catalog, conflicts, rules, templates, destinations, history, preview, run and cleanup')
