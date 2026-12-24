@@ -71,9 +71,10 @@ this override back to the per-route choice. Only a lower composition layer
 
 The TUI uses DSH's tools, authentication, cancellation and persisted results;
 it does not make an additional model request. Older hosts and compositions
-without the API plugin omit these new settings. The official `deepseek-official`
-and `deepseek-account` routes show a `1017` marker for `DeepSeek-V4.1-Flash` in
-the model list, retaining the original route IDs.
+without the API plugin omit these new settings. The model list appends the
+host-reported `badge` text to a model's display name (currently `1214` for
+`DeepSeek-V4.1-Flash`); models without a host badge keep their plain name.
+Route IDs stay unchanged.
 
 ## Official request metadata and feedback reporting
 
@@ -120,7 +121,7 @@ defaults does not remove existing user patches.
 ## TUI configuration
 
 The `dsh-tui` section of `/settings` lives in the TUI's own
-`~/.dsh-tui/settings.json`, shared by every kernel (DSH, Claude, Codex). When that file
+`~/.dsh-tui/settings.json`, shared by every kernel (DSH, Claude, Codex, ACP). When that file
 does not exist yet, the first launch imports the editable fields of the `dsh-tui`
 row's `config` from the active profile's `cordis.patch.yml` once (read only; the
 profile is not changed and `!!js` expressions are not imported), and never again.
@@ -188,7 +189,7 @@ A complete common override looks like this:
 | `terminalImages` | `true` | Allow previews in supported terminals; `false` keeps text metadata and skips image probing and preview decoding. Restart to apply changes |
 | `preset` | roster default `standard` | Agent preset for new sessions; precedence: `DSH_TUI_PRESET` (this run) > the persisted `/preset` choice > this field (deployment default) > the roster default |
 | `sessionId` | unset | Session to resume, normally injected by the Windows `--resume` launcher |
-| `backend` | unset (the backend `/kernel` remembers, else `dsh`) | Session backend: the built-in `dsh`, or an installed backend (the experimental `claude` / `codex`, plus plugin backends; case-insensitive). **An unknown or uninstalled value starts on `dsh` with a warning**, never a crash. The profile row reads `DSH_TUI_BACKEND`, which `dsh-tui --backend <id>` sets. When the profile's own patch writes it as a `!!js` expression (other than one that only forwards `DSH_TUI_BACKEND`, such as the bundled row's `process.env.DSH_TUI_BACKEND \|\| undefined`), the launch goes through `dsh --profile` (only the profile's Loader evaluates it), except for a `/kernel` switch. See [Claude backend](claude-backend.en.md) |
+| `backend` | unset (the backend `/kernel` remembers, else `dsh`) | Session backend: the built-in `dsh`, or an installed backend (the experimental `claude` / `codex`, `acp-agy` / `acp-opencode` / `acp-gemini` / `acp-qwen` / `acp-pi`, plus plugin backends; case-insensitive). **An unknown or unregistered id starts on `dsh` with a warning when no resume was requested**. A registered ACP backend whose external CLI is missing is unavailable in `/kernel`; explicitly selecting it raises a startup error without switching to DSH. The profile row reads `DSH_TUI_BACKEND`, which `dsh-tui --backend <id>` sets. When the profile's own patch writes it as a `!!js` expression (other than one that only forwards `DSH_TUI_BACKEND`, such as the bundled row's `process.env.DSH_TUI_BACKEND \|\| undefined`), the launch goes through `dsh --profile` (only the profile's Loader evaluates it), except for a `/kernel` switch. See [Claude backend](claude-backend.en.md) |
 
 For the DeepSeek brand, when header art (`whale`) is enabled, `companion.skin` and the Maid-portrait toggle (`whaleGirl`) choose the splash art with this precedence:
 
@@ -442,7 +443,7 @@ for the complete field reference.
 | `DSH_TUI_DISABLE_MOUSE` | Temporarily disable mouse handling in fullscreen mode |
 | `DSH_TUI_PROGRAM_STATUS` | Set to `0` (or `false`/`no`/`off`) to stop reporting session state to the terminal with [OSC 7501](https://www.superlogical.com/rex/docs/build/program-status); on by default and a no-op on terminals that do not implement it |
 | `DSH_TUI_DISABLE_TERMINAL_IMAGES` | Set to `1` to force Kitty/Sixel probing, preview reads/decoding, and terminal image rendering off, overriding config and /settings; text metadata remains visible |
-| `DSH_TUI_FORCE_EXTENDED_KEYS` | Set to `1` (or `true`/`yes`/`on`) to send the extended-key enable sequence (`CSI >1u` / `CSI >4;2m`) for a terminal missing from the built-in allowlist. Only useful for a terminal that actually implements the protocol: one that ignores the sequence is unchanged, while one that honors the enable but emits codepoints the parser does not handle turns keys into unbound forms — turn it back off if keys stop working |
+| `DSH_TUI_FORCE_EXTENDED_KEYS` | Set to `1` (or `true`/`yes`/`on`) to send the extended-key enable sequence (`CSI >3u` / `CSI >4;2m`) for a terminal missing from the built-in allowlist. Only useful for a terminal that actually implements the protocol: one that ignores the sequence is unchanged, while one that honors the enable but emits codepoints the parser does not handle turns keys into unbound forms — turn it back off if keys stop working |
 | `DSH_TUI_DISABLE_EXTENDED_KEYS` | Set to `1` (or `true`/`yes`/`on`) to skip extended keys even for an allowlisted terminal, for SSH or nested xterm.js hosts that rewrite input; wins when both switches are set |
 | `DSH_TUI_IMAGE_PROTOCOL` | `auto` (default), `kitty`, `sixel`, or `none`; override protocol selection. In tmux, only explicit `sixel` enables previews when both tmux and the outer terminal support Sixel (`kitty` remains disabled); still does not bypass the preview preference, disable switch, non-fullscreen, accessibility, or GNU screen guards |
 | `DSH_TUI_IMAGE_TEXT_FALLBACK` | Set to `0` (or `false`/`no`/`off`) to force colored half-block transcript thumbnails off when terminal graphics are unavailable, overriding `/settings` `imageTextFallback` and keeping only `[Image · name]` without decoding pixels; terminals without color (`FORCE_COLOR=0`, `TERM=dumb`) always stay label-only |
@@ -450,7 +451,7 @@ for the complete field reference.
 | `DSH_TUI_RESUME_BACKEND` | The backend `DSH_TUI_RESUME_SESSION` was read from; set only when the launcher **derived** the target (a bare `--resume` reading that backend's last session, or the safe-mode retry following the last-run record). When the boot lands on another backend — an uninstalled id falling back to `dsh`, or the remembered kernel when `DSH_TUI_BACKEND` is absent — that target **refuses with a non-zero exit**: never carried across, never a silent cold start, never a new session (the safe-mode retry is the one exception, degrading to a warning plus a cold start). An id the user passed explicitly carries no mark and is handed over as it is |
 | `DSH_TUI_RESUME_RETRY` | One-shot marker: this boot is safe mode's "retry normal startup". A retry derives its target from the last-run record, whose backend may no longer be registered, so a launch carrying this marker degrades a revoked resume target to a warning plus a cold start instead of failing. The boot deletes it from `process.env` as soon as it reads it |
 | `DSH_TUI_HELD_INPUTS` | The queued-message file a `/restart` hands its replacement (`~/.dsh-tui/held-inputs-<pid>-<random>.json`); the replacement removes the variable from `process.env` at boot and deletes the file once the texts and their images are back as held messages (a replacement that exits before that leaves it). It appears in the printed resume command when a restart stalls or fails to start (on Windows in the PowerShell form `$env:DSH_TUI_HELD_INPUTS='…'; …`); a file nobody resumed within 7 days is removed at a later launch |
-| `DSH_TUI_BACKEND` | Session backend (built-in `dsh` / `claude` / `codex`, or an installed plugin backend), normally set by `dsh-tui --backend`; an uninstalled or misspelled id starts on `dsh` with a warning (with a resume request in play it refuses instead, see above) |
+| `DSH_TUI_BACKEND` | Session backend (built-in `dsh` / `claude` / `codex` / `acp-agy` / `acp-opencode` / `acp-gemini` / `acp-qwen` / `acp-pi`, or an installed plugin backend), normally set by `dsh-tui --backend`; an unknown or unregistered id starts on `dsh` with a warning (with a resume request it refuses instead, see above); explicitly selecting a registered ACP backend with a missing external CLI raises a startup error |
 | `DSH_TUI_HOST_ENTRY` | Set to `0` to start both kernels through `dsh --profile` (by default both start from the package's own entry). When the entry cannot use the installed dsh (the `dsh` on `PATH` is not `@deepseek-ai/dsh`, its launcher script cannot be followed, or a module or export it needs is missing), a DSH launch falls back to `dsh --profile` by itself and says why in the terminal and on screen |
 | `DSH_TUI_UPDATE_LAUNCHER` | Set to `0` to skip global-launcher alignment in `/update`, `dsh-tui update` and the same-version repair on a normal launch (pinned launchers, or when diagnosing an alignment failure); enabled by default |
 | `DSH_TUI_UPDATE_ENGINE` | Set to `0` to skip the automatic global dsh engine install/upgrade in `/update` and `dsh-tui update` (pinned engines). A TUI upgrade whose peer range does not support the current engine is still refused: a below-range engine with a proven install gets the upgrade-first command (an unavailable install gets repair guidance instead), while an above-range engine waits for a dsh-tui release that declares it (no downgrade, no install command) |

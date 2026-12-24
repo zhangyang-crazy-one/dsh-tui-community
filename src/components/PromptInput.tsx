@@ -40,7 +40,7 @@ import type { TranscriptImage } from '../dsh-adapter/transcript-images.js'
 import type { TuiMentionHost } from '../dsh-adapter/mention-providers.js'
 import type { CompleteSessionMentions, TextMentionCandidate } from '../adapter/ports/channel-catalog.js'
 import type { AttachedContext } from '../adapter/ports/channel-view.js'
-import { isBootSafeCommand, isHiddenCommandName, isLocalCommandName, isUnavailableLocalCommand, parseCommandName, workingHoldOf } from '../commands.js'
+import { isBootSafeCommand, isHiddenCommandName, isLocalCommandName, isUnavailableLocalCommand, parseCommandName, resolveBackendCommandLine, workingHoldOf } from '../commands.js'
 import { appendHistory, HISTORY_LIMIT, historyProjectKey, loadHistoryOldestFirst } from '../history.js'
 import { mentionAtCaret } from '../utils/mentions.js'
 import {
@@ -1825,11 +1825,12 @@ export function PromptInput({
   const submitText = (text: string, notice?: string) => {
     const trimmed = text.trim()
     if (!trimmed) return
+    const wireText = resolveBackendCommandLine(trimmed, channel.commandList)
     const images = imageRefsFor(trimmed)
     if (shellImagesUnsupported(trimmed, images)) return
     rememberHistory(trimmed, images)
     try {
-      channel.submit(trimmed, images)
+      channel.submit(wireText, images)
     } catch (error) {
       reportSendFailure(error)
       return
@@ -1852,10 +1853,11 @@ export function PromptInput({
   const steerSend = (text: string) => {
     const trimmed = text.trim()
     if (!trimmed) return
+    const wireText = resolveBackendCommandLine(trimmed, channel.commandList)
     const images = imageRefsFor(trimmed)
     rememberHistory(trimmed, images)
     try {
-      channel.steer(trimmed, images)
+      channel.steer(wireText, images)
     } catch (error) {
       reportSendFailure(error)
       return
@@ -1878,11 +1880,12 @@ export function PromptInput({
   const queueSend = (text: string) => {
     const trimmed = text.trim()
     if (!trimmed) return
+    const wireText = resolveBackendCommandLine(trimmed, channel.commandList)
     const images = imageRefsFor(trimmed)
     if (shellImagesUnsupported(trimmed, images)) return
     rememberHistory(trimmed, images)
     try {
-      channel.submit(trimmed, images)
+      channel.submit(wireText, images)
     } catch (error) {
       reportSendFailure(error)
       return
@@ -2083,7 +2086,7 @@ export function PromptInput({
       ...(includePending
         ? channel.pending.filter(item => item.docked !== true).map(item => ({ pendingId: item.id, text: item.text, images: item.images ?? [], contexts: item.contexts }))
         : []),
-      { text: value, images },
+      { text: resolveBackendCommandLine(value, channel.commandList), images },
     ]
     const count = (() => {
       try {
@@ -2233,9 +2236,13 @@ export function PromptInput({
     // while a turn runs; a piped whole line keeps the legacy direct submit
     // (nobody is watching a steer notice there).
     if (placement === 'steer' && channel.working) {
-      // Same placement as a typed line; the notice is kept because the UI
-      // cannot tell a self-answering command from a real skill here.
-      steerSend(line)
+      // Same placement as a typed line; serial-concurrency backends (`steer === false`)
+      // queue follow-ups instead of steering mid-turn.
+      if ((channel.backendCapabilities as Channel['backendCapabilities'] | undefined)?.steer === false) {
+        queueSend(line)
+      } else {
+        steerSend(line)
+      }
       return
     }
     submitText(line)
@@ -2302,9 +2309,14 @@ export function PromptInput({
       // with or without arguments, with the completion overlay open or closed,
       // from the inline prompt or the fullscreen editor (issue #1072). Each
       // command's own gate decides whether it can run mid-turn and says why;
-      // steering is reserved for input that is NOT a command.
+      // steering is reserved for input that is NOT a command (and serial
+      // backends with `steer === false` queue follow-ups instead).
       if (tryRunCommand(value)) return
-      steerSend(value)
+      if ((channel.backendCapabilities as Channel['backendCapabilities'] | undefined)?.steer === false) {
+        queueSend(value)
+      } else {
+        steerSend(value)
+      }
       return
     }
     if (!tryRunCommand(value)) submitText(value)

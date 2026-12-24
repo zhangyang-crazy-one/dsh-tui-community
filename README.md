@@ -20,7 +20,7 @@
 ## Quick Start
 
 - **Windows one-click installer (x64)**: download `dsh-tui-setup-win-x64.exe` from [Releases](https://github.com/ccch1mneyyy/dsh-TUI/releases) — per-user, no admin, fully offline, with Node and DSH bundled.
-- **CLI install** with DSH `0.3.0-rc.2` requires Node `^24.22.3 || >=26.13.1` and pnpm ≥10.
+- **CLI install** (Node `^24.22.3 || >=26.13.1` for current DSH, pnpm ≥10):
 
 ```sh
 npm install -g @deepseek-ai/dsh @deepseek-harness-tui/dsh-tui
@@ -48,7 +48,7 @@ When a DeepSeek notification offers an account action, press `A` or click the ac
 
 <br>
 
-<h3 align="center">One Terminal UI, Three Coding Kernels</h3>
+<h3 align="center">One Terminal UI, Multiple Coding Kernels</h3>
 
 <p align="center">Switch seamlessly between <strong>DSH</strong>, <strong>Claude</strong>, and <strong>Codex</strong> via <code>/kernel</code> with native brand themes &amp; companions; import existing histories read-only with <code>dsh-tui migrate</code>.</p>
 
@@ -58,6 +58,10 @@ When a DeepSeek notification offers an account action, press `A` or click the ac
     <img src="docs/assets/readme/f-kernels-en-light.webp" alt="Real dsh-TUI renders across three kernels: DeepSeek Mist Blue, Claude Terracotta, Codex Lavender, and Launchpad" width="100%">
   </picture>
 </p>
+
+ACP agents also use the shared UI: `acp-agy`, `acp-opencode`, `acp-gemini`, `acp-qwen`, and `acp-pi`. Install the corresponding CLI first, then choose it with `/kernel` or `dsh-tui --backend <id>`. Available features depend on the agent's advertised capabilities; Pi uses the community `pi-acp` bridge. See [ACP architecture and limits](docs/agent-backend-design.en.md).
+
+For agy, an open session's `/login` offers advertised methods and saves Gemini keys through the host credential store. Headless hosts can authenticate before opening a conversation with `openAgyAuthentication`. First-start TUI login and delivery of Google sign-in links to remote devices still have the limits described in [Antigravity login](docs/agent-backend-design.en.md#antigravity-login-and-the-host-entry).
 
 <br>
 

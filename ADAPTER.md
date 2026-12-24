@@ -8,7 +8,7 @@
 | --- | --- |
 | `@deepseek-ai/*` | 只在 `src/dsh-adapter/` 内 import |
 | `@anthropic-ai/*` | 只在 `src/backends/claude/` 内 import(由该后端 manifest 的 `vendorPackages` 派生,见下) |
-| `@agentclientprotocol/*` | 只在 `src/backends/acp/` 内 import(为将来的 ACP 后端预留,目录尚不存在) |
+| `@agentclientprotocol/*` | 只在 `src/backends/acp/` 内 import(当前 ACP 后端使用本地协议类型,不依赖 SDK) |
 | `@dsh-std/*` | 只在 `src/adapter/standard/` 与 `src/dsh-adapter/` 内 import |
 | `src/agent/`、`src/channel/` | 不 import 厂商包、`src/dsh-adapter/`、`src/backends/` 与 `src/ink/`;`src/agent/` 也不 import `src/channel/`。唯一例外:`src/channel/sanitize.ts → src/ink/stringWidth.ts` |
 | `src/backends/<x>/` | **一座孤岛**:只 import 自己目录、`src/agent/`(它实现的领域)与 `src/backends/shared/`(中立接缝),外加 node 内建与 manifest `vendorPackages` 声明的厂商包。宿主内部——`src/i18n.ts`、`src/utils/`、`src/channel/`、`src/dsh-adapter/`——一律不可读;`import type` 也算(公开面自洽包括类型)。也不 import 其他后端目录。存量违例登记在 `scripts/adapter-boundary.allowlist.json` 的 `backendEntries`(**只减不增**;claude 在 B-3 清零、codex 随 B-5,该段现已为空——规则对每个后端无条件生效) |
@@ -26,6 +26,23 @@
 `backends/claude/manifest.ts → contract.ts`),因为构建期索引会静态 import
 每个 manifest(每次启动,含只用 DSH 的启动)。字段与语义见
 `src/agent/backend-manifest.ts`;六条容易踩的边界:
+
+同一目录实现多实例协议时,`manifest` 也可导出非空数组。每个实例仍是一份完整
+`BackendManifest`,id 必须是 `<目录名>-<实例名>`,独立通过原有注册与公开声明校验。
+生成器按目录名排序、按数组原序展开,每项指向同目录实现模块中的 `backendExport`;
+边界规则仍归实现目录,不按实例生成新的可导入目录。
+
+ACP 的 TUI 身份是 `acp-agy`、`acp-opencode`、`acp-gemini`、`acp-qwen`、`acp-pi`,
+因此记忆文件与 `--backend` 在 Windows 上仍使用合法路径。无界面入口
+`createAcpBackend(spec)` 保留 `acp:<key>`;TUI 装配显式传入自己的安全 id,不会迁移
+或重写 agent 原有的会话 id。预设使用字面量标签,没有宿主安装配方;未安装时只给提示。
+
+For a protocol with several instances in one directory, `manifest` may export a non-empty
+array of complete declarations with `<directory>-<instance>` ids. The index expands them
+in array order and keeps each implementation lazy. The import boundary stays the directory.
+ACP uses `acp-agy`, `acp-opencode`, `acp-gemini`, `acp-qwen` and `acp-pi` in the TUI,
+while the headless factory retains `acp:<key>`. Agent session ids stay unchanged.
+Missing commands remain unavailable with their own hints; no SDK installer is declared.
 
 - **`id`**:`^[a-z0-9][a-z0-9-]{0,31}$`(`-` 之外的分隔符一律不留,`:`
   在 Windows 上做不了 `~/.dsh-tui/backends/<id>/` 目录)。**成员判断**由运行时注册表
@@ -190,7 +207,7 @@ web-app patch 按 include 语义合成一遍,直接拦截 loader entry id 复用
 - 上游移除了 `dsh-invariants`，本包不再依赖它；保留 `./invariant` 兼容入口，仅在旧宿主提供服务时注册。
 - 复核 rc.2 的入口复刻面：退出、ready、环境加载、profile 组合与启动报告的整文件指纹与 alpha.5 相同；运行时解析重组仍由宿主 `PluginPackages` 与插件管理服务拥有。
 - rc.2 的 `web` 提供者选择改为 volatile Config；DSH channel 按服务 fiber 与已加载的插件 runtime 找到 `web` / `web-deepseek-api` / `web-search-deepseek` 的 Config owner，使用其实际 Loader 行 ID 映射到 TUI 表单，经现有 `settings.mutate` 保存。单个 API key 控件跟随当前搜索 API，通过宿主创建的不透明授权写入 DSH 凭据库；不暴露凭据变量名输入，不把密钥写入配置或回显，第三方字段仍不能覆盖宿主保留凭据。不重实现搜索、抓取或鉴权，旧宿主没有 API 分区时不暴露新增表单。
-- rc.2 的 `1017` 模型标记仅映射到官方两个 provider 的 Flash 展示名称，不修改目录对象、模型 ID 或请求路由。Web Slot、DOM 布局和终端查询缓存仍属于 Web 客户端。
+- 模型展示名按宿主 `LlmModelInfo.badge` 的本地化文本追加后缀（当前官方 Flash 为 `1214`，取代此前写死的 `1017`），宿主未报告 badge 时不加后缀，不修改目录对象、模型 ID 或请求路由。旧验证线（如 `0.2.1-rc.5` 及更早）的 `LlmModelInfo` 没有该字段，适配层按形状读取以兼容旧宿主。Web Slot、DOM 布局和终端查询缓存仍属于 Web 客户端。
 - 复核 rc.3：与本包相关的上游包 `lib/` 与 rc.2 逐字节相同（入口复刻面指纹不变），差异只在 web 客户端——`dsh-web-app` 的 patch 新增 `entry-customization` 行（TUI 不插入、不覆盖该行，patch 合成仍由 include 语义负责），`dsh-tool-cordis` 的 API 目录新增 `AnalyticsPreset` 与发信事件的 `is_new_session` / `agent_preset` 字段，TUI 不消费这两项。
 - 复核 rc.4 / rc.5：`@deepseek-ai/dsh` 依赖闭包的全部 296 个包（含 dev 树锁定的 213 个），按发布 tarball 与 rc.3 逐文件比对，除下列几项外只改了版本号；在装好的 rc.5 宿主上能力探测通过，入口复刻面指纹不变，`dsh-web-app` patch 的对比结果也不变。rc.4 把 ACP 模式下的诊断移出 stdout（`dsh-mcp-client` 对未声明 resources 能力的服务器直接返回空列表，`dsh-llm-deepseek-account` 的日志改走 `console.error`），并修了 `dsh-client-ui-conversation` 的 tab tooltip；rc.5 只改 web 客户端的思考内容显示（`dsh-client-ui-chat` 显示前剥掉开头的 `<signature>…</signature>`，body Slot 新增 `rawText`，`dsh-experimental-client-ui-cot-translation` 随之调整）。这些都是宿主或 web 客户端的包，TUI 不加载。
 
@@ -288,15 +305,32 @@ web-app patch 按 include 语义合成一遍,直接拦截 loader entry id 复用
 
 ## 0.3.0-rc.2
 
-主验证线对应 `dsh-v0.3.0-rc.2`，Node 范围为 `^24.22.3 || >=26.13.1`。
-`agent-loop` 接受并忽略旧 profile 的 `agents` 配置，TUI 继续通过 `ctx.agents` 创建和恢复会话。
-宿主在读取 profile 时负责迁移旧的 Computer Use 组合包。`boot` 所在文件的指纹随之变化，
-复核后确认其启动逻辑与 rc.1 相同。
+0.3.0 的第二个候选版本（`dsh-v0.3.0-rc.2`），此时 npm `latest` 与 `next` 都指向它。
+宿主 CLI 的 `engines.node` 仍是 `^24.22.3 || >=26.13.1`，框架包（cordis `4.2.0`、
+schemastery `3.20.0` 等）与 pi-ai（`^1.9.0`）不变。相对 rc.1 的适配面：
 
-Web 组合新增 `cua.patch.yml`，其中的原生提供者面向 macOS 和 Windows。
-补丁和共存检查按官方清单顺序读取主补丁、Computer Use 和五个预设，并检查嵌套组的行 ID。
-旧宿主的可选服务按声明的 peer 起始版本校验类型。归档操作要求宿主提供 `unarchiveSession`，
-反馈表单要求命令注册表提供官方命令的 `definitionId`。
+- **Computer use 内置化**：`@deepseek-ai/dsh-cua-bundle` 及它的 bundle 行被移除，
+  CUA 改为 Web/Desktop 内置插件配置 `ui-cua.enabled`（`dsh-web-app` 新增 `cua.patch.yml`）。
+  `dsh-app-boot` 的 `loadProfileDirectory` 在读取 profile 时调用 `migrateCuaBundle`：把已选旧
+  bundle 的 profile 转成 `cordis.patch.yml` 里的 `ui-cua` 行/启用配置并移除旧依赖。TUI 不引用
+  CUA 行，patch 合成面与 web-app 的对比结果不变；独立入口调用宿主自己的
+  `profileBoot.prepareProfile`，迁移由宿主执行。`dsh-official-bundles` 的可见/可选 bundle
+  清单随之调整（`cua-mcp` 成为独立 profile bundle，`experimental-auto-review` 归入扩展组），
+  TUI 只按包名透传，不硬编码这些列表。
+- **`agent-loop.agents` 兼容**：`dsh-agent-loop` 把已废弃的 `agents` 配置从拒绝改为忽略
+  （falsy / 空数组静默，非空打一次警告），不再让旧 `cordis.patch.yml` 的 `agents: []` 拦截
+  启动。TUI 的 agent-loop 行在 0.2.3-alpha.4 及之后本就输出 `{}`，行为不变，只更新了注释。
+- **宿主复刻面**：`dsh-app-boot` 的 `src/index.ts`（含 `boot`）与 rc.1 完全相同；`lib/index.js`
+  指纹变化来自 `yaml` 从内联打包改为外部 import，以及新增的 profile 迁移模块。复核后仅重写
+  `host-replica.snapshot.json`，`host-dsh.ts` 无需改动。
+- **其余依赖变化**：TUI 依赖的 `dsh-agent-instructions`、`dsh-cordis-host-runner`、
+  `dsh-llm-pi-ai`、`dsh-session-projection`、`dsh-session-projection-cache`、`dsh-tools`、
+  `dsh-web-deepseek-api`、`dsh-base` 只有归档注释/文档更新；`dsh-llm-deepseek` 的模型列表日志
+  只在上报内容变化时输出（TUI 不消费该日志）；`dsh-timeline` 只改了 Web 客户端 bundle，
+  宿主 `timeline` 投影与 `ctx.timeline` 服务不变。
+- **在线整合包前提**：rc.2 成为 npm `latest` 后，ZIP 在线安装脚本与安装文档的 Node 检查改为
+  `^24.22.3 || >=26.13.1`（此前按 `latest=0.2.2` 只查 `>=24.9.0`）。Windows 离线安装器仍按
+  契约选最新兼容 RC（现在是 rc.2），随附 Node `24.24.0` 满足要求。
 
 ## 0.3.0-rc.1
 

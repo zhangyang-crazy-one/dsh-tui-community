@@ -9,11 +9,18 @@ packages:
   - 'vendor/sqlite-island'
   - 'vendor/mathjax-tex-svg'
 
-# Keep the development tree on the primary validated DSH line. Published
-# peer ranges also admit older hosts, and pnpm's prerelease resolution can
-# otherwise mix releases as the registry dist-tags change.
+# Dev-tree resolution pin: pnpm's prerelease range resolution prefers the
+# registry `latest` dist-tag (0.1.0-rc.6 for most @deepseek-ai/dsh-* even
+# after the 0.1.1 release; the 0.1.1 line rides the `next` tag), so the
+# wide peer/dev range ending in `|| 0.3.0-rc.2` would install an rc.6
+# mix instead of a coherent fixture tree. Overrides force the whole
+# @deepseek-ai tree to the 0.3.0-rc.2 line locally (the primary
+# validated line; see src/dsh-adapter/contract.ts). Published
+# peerDependencies stay wide, and this file is never consulted by consumer
+# installs.
 overrides:
   '@deepseek-ai/cordis': 4.2.0
+  '@deepseek-ai/dsh-schedule': 0.3.0-rc.2
   '@deepseek-ai/schemastery': 3.20.0
   '@deepseek-ai/cordis-plugin-loader': 1.2.0
   '@deepseek-ai/cordis-plugin-include': 1.2.0
@@ -59,13 +66,12 @@ overrides:
   '@deepseek-ai/dsh-sandbox': 0.3.0-rc.2
   '@deepseek-ai/dsh-sandbox-policy': 0.3.0-rc.2
   '@deepseek-ai/dsh-scope': 0.3.0-rc.2
-  '@deepseek-ai/dsh-schedule': 0.3.0-rc.2
-  '@deepseek-ai/dsh-session-reference': 0.3.0-rc.2
-  '@deepseek-ai/dsh-session-log-export': 0.3.0-rc.2
   '@deepseek-ai/dsh-session': 0.3.0-rc.2
   '@deepseek-ai/dsh-session-data': 0.3.0-rc.2
+  '@deepseek-ai/dsh-session-log-export': 0.3.0-rc.2
   '@deepseek-ai/dsh-session-persistence': 0.3.0-rc.2
   '@deepseek-ai/dsh-session-persistence-jsonl': 0.3.0-rc.2
+  '@deepseek-ai/dsh-session-reference': 0.3.0-rc.2
   '@deepseek-ai/dsh-session-store': 0.3.0-rc.2
   # Upstream dropped the sqlite backend at 0.1.2-alpha.3; rc.2 stays as a
   # dev-only exact pin because scripts/migrate-sessions-to-jsonl.mts still
@@ -428,12 +434,12 @@ minimumReleaseAgeExclude:
   - "@deepseek-ai/schemastery@3.20.0"
   - dsh-working-activity@0.2.6 || 0.3.0 || 0.3.2 || 0.3.3 || 0.4.0 || 0.5.0 ||
     0.7.0 || 0.7.1
-  - "@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-linux-x64@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk-win32-x64@0.3.287"
-  - "@anthropic-ai/claude-agent-sdk@0.3.287"
+  - "@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-linux-x64@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk-win32-x64@0.3.346"
+  - "@anthropic-ai/claude-agent-sdk@0.3.346"

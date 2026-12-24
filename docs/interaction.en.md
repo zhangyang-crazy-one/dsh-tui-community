@@ -583,7 +583,7 @@ Notes:
   and never reaches the main context or token counts (closing the panel discards it).
 - **Never interrupts the running turn**: it can be triggered while the model is streaming; the main task keeps going.
 - Inside the panel: `↑`/`↓` scroll, `Space`/`Enter`/`Esc` dismiss, `c` copies the answer; `Esc` cancels while the answer is still pending.
-- The sidebar panel (when the panel column is open) has two layers: the default **reading layer** — `←`/`→` switch panels, `↑`/`↓` move the **selection** between turns, `PgUp`/`PgDn` page, `n` starts a new topic, `s` sends the **selected** turn's answer to the main composer (press `s` again to take it back), `c` copies the selected turn's answer; `Enter`/`Tab` (or a click on the input) enters the **editing layer** (`Esc` leaves one layer at a time: editing first, draft kept), where `←`/`→` move the caret first and, once the caret sits at the start/end, the same key falls through and switches panels again, while `↑` goes straight back up to the titles. In the editing layer `Ctrl+V`/`Alt+V` pastes clipboard text at the caret (terminal-native paste works too, flattened to one line), and it always lands in the btw composer — with the column focused, paste **never** writes into the main draft below. A clipboard holding an image or files is refused with "not pastable as text".
+- The sidebar panel (when the panel column is open) has two layers: the default **reading layer** — `←`/`→` switch panels (holding a key switches only one panel and stops; `[`/`]` follow the same rule), `↑`/`↓` move the **selection** between turns, `PgUp`/`PgDn` page, `n` starts a new topic, `s` sends the **selected** turn's answer to the main composer (press `s` again to take it back), `c` copies the selected turn's answer; `Enter`/`Tab` (or a click on the input) enters the **editing layer** (`Esc` leaves one layer at a time: editing first, draft kept), where `←`/`→` move the caret first (holding repeats still move it), and once the caret sits at the start/end, held repeats stop there without switching panels; a fresh press after release falls through and switches one panel, while `↑` goes straight back up to the titles. In the editing layer `Ctrl+V`/`Alt+V` pastes clipboard text at the caret (terminal-native paste works too, flattened to one line), and it always lands in the btw composer — with the column focused, paste **never** writes into the main draft below. A clipboard holding an image or files is refused with "not pastable as text". On terminals that report repeat/release events, the Kitty keyboard protocol (`CSI >3u`) distinguishes holds from fresh presses exactly for arrow keys (unmodified `[`/`]` use the fallback detector), while win32-input-mode distinguishes both; under the fallback detector, very fast re-presses may be merged and a short hold released right after the OS's first repeat may trigger a second switch.
 - The sidebar's bottom hint line **follows the layer** (the panel advertises it, the host only stitches it): with the cursor in the **list** it says `↑/↓ select · s to chat · c copy` (or `s unsend` for the attached turn); with the cursor in the **input** it drops s/c (there `s` is just a letter) and says `↑ select` instead. An empty thread advertises nothing there. The input box keeps only an `Enter to ask` placeholder.
 - The selection shows itself in exactly two ways: the title's **text** is inverted (not the whole row) and the terminal cursor parks on that row — so `↑`/`↓` visibly walks the native caret between titles. Both are hidden while the cursor sits in the main input or the side composer: they mean "the list owns the keyboard". **Clicking a title row** moves the selection there too.
 - Scrolling only happens when it must: a target title already inside the viewport scrolls nothing at all; one outside it scrolls just far enough to **exactly reveal** that row (flush to the top edge when walking up, flush to the bottom edge when walking down).
@@ -665,10 +665,10 @@ mappings and connection, in `~/.dsh-tui/backends/claude/channels.json`:
   `ANTHROPIC_MODEL`). Both fields are optional.
 - The `id` is derived from `name` (lowercase, non-alphanumerics folded into `-`);
   importing again updates the channel with the same id.
-- The model name shown is taken in this order: the active channel's `models` > its
-  `tiers` > the legacy `model-names.json` > the tier variables in the Claude
-  settings `env` > the raw id. Without an active channel it is as if the file did
-  not exist.
+- The model name shown is taken in this order: `models` in the profile matching
+  this session's connection > that profile's `tiers` > the legacy
+  `model-names.json` > the tier variables in the Claude settings `env` > the raw id.
+  Without a matching profile, the later sources apply.
 - `baseUrl`, `tokenRef` and a channel-private `env` are the connection; all are
   optional. The active channel decides where the session connects and outranks the
   dsh-auth subscription sign-in. The token is stored in `~/.dsh/.credentials.yaml`
@@ -702,6 +702,13 @@ mappings and connection, in `~/.dsh-tui/backends/claude/channels.json`:
 - *View mappings*: prints the active channel's `models` and `tiers` as a local
   transcript block. To edit single entries, edit `channels.json`; the display
   follows the order above live.
+
+An existing session keeps the connection it opened with. Switching profiles or
+editing mappings on that same connection still refreshes the labels immediately;
+activating another connection globally does not relabel the old session. If its
+selected profile is deleted or repointed to another connection, the session keeps
+the last compatible mapping it read. These names describe the user's configuration;
+they do not replace the model ID sent to the SDK.
 
 A corrupt file reads as empty, a failed write only reaches the debug log, and
 writes go through a same-directory temporary file and an atomic rename. dsh-tui

@@ -588,6 +588,32 @@ const MSG = {
     en: reason => `[dsh-tui] \`migrate\` could not run: ${reason}`,
     zh: reason => `[dsh-tui] \`migrate\` 无法运行：${reason}`,
   },
+  updateHelpText: {
+    en:
+      `Usage: dsh-tui|dst update [help|--help|-h]
+
+` +
+      `Align the TUI profile, dsh engine, and global launcher as one set.
+
+` +
+      `Options:
+` +
+      `  -h, --help             Show this help without modifying the installation`,
+    zh:
+      `用法：dsh-tui|dst update [help|--help|-h]
+
+` +
+      `一次对齐 TUI profile、dsh 引擎与全局启动器。
+
+` +
+      `选项：
+` +
+      `  -h, --help             显示本帮助（不修改当前安装）`,
+  },
+  updateUnknownArg: {
+    en: arg => `[dsh-tui] \`update\` does not accept \`${arg}\`. Run \`dsh-tui update --help\` for usage.`,
+    zh: arg => `[dsh-tui] \`update\` 不接受参数 \`${arg}\`。运行 \`dsh-tui update --help\` 查看用法。`,
+  },
   helpText: {
     en:
       `Usage: dsh-tui|dst [command] [options] [path|url]\n\n` +
@@ -607,8 +633,10 @@ const MSG = {
       `Options:\n` +
       `  --resume [id]          Resume the last (or the given) session\n` +
       `  -c, --continue         Same as --resume\n` +
-      `  --backend <id>         Agent backend: dsh | claude | codex, or an installed plugin backend\n` +
-      `                         (claude, codex and plugin backends: experimental)\n` +
+      `  --backend <id>         Agent backend: dsh | claude | codex, built-in ACP presets\n` +
+      `                         (acp-agy, acp-opencode, acp-gemini, acp-qwen, acp-pi),\n` +
+      `                         custom ACP (~/.dsh-tui/acp-backends.json), or an installed plugin backend\n` +
+      `                         (non-dsh backends: experimental)\n` +
       `  -- <prompt...>        Treat the remaining arguments as literal prompt text\n` +
       `  <path|url>             Open with the given workspace target\n\n` +
       `Leading DSH options (e.g. --dump-config, --patch <path>) are forwarded unchanged.\n` +
@@ -631,8 +659,10 @@ const MSG = {
       `选项：\n` +
       `  --resume [id]          恢复上次（或指定 id 的）会话\n` +
       `  -c, --continue         同 --resume\n` +
-      `  --backend <id>         Agent 后端：dsh | claude | codex，或已安装的插件后端\n` +
-      `                         （claude、codex 与插件后端均为实验性）\n` +
+      `  --backend <id>         Agent 后端：dsh | claude | codex、内置 ACP 预设\n` +
+      `                         （acp-agy, acp-opencode, acp-gemini, acp-qwen, acp-pi）、\n` +
+      `                         自定义 ACP（~/.dsh-tui/acp-backends.json）或已安装的插件后端\n` +
+      `                         （非 dsh 后端均为实验性）\n` +
       `  -- <提示词...>         将剩余参数作为字面提示词\n` +
       `  <路径|URL>             以指定工作区目标启动\n\n` +
       `前置 DSH 选项（如 --dump-config、--patch <路径>）原样转发。\n` +
@@ -706,6 +736,19 @@ if (subcommand === 'version' || subcommand === '--version' || subcommand === '-v
 if (subcommand === 'help' || subcommand === '--help' || subcommand === '-h') {
   console.log(msg('helpText'))
   process.exit(0)
+}
+// update 的参数判定先于自举、dsh 预检与 cliUpdate：求助与非法参数都不能
+// 触发安装变更或开始升级（issue #2201）。
+if (subcommand === 'update') {
+  const updateArgs = process.argv.slice(3)
+  if (updateArgs.some(arg => arg === 'help' || arg === '--help' || arg === '-h')) {
+    console.log(msg('updateHelpText'))
+    process.exit(0)
+  }
+  if (updateArgs.length > 0) {
+    console.error(msg('updateUnknownArg')(updateArgs[0]))
+    process.exit(2)
+  }
 }
 // Help/version stay readable. Unknown engines in migrated/profile manifests
 // are allowed; doctor exposes the uncertainty without breaking delegation.

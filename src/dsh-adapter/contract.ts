@@ -3,7 +3,7 @@
  *
  * The TUI is validated against a set of upstream prerelease lines — the
  * current primary (0.3.0-rc.2) plus older lines kept in backward
- * compatibility across 0.3.0, 0.2.2, 0.2.1, 0.2.0, 0.1.7, 0.1.5, 0.1.3, 0.1.2,
+ * compatibility across the 0.3.0 prereleases, 0.2.2, 0.2.1, 0.2.0, 0.1.7, 0.1.5, 0.1.3, 0.1.2,
  * 0.1.1 and 0.1.0 release families.
  * Every official package this adapter touches is blessed here; anything
  * else must go through upstream channels or the adapter, never the UI.
@@ -78,8 +78,14 @@ export const UPSTREAM_HOST_PEER_PACKAGE = APP_BOOT_MODULE.specifier
 /**
  * Explicitly supported upstream prerelease lines, oldest first.
  *
- * 0.3.0-rc.2 = primary continuous-CI line (the host accepts legacy
- * `agents` configuration again and ships the `cua-mcp` profile);
+ * 0.3.0-rc.2 = primary continuous-CI line (the second 0.3.0 release
+ * candidate: Computer use moves from the retired `dsh-cua-bundle` into the
+ * built-in `ui-cua` profile setting and `app-boot` migrates selected profiles
+ * at load; `agent-loop` ignores the deprecated `agents` config, warning only
+ * on non-empty values; `dsh-base` and the TUI's dependency source changes are
+ * comments/logging only except the app-boot profile migration, whose `boot`
+ * source is unchanged — its snapshot moves because `yaml` is now imported
+ * instead of bundled; none of the surfaces this adapter reads move);
  * 0.3.0-rc.1 = previous 0.3.0 prerelease (the first 0.3.0 release
  * candidate: the framework packages leave their alpha builds — cordis 4.2.0,
  * schemastery 3.20.0 — and the experimental `client-ui-rewind` bundle with its
