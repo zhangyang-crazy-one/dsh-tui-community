@@ -1,0 +1,43 @@
+2026-12-12 Asia/Shanghai · Fedora 44 · Desktop 0.2.2-rc.5 · 社区 dsh-TUI
+隔离会话 session-00b96456-eb6e-407e-b53c-8e5c55ac6d30
+
+Desktop Models
+全局 DSH_HOME patch 控制 llm-pi-ai 时，设置页拒绝覆盖。把测试行放入 Desktop
+profile patch 后，设置页保存了「Magpie parity provider 612」和隔离中继地址。
+写回保留 api=openai-completions 和模型 workbuddy/deepseek-v4.1-flash。
+Magpie GET /v1/models 返回 context_window=1000000。短请求的 POST
+/v1/chat/completions 经中继返回 HTTP 200。仅保留请求方法、路径、模型和状态。
+
+Desktop 持久化及重启读回
+General: Dark, font size 15, default access Read Only
+New conversation after first response: Access mode, current: Read Only
+Existing conversation: Access mode, current: Workspace Write
+Shell: timeoutMs=7123, maxOutputBytes=8192
+Agent loop: maxParallelToolCalls=3
+Subagent: maxActiveSubagents=4
+Built-in plugins: 展开 time-context，可见启用状态及包定义
+Plugins: 第三方安装菜单可打开，Web search and fetch 设置可读
+
+同一条 V4 会话的事件序号
+26  turn/end          MODEL_SWITCH_COMPACTION_FAILED，预留 65536，窗长 65536
+33  user/message      请求 Desktop 回复 RC5_MAGPIE_SWITCH_612
+38  assistant/message RC5_MAGPIE_SWITCH_612
+51  tool/call         bash，sleep 10 后输出测试标记
+53  tool/result       still running after 7123ms; moved to background job
+58  job/settled       completed，exit code 0
+59  tool/result       RC5_TIMEOUT_MISSED_612，completed，exit code 0
+71  user/message      由 TUI 提交，要求回复 RC5_TUI_MAGPIE_RESUME_612
+76  assistant/message RC5_TUI_MAGPIE_RESUME_612，Desktop 再启动可见
+85  turn/end          切回夹具后请求失败，夹具无有效 context capacity
+92  turn/end          夹具 listModels() 加元数据并重启后，仍报同一错误
+
+TUI 实际读回
+真实 Ptyxis 窗口，Linux computer-use 读取终端树并截图。模型最初显示
+workbuddy/deepseek-v4.1-flash，TUI 可回看 Desktop 的后台作业输出。
+/settings 写入独立 HOME 的 .dsh-tui/settings.json，values.lang=zh，
+values.fullscreen=false。取消 DSH_TUI_LANG 后重启，设置界面用中文且
+「全屏模式」未选中。/plugin list 输出当前 profile 暂无额外安装项，
+并列出可启用的实验插件。
+
+关闭隔离 Desktop、TUI 和中继后确认测试端口关闭，卸载测试 FUSE 挂载。
+直接删除任务自建的 /tmp 测试目录和 /run/user/1000 隔离运行目录。
